@@ -1,0 +1,50 @@
+{
+ "synthetic": true,
+ "comment": "SYNTHETIC test fixture for T-039, not a measurement. Window starts 2026-12-06T15:00:00Z, step 15s.",
+ "status": "success",
+ "data": {
+  "resultType": "matrix",
+  "result": [
+   {
+    "metric": {
+     "group": "inference-api",
+     "topic": "transactions"
+    },
+    "values": [
+     [
+      1796569200,
+      "0"
+     ],
+     [
+      1796569215,
+      "20"
+     ],
+     [
+      1796569230,
+      "150"
+     ],
+     [
+      1796569245,
+      "400"
+     ],
+     [
+      1796569260,
+      "380"
+     ],
+     [
+      1796569275,
+      "200"
+     ],
+     [
+      1796569290,
+      "50"
+     ],
+     [
+      1796569305,
+      "5"
+     ]
+    ]
+   }
+  ]
+ }
+}
