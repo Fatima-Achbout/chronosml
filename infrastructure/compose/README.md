@@ -32,6 +32,23 @@ docker compose logs redpanda-init minio-init
 docker compose exec redpanda rpk topic list
 ```
 
+## Running without the E2 code (stub override)
+
+`infrastructure/stubs/compose.stubs.yml` swaps the missing E2 deliverables for the E1 stubs:
+
+```bash
+docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --build --wait
+docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml --profile ui up -d --build --wait   # adds Grafana, MLflow, Prefect
+```
+
+It builds `producer` and `inference-api` from `infrastructure/stubs/<service>` (images `chronosml/<service>-stub:dev`), mounts `tests/fixtures/data/creditcard_sample.csv` as `DATASET_PATH`, and mounts `tests/fixtures/db/init.sql` instead of `application/db/init.sql`. `forecaster` has no stub yet: the override moves it to the placeholder profile `forecaster-stub`, so it does not start. A later task replaces that profile. Check a decision reached PostgreSQL:
+
+```bash
+docker compose exec postgres psql -U chronos -d chronosml -c "select count(*) from decisions"
+```
+
+Host ports are published on 127.0.0.1 only. If a host port is reserved (for example 5432 on some Windows machines), add a third override file with `ports: !reset []` for that service.
+
 ## MinIO images
 
 The upstream `minio/minio` and `minio/mc` repositories were removed from Docker Hub, so pinned tags can no longer be pulled. The stack uses pinned `pgsty/minio` and `pgsty/mc` community rebuilds instead. They keep the upstream layout: data in `/data`, the S3 API on 9000, `curl` for the healthcheck, and the `mc` CLI. If MinIO publishes images again, switch back by changing only the `image:` lines.

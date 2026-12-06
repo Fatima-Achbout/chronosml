@@ -35,6 +35,17 @@ The health checks for infrastructure images (`redpanda`, `postgres`, `minio`, `v
 - Compose interpolates required variables with `${VAR:?message}`, so `docker compose` stops with the message if the variable is unset. Example: `${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, copy .env.example to .env}`.
 - Kubernetes provides secrets through Sealed Secrets (proposed default, CONTRACT section 11).
 
+## Custom service containers (Compose)
+
+`producer`, `inference-api` and `forecaster` are built from `./application/<service>` (E2 Dockerfiles, CONTRACT section 8 rule 1) and tagged `chronosml/<service>:${IMAGE_TAG:-dev}`. Compose runs them with user `10001`, `read_only: true`, `tmpfs` on `/tmp`, `cap_drop: [ALL]` and `no-new-privileges`. Services must therefore write only to `/tmp`.
+
+- **Python in the image (requirement for E2).** Their Compose health check is `python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:<port>/health', timeout=3)"`. It exits non-zero on any non-2xx answer. The E2 images must contain `python` on the `PATH`, and `/health` must answer 200 without dependency checks.
+- **Models volume.** `inference-api` mounts the named volume `models` read-only at `/models`, so `MODEL_PATH=/models/model.json` works when `MODEL_URI` is empty. Fill the volume once, for example: `docker run --rm -v chronosml_models:/models -v "$PWD/models:/src:ro" alpine cp /src/model.json /models/model.json` (the volume is `chronosml_models` for the default project name).
+- **Dataset.** `producer` bind-mounts the host file `./data/creditcard.csv` read-only at `DATASET_PATH` (`/data/creditcard.csv` in `.env.example`). The file is the public dataset delivered by E2 and is not committed. If it is missing, `docker compose up` fails with a "bind source path does not exist" error (`create_host_path: false`) instead of creating a directory under `data/`. The stub override mounts `tests/fixtures/data/creditcard_sample.csv` at the same path.
+- **Logs.** Every service uses the `json-file` driver with rotation (3 files of 10 MB). Read them with `docker compose logs -f <service>`.
+- **mlflow and prefect** (profile `ui`): `mlflow` is built from `infrastructure/images/mlflow/Dockerfile` (pinned base, `psycopg2-binary`, `boto3`, `USER 10001`); `prefect` uses the pinned `prefecthq/prefect:3.1.5-python3.12` image with `PREFECT_UI_STATIC_DIRECTORY` and `PREFECT_HOME` under `/tmp` because its root filesystem is read-only. Both use the PostgreSQL databases `mlflow` and `prefect` created by `infrastructure/compose/postgres-init/00-create-databases.sql`. Their health checks (`/health` and `/api/health`, python urllib) were verified against these pinned images on 2026-12-06 in a stack run with the stub override.
+- **Healthcheck host.** Probes that use `wget` or `python` call `127.0.0.1`, not `localhost`: busybox `wget` resolves `localhost` to `::1` while the servers listen on IPv4.
+
 ## Kubernetes DNS
 
 - Inside one namespace use the short service name (`redpanda:9092`).

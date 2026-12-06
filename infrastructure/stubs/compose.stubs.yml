@@ -1,0 +1,37 @@
+# STUB - replace with Engineer 2/3 deliverable (CONTRACT.md section 10)
+#
+# Compose override that runs the stack before Engineer 2 delivers application/. Use:
+#   docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait
+# Relative paths resolve against the directory of the first -f file (repository root).
+# It swaps the E2 build contexts for the E1 stubs (infrastructure/stubs/README.md), the dataset for the
+# committed sample, and the decision-table DDL for the fixture. Remove each swap when the real
+# deliverable exists (see infrastructure/stubs/README.md).
+services:
+  producer:
+    image: chronosml/producer-stub:dev
+    build: !override
+      context: ./infrastructure/stubs/producer
+    volumes:
+      # Same target as the base file (DATASET_PATH), so this replaces the base dataset mount.
+      - type: bind
+        source: ./tests/fixtures/data/creditcard_sample.csv
+        target: ${DATASET_PATH:?DATASET_PATH is required, copy .env.example to .env}
+        read_only: true
+
+  inference-api:
+    image: chronosml/inference-api-stub:dev
+    build: !override
+      context: ./infrastructure/stubs/inference-api
+
+  postgres:
+    volumes:
+      # Same target as the base file, so this replaces the application/db/init.sql mount.
+      - type: bind
+        source: ./tests/fixtures/db/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+
+  # No forecaster stub exists yet. The placeholder profile keeps the service out of every normal run;
+  # the task that adds the stub replaces this line and the build context.
+  forecaster:
+    profiles: !override [forecaster-stub]

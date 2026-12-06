@@ -1,7 +1,26 @@
 # ChronosML - Compose skeleton for infrastructure services (CONTRACT sections 1, 3, 8).
 # Usage: cp .env.example .env && docker compose up -d   (add --profile ui for Grafana)
-# Application services (producer, inference-api, forecaster, mlflow, prefect) are added in Sprint 2.
+# Application services: producer, inference-api, forecaster (built from ./application/<service>, E2 Dockerfiles);
+# mlflow and prefect (profile ui). Without the E2 code, add the stub override:
+#   docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait
 name: chronosml
+
+# json-file log rotation on every service: 3 files of 10 MB per container.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Hardening shared by the custom services (CONTRACT section 8 rule 2).
+x-hardened: &hardened
+  user: "10001"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
 
 services:
   redpanda:
@@ -33,6 +52,7 @@ services:
         limits:
           cpus: "1.0"
           memory: 1024M
+    logging: *default-logging
     networks: [chronosml]
 
   postgres:
@@ -66,6 +86,7 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    logging: *default-logging
     networks: [chronosml]
 
   minio:
@@ -92,6 +113,7 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    logging: *default-logging
     networks: [chronosml]
 
   # One-shot init services. Outside the CONTRACT section 8 resource budget (small limits, exit after work).
@@ -118,6 +140,7 @@ services:
         limits:
           cpus: "0.1"
           memory: 128M
+    logging: *default-logging
     networks: [chronosml]
 
   minio-init:
@@ -143,6 +166,7 @@ services:
         limits:
           cpus: "0.1"
           memory: 64M
+    logging: *default-logging
     networks: [chronosml]
 
   victoriametrics:
@@ -156,7 +180,8 @@ services:
       - vm-data:/victoria-metrics-data
     healthcheck:
       # E1 assumption (runtime-conventions.md): GET /health on 8428.
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8428/health || exit 1"]
+      # 127.0.0.1, not localhost: busybox wget resolves localhost to ::1 and the server listens on IPv4 only.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8428/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -166,6 +191,7 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    logging: *default-logging
     networks: [chronosml]
 
   grafana:
@@ -189,6 +215,214 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    logging: *default-logging
+    networks: [chronosml]
+
+  # Custom services. Dockerfiles are E2 deliverables in application/<service>/ (CONTRACT section 8.1).
+  # Healthchecks use python (urllib), so E2 images must contain python (runtime-conventions.md).
+  producer:
+    <<: *hardened
+    image: chronosml/producer:${IMAGE_TAG:-dev}
+    build:
+      context: ./application/producer
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?KAFKA_BOOTSTRAP_SERVERS is required, copy .env.example to .env}
+      TOPIC_TRANSACTIONS: ${TOPIC_TRANSACTIONS:?TOPIC_TRANSACTIONS is required, copy .env.example to .env}
+      PRODUCER_RATE_EPS: ${PRODUCER_RATE_EPS:?PRODUCER_RATE_EPS is required, copy .env.example to .env}
+      DATASET_PATH: ${DATASET_PATH:?DATASET_PATH is required, copy .env.example to .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # Dataset file at DATASET_PATH (read-only). E2 provides data/creditcard.csv; the stub override mounts the fixture.
+      # create_host_path: false -> Compose errors out instead of creating a directory under data/.
+      - type: bind
+        source: ./data/creditcard.csv
+        target: ${DATASET_PATH:?DATASET_PATH is required, copy .env.example to .env}
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8001:8001"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+    logging: *default-logging
+    networks: [chronosml]
+
+  inference-api:
+    <<: *hardened
+    image: chronosml/inference-api:${IMAGE_TAG:-dev}
+    build:
+      context: ./application/inference-api
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?KAFKA_BOOTSTRAP_SERVERS is required, copy .env.example to .env}
+      TOPIC_TRANSACTIONS: ${TOPIC_TRANSACTIONS:?TOPIC_TRANSACTIONS is required, copy .env.example to .env}
+      TOPIC_TRANSACTIONS_DLQ: ${TOPIC_TRANSACTIONS_DLQ:?TOPIC_TRANSACTIONS_DLQ is required, copy .env.example to .env}
+      KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:?KAFKA_CONSUMER_GROUP is required, copy .env.example to .env}
+      POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST is required, copy .env.example to .env}
+      POSTGRES_PORT: ${POSTGRES_PORT:?POSTGRES_PORT is required, copy .env.example to .env}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required, copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, copy .env.example to .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required, copy .env.example to .env}
+      # Empty MODEL_URI means: load MODEL_PATH (CONTRACT section 7, Compose MVP fallback).
+      MODEL_URI: ${MODEL_URI:-}
+      MODEL_PATH: ${MODEL_PATH:?MODEL_PATH is required, copy .env.example to .env}
+      FRAUD_THRESHOLD: ${FRAUD_THRESHOLD:?FRAUD_THRESHOLD is required, copy .env.example to .env}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:?MLFLOW_TRACKING_URI is required, copy .env.example to .env}
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:?MLFLOW_S3_ENDPOINT_URL is required, copy .env.example to .env}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required, copy .env.example to .env}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required, copy .env.example to .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # Fallback model file (MODEL_PATH is under /models), read-only. Fill the volume as documented in infrastructure/compose/README.md.
+      - type: volume
+        source: models
+        target: /models
+        read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+    logging: *default-logging
+    networks: [chronosml]
+
+  forecaster:
+    <<: *hardened
+    image: chronosml/forecaster:${IMAGE_TAG:-dev}
+    build:
+      context: ./application/forecaster
+    environment:
+      VM_URL: ${VM_URL:?VM_URL is required, copy .env.example to .env}
+      FORECAST_REFRESH_SECONDS: ${FORECAST_REFRESH_SECONDS:?FORECAST_REFRESH_SECONDS is required, copy .env.example to .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8002:8002"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    logging: *default-logging
+    networks: [chronosml]
+
+  # MLOps UIs (profile ui). E2 owns the configuration, E1 the runtime.
+  mlflow:
+    profiles: [ui]
+    image: chronosml/mlflow:${IMAGE_TAG:-dev}
+    build:
+      context: ./infrastructure/images/mlflow
+    user: "10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: ${MLFLOW_S3_ENDPOINT_URL:?MLFLOW_S3_ENDPOINT_URL is required, copy .env.example to .env}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required, copy .env.example to .env}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required, copy .env.example to .env}
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --backend-store-uri=postgresql://${POSTGRES_USER:?POSTGRES_USER is required, copy .env.example to .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, copy .env.example to .env}@${POSTGRES_HOST:?POSTGRES_HOST is required, copy .env.example to .env}:${POSTGRES_PORT:?POSTGRES_PORT is required, copy .env.example to .env}/mlflow
+      - --artifacts-destination=s3://mlflow
+    healthcheck:
+      # E1 assumption (runtime-conventions.md): GET /health on 5000, via python urllib.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:5000:5000"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 768M
+    logging: *default-logging
+    networks: [chronosml]
+
+  prefect:
+    profiles: [ui]
+    image: prefecthq/prefect:3.1.5-python3.12
+    user: "10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    command: ["prefect", "server", "start", "--host", "0.0.0.0"]
+    environment:
+      HOME: /tmp
+      PREFECT_HOME: /tmp/prefect
+      # The server copies its UI files at startup; the root filesystem is read-only.
+      PREFECT_UI_STATIC_DIRECTORY: /tmp/prefect-ui
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${POSTGRES_USER:?POSTGRES_USER is required, copy .env.example to .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, copy .env.example to .env}@${POSTGRES_HOST:?POSTGRES_HOST is required, copy .env.example to .env}:${POSTGRES_PORT:?POSTGRES_PORT is required, copy .env.example to .env}/prefect
+    healthcheck:
+      # E1 assumption (runtime-conventions.md): GET /api/health on 4200, via python urllib.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4200:4200"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 1024M
+    logging: *default-logging
     networks: [chronosml]
 
 networks:
@@ -201,3 +435,4 @@ volumes:
   minio-data:
   vm-data:
   grafana-data:
+  models:
