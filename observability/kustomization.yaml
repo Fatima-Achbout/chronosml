@@ -26,3 +26,5 @@ configMapGenerator:
     files:
       - chronosml-platform.json=grafana/dashboards/chronosml-platform.json
       - chronosml-ml-lifecycle.json=grafana/dashboards/chronosml-ml-lifecycle.json
+      - chronosml-autoscaling.json=grafana/dashboards/chronosml-autoscaling.json
+

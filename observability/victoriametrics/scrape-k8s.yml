@@ -48,6 +48,38 @@ scrape_configs:
         action: replace
         target_label: service
 
+  # KEDA operator metrics (keda_scaler_metrics_value, keda_scaler_detail_errors_total, ...), chart keda 2.16.1.
+  # Only the pods of namespace keda are discovered. The operator serves /metrics on the chart's default metrics
+  # port 8080 (chart value prometheus.operator.port); the port is set explicitly here because the pods do not
+  # carry prometheus.io annotations (see infrastructure/terraform/values/keda.yaml).
+  - job_name: keda-operator
+    metrics_path: /metrics
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - keda
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: keda-operator
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: drop
+        regex: (Succeeded|Failed)
+      - source_labels: [__address__]
+        action: replace
+        target_label: __address__
+        regex: ([^:]+)(?::\d+)?
+        replacement: $1:8080
+      - source_labels: [__meta_kubernetes_namespace]
+        action: replace
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        target_label: pod
+      - target_label: service
+        replacement: keda-operator
+
   # Self-scrape of VictoriaMetrics (same Service name and port as in Compose).
   - job_name: victoriametrics
     metrics_path: /metrics
