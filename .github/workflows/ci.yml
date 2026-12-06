@@ -167,3 +167,177 @@ jobs:
           name: report-trivy-${{ matrix.service }}
           path: reports/trivy/
           if-no-files-found: warn
+
+  cleanlab:
+    needs: trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Detect data, model or mlops changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          RETRAINING: ${{ inputs.retraining }}
+        run: bash infrastructure/ci/detect-changes.sh
+      - name: Cleanlab gate
+        if: steps.changes.outputs.run == 'true'
+        run: bash infrastructure/ci/run-gate.sh cleanlab
+      - name: Upload cleanlab report
+        if: always() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-cleanlab
+          path: reports/cleanlab/
+          if-no-files-found: warn
+
+  modelscan:
+    needs: cleanlab
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Detect data, model or mlops changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          RETRAINING: ${{ inputs.retraining }}
+        run: bash infrastructure/ci/detect-changes.sh
+      - name: ModelScan gate
+        if: steps.changes.outputs.run == 'true'
+        run: bash infrastructure/ci/run-gate.sh modelscan
+      - name: Upload modelscan report
+        if: always() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-modelscan
+          path: reports/modelscan/
+          if-no-files-found: warn
+
+  cosign-sign:
+    needs: modelscan
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sigstore/cosign-installer@v3
+      - name: Download image digests (main push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cosign sign gate (keyless, ADR-0010 proposal)
+        run: |
+          refs=()
+          if [ -d digests ]; then
+            while read -r image digest; do
+              refs+=("${image%:*}@${digest}")
+            done < <(cat digests/*.txt)
+          fi
+          bash infrastructure/ci/run-gate.sh cosign-sign "${refs[@]}"
+      - name: Upload cosign-sign report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-cosign-sign
+          path: reports/cosign-sign/
+          if-no-files-found: warn
+
+  verify:
+    needs: cosign-sign
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sigstore/cosign-installer@v3
+      - name: Download image digests (main push only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cosign verify gate
+        run: |
+          refs=()
+          if [ -d digests ]; then
+            while read -r image digest; do
+              refs+=("${image%:*}@${digest}")
+            done < <(cat digests/*.txt)
+          fi
+          bash infrastructure/ci/run-gate.sh verify "${refs[@]}"
+      - name: Upload verify report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-verify
+          path: reports/verify/
+          if-no-files-found: warn
+
+  deploy:
+    needs: verify
+    if: ${{ !failure() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update image tags in gitops/
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          for svc in producer inference-api forecaster; do
+            python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}"
+          done
+      - name: Commit and push (ArgoCD then syncs)
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          if git diff --quiet; then
+            echo "gitops/ already references ${short_sha}; nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gitops/envs/local
+          git commit -m "deploy: ${short_sha} [skip ci]"
+          git push origin HEAD:main

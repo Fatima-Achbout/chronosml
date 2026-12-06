@@ -1,10 +1,10 @@
 """T-022: GitHub Actions CI part 1 (CONTRACT.md section 9, jobs 1-4)."""
-from tests._lib import tools, workflow
+from tests._lib import contract, tools, workflow
 from tests._lib.paths import REPO_ROOT
 
 CI = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 RUN_GATE = REPO_ROOT / "infrastructure" / "ci" / "run-gate.sh"
-EXPECTED_JOBS = ["test", "semgrep", "build", "trivy"]
+EXPECTED_JOBS = contract.ci_jobs()  # full list since T-023 (jobs 1-9)
 
 
 def _wf():
@@ -52,11 +52,11 @@ def test_permissions_least_privilege():
     assert wf["permissions"] == {"contents": "read"}
     for job_id, job in wf["jobs"].items():
         perms = job.get("permissions", {})
-        if job_id == "build":
-            assert perms.get("packages") == "write"
+        if job_id in ("build", "cosign-sign"):
+            assert perms.get("packages") == "write", job_id
         else:
-            assert "packages" not in perms, job_id
-    assert CI.read_text(encoding="utf-8").count("packages: write") == 1
+            assert perms.get("packages") != "write", job_id
+    assert CI.read_text(encoding="utf-8").count("packages: write") == 2
 
 
 def test_no_latest_tags():

@@ -9,3 +9,8 @@ Owner: Engineer 1. Used by `.github/workflows/ci.yml` (CONTRACT section 9).
 - Otherwise the output is teed to `reports/<gate>/report.txt` and the exit code is the gate's.
 
 Run it from the repository root, for example `bash infrastructure/ci/run-gate.sh trivy ghcr.io/<owner>/chronosml-producer:<sha>`.
+
+
+`detect-changes.sh` decides whether the `cleanlab` and `modelscan` gates run: it reads `EVENT_NAME`, `BASE_SHA`, `HEAD_SHA` and `RETRAINING`, runs `git diff --name-only`, and writes `run=true|false` to `$GITHUB_OUTPUT`. It runs when `data/`, `models/` or `mlops/` changed, or on `workflow_dispatch` with `retraining=true`. If the diff cannot be computed it runs the gates (fail closed).
+
+Release jobs (`cosign-sign`, `verify`, `deploy`) use `if: ${{ !failure() && !cancelled() }}`, so skipped gates do not block them but a failed gate stops every later job. `deploy` also requires a push to `main`. It runs `infrastructure/scripts/update_image_tag.py` on each `gitops/envs/local/values-<svc>.yaml` and pushes `deploy: <short sha> [skip ci]`. The ArgoCD sync after that push is a manual verification step (no live cluster in CI).
