@@ -1,0 +1,20 @@
+# Chaos Mesh chart chaos-mesh 2.7.0 (test environment only, ADR-0011).
+# Kind nodes use containerd.
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 300m, memory: 256Mi}
+controllerManager:
+  # Only namespaces annotated chaos-mesh.org/inject=enabled can be targeted.
+  enableFilterNamespace: true
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 300m, memory: 256Mi}
+dashboard:
+  # Heavy UI: disabled outside demos.
+  create: false
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {cpu: 100m, memory: 128Mi}

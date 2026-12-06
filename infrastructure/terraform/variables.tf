@@ -15,3 +15,34 @@ variable "kubeconfig_path" {
   type        = string
   default     = "./chronosml-kubeconfig"
 }
+
+
+variable "enable_argocd" {
+  description = "Install ArgoCD (namespace argocd)."
+  type        = bool
+  default     = true
+}
+
+variable "enable_argo_rollouts" {
+  description = "Install Argo Rollouts (namespace argo-rollouts)."
+  type        = bool
+  default     = true
+}
+
+variable "enable_keda" {
+  description = "Install KEDA (namespace keda)."
+  type        = bool
+  default     = true
+}
+
+variable "enable_sealed_secrets" {
+  description = "Install Sealed Secrets (namespace kube-system, ADR-0002)."
+  type        = bool
+  default     = true
+}
+
+variable "enable_chaos_mesh" {
+  description = "Install Chaos Mesh (namespace chaos-mesh). Test environment only (ADR-0011)."
+  type        = bool
+  default     = false
+}

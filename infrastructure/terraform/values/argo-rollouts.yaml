@@ -1,0 +1,10 @@
+# Argo Rollouts chart argo-rollouts 2.38.0. Dashboard off by default (heavy UI, demos only).
+controller:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 100m, memory: 128Mi}
+dashboard:
+  enabled: false
+  resources:
+    requests: {cpu: 25m, memory: 32Mi}
+    limits: {cpu: 50m, memory: 64Mi}
