@@ -38,6 +38,7 @@ Pick the task, open the runbook, follow it from the top.
 | [secrets.md](secrets.md) | Seal, rotate and re-seal secrets with Sealed Secrets | Engineer 1 (inventory to confirm with Engineer 3) |
 | [load-tests.md](load-tests.md) | Baseline and spike load tests with k6 | Engineer 1 |
 | [chaos.md](chaos.md) | Bounded Chaos Mesh experiments in the test namespace | Engineer 1 |
+| [demo.md](demo.md) | Resettable demonstration environment (`demo.ps1`) and scenario run order | Engineer 1 |
 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md) | Reactive versus forecast-assisted scaling run and evidence capture | Engineer 1 (forecast: Engineer 2) |
 
 Owners follow `docs/CODEOWNERS` and CONTRACT section 10.

@@ -1,0 +1,92 @@
+# Runbook: resettable demonstration environment
+
+## Purpose
+
+Bring the ChronosML demonstration environment back to a known clean state, then run the three demonstration scenarios in a documented order, so an evaluator can replay the demo without undocumented manual steps (project.txt section 6, evidence pack). The helper script `infrastructure/scripts/demo.ps1` does the reset for both targets: Docker Compose (`-Target compose`) and the local Kind cluster with ArgoCD (`-Target kind`). Everything runs on simulated data. This runbook records no measurement: every number stays `TODO(measure)` until a real run fills it in (see `docs/evidence/README.md`).
+
+## Prerequisites
+
+- Windows PowerShell 5.1 or PowerShell 7, started from any directory (the script changes to the repository root).
+- Compose target: Docker with Compose v2 and a `.env` copied from `.env.example` (`Copy-Item .env.example .env`). Without the Engineer 2 code (`application/`, E2 deliverable) add `-Stubs` to use the E1 stubs of `infrastructure/stubs/`.
+- Kind target: `kind`, `kubectl`, the `argocd` CLI, and Terraform when `-UseTerraform` is used. `infrastructure/scripts/kind.ps1` only creates the cluster and namespaces. ArgoCD, Argo Rollouts and KEDA come from Terraform (`-UseTerraform`), see [deploy.md](deploy.md) and [kind-cluster.md](kind-cluster.md).
+- Kind target: the SealedSecrets under `gitops/secrets/` are committed and pushed ([secrets.md](secrets.md)), and the repository URL in `gitops/argocd/` is set (ADR-0008).
+- Scenario prerequisites:
+  - Scenario 1 needs the Engineer 3 gates (`security/` is an E3 deliverable: data and model checks, signing) and the Engineer 2 retraining pipeline (Prefect flow, MLflow, `mlops/` E2 deliverable).
+  - Scenario 2 needs the Engineer 2 drift detection and retraining (`mlops/` E2 deliverable).
+  - Scenario 3 uses the tooling of this repository: KEDA, k6 and the capture script. It needs the Kind target.
+- Resources: 16 GB RAM recommended. Run the Compose and the Kind targets one at a time.
+
+## Steps
+
+### 1. Reset
+
+Every step prints a line `<ISO 8601 UTC timestamp> [demo] <message>`. Copy these lines into the evidence log of the run.
+
+Compose (requires `-Force`, deletes all data volumes):
+
+```powershell
+.\infrastructure\scripts\demo.ps1 -Target compose -Action reset -Stubs -Force
+```
+
+The script calls `compose.ps1 -Action reset -Ui -Force` (stack down with volumes removed, then up with the `ui` profile), waits until all services are healthy, replays `tests/fixtures/events/sample.jsonl` through the producer when `-Stubs` is given, and prints the URLs.
+
+Kind (requires `-Force`, deletes the cluster):
+
+```powershell
+.\infrastructure\scripts\demo.ps1 -Target kind -Action reset -Force -UseTerraform
+```
+
+The script deletes and creates the cluster (`kind.ps1`, or `terraform destroy` and `terraform apply` with `-UseTerraform`), applies `gitops/argocd/project.yaml` and `gitops/argocd/root.yaml`, waits until every ArgoCD Application is `Healthy` (timeout 900 seconds), and prints the port-forward commands.
+
+Preview any command without running it by adding `-DryRun`. Without `-Force` a reset prints a warning and exits with code 1.
+
+### 2. Seed, status, URLs
+
+```powershell
+.\infrastructure\scripts\demo.ps1 -Target compose -Action seed -Stubs
+.\infrastructure\scripts\demo.ps1 -Target compose -Action status
+.\infrastructure\scripts\demo.ps1 -Target compose -Action urls
+.\infrastructure\scripts\demo.ps1 -Target kind -Action status
+.\infrastructure\scripts\demo.ps1 -Target kind -Action urls
+```
+
+Compose URLs (bound to 127.0.0.1): Grafana http://127.0.0.1:3000, MLflow http://127.0.0.1:5000, Prefect http://127.0.0.1:4200, MinIO console http://127.0.0.1:9001, vmalert http://127.0.0.1:8880. On Kind, run the printed `kubectl port-forward` commands, one terminal each. `status` runs `docker compose ps` (Compose) or `argocd app list` and `kubectl get rollout,scaledobject -A` (Kind).
+
+### 3. Scenario run order
+
+Reset before each scenario so the runs do not influence each other. For each run pick a test ID (`SC1-YYYYMMDD-nn`, `SC2-...`, `SC3-...`) and copy the evidence template into the run folder.
+
+| Order | Scenario | Needs | Runbook | Evidence template |
+|---|---|---|---|---|
+| 1 | Scenario 1: block a model built from poisoned data | Healthy model serving, E3 gates, E2 pipeline | No dedicated E1 runbook: follow the steps in the evidence template, using [inspect.md](inspect.md) to check the active model | [scenario-1-poisoned-data.md](../evidence/scenario-1-poisoned-data.md) |
+| 2 | Scenario 2: drift detection and retraining | Simulated stream, E2 drift and retraining | No dedicated E1 runbook: follow the steps in the evidence template, using [upgrade-rollback.md](upgrade-rollback.md) for the progressive rollout | [scenario-2-drift-retraining.md](../evidence/scenario-2-drift-retraining.md) |
+| 3 | Scenario 3: overload forecast and proactive autoscaling | Kind target, KEDA, forecaster, k6 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md), with [load-tests.md](load-tests.md) | [scenario-3-predictive-scaling.md](../evidence/scenario-3-predictive-scaling.md) |
+
+Optional resilience run after scenario 3: [chaos.md](chaos.md), test namespace only.
+
+### 4. Time budget
+
+| Phase | Duration |
+|---|---|
+| Reset, Compose | TODO(measure) |
+| Reset, Kind | TODO(measure) |
+| Scenario 1 | TODO(measure) |
+| Scenario 2 | TODO(measure) |
+| Scenario 3 | TODO(measure) |
+
+## Verification
+
+- Compose: `demo.ps1 -Target compose -Action status` shows all services `healthy`. Grafana lists the three dashboards ([inspect.md](inspect.md)).
+- Kind: `demo.ps1 -Target kind -Action status` shows every Application `Synced` and `Healthy`, and the rollouts and scaled objects.
+- `python -m pytest tests/repo/test_t043_demo.py` checks the script with `-DryRun` only. It does not start Docker or a cluster. A real reset is a manual step and its timestamped output is the evidence.
+
+## Abort or rollback
+
+- Stop a reset with Ctrl+C. The environment is then in an undefined state: run the reset again.
+- A reset has no undo. Data of the previous run is gone, so export the evidence before resetting.
+- Recover a single failed component without a full reset with [recover.md](recover.md). Roll back a release with [upgrade-rollback.md](upgrade-rollback.md).
+- Stop the Compose stack and keep the data: `docker compose down`. Stop the Kind cluster: `.\infrastructure\scripts\kind.ps1 -Action delete`.
+
+## Evidence
+
+Save the timestamped `[demo]` lines of each reset next to the scenario evidence, with the test ID, the date in UTC and the hardware. Evidence of real runs goes to `docs/evidence/`. Fields not measured stay `TODO(measure)`.
