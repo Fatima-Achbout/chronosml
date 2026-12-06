@@ -43,6 +43,10 @@ Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1: without this, ConvertTo-Json may serialize arrays as {"value":[...],"Count":n}.
 Remove-TypeData System.Array -ErrorAction SilentlyContinue
+# Unattended run: git must fail instead of opening a credential prompt or editor.
+$env:GIT_TERMINAL_PROMPT = '0'
+$env:GCM_INTERACTIVE = 'never'
+$env:GIT_EDITOR = 'true'
 
 # ----------------------------------------------------------------------------------------------
 # Paths and constants
