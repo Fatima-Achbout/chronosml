@@ -1,4 +1,4 @@
-﻿import re
+import re
 
 import yaml
 
@@ -102,4 +102,3 @@ def test_quick_start_has_both_shells_and_env_copy():
     assert "cp .env.example .env" in lines
     assert "python -m pytest tests" in lines
     assert "down -v" in _text() and "Warning" in _text()
-

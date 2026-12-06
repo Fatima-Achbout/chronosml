@@ -1,4 +1,5 @@
-﻿import re
+import re
+from pathlib import Path
 
 from tests._lib import paths
 
@@ -106,3 +107,78 @@ def test_no_pass_verdict_in_evidence_templates():
         assert not re.search(r"\bPASS\b", text), p.name
         assert "NOT RUN" in text, p.name
     assert not (EVIDENCE / "runs").exists()
+
+
+
+def _tables(text):
+    blocks, cur = [], []
+    for line in text.splitlines():
+        if line.startswith("|"):
+            cur.append(line)
+        elif cur:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _cells(line):
+    return len(line.strip()[1:-1].split("|"))
+
+
+def test_handover_tables_are_well_formed():
+    blocks = _tables(_handover())
+    assert len(blocks) >= 5
+    for block in blocks:
+        for line in block:
+            assert line.startswith("|") and line.rstrip().endswith("|"), line
+            assert "||" not in line, line
+        assert len(block) >= 3, block
+        assert re.match(r"^\|(\s*:?-+:?\s*\|)+$", block[1]), block[1]
+        width = _cells(block[0])
+        for line in block:
+            assert _cells(line) == width, line
+
+
+def test_each_proposed_adr_has_its_own_row():
+    open_items = _handover().split("## Open items", 1)[1]
+    rows = re.findall(r"^\| (ADR-\d{4}) \|.*\| Proposed \|$", open_items, re.M)
+    expected = []
+    for p in sorted(DECISIONS.glob("0*.md")):
+        if re.search(r"^## Status\s*\n+\s*Proposed", p.read_text(encoding="utf-8"), re.M):
+            expected.append("ADR-" + p.name[:4])
+    assert expected
+    assert rows == expected
+
+
+def _live_folders():
+    folders = set()
+    for f in (paths.REPO_ROOT / "tests").rglob("*.py"):
+        if f.name != Path(__file__).name and "pytest.mark.live" in f.read_text(encoding="utf-8"):
+            folders.add(f.parent.name)
+    return folders
+
+
+def test_documented_test_commands_split_by_live_marker():
+    live = _live_folders()
+    assert {"static", "stubs", "e2e"} <= live
+    for doc in (README, paths.REPO_ROOT / "tests" / "README.md"):
+        text = doc.read_text(encoding="utf-8")
+        assert '-m "not live"' in text, doc.name
+        assert "-m live" in text, doc.name
+        for line in text.splitlines():
+            if "pytest" in line and 'not live' in line:
+                for folder in live:
+                    assert "tests/%s" % folder not in line, (doc.name, line)
+            if "pytest" in line and "-m live" not in line and "not live" not in line:
+                # a documented command that selects a folder must not claim static scope
+                assert not re.search(r"static (tests )?only", line, re.I), (doc.name, line)
+
+
+def test_text_files_have_no_bom_and_end_with_newline():
+    for f in (README, HANDOVER, paths.REPO_ROOT / "tests" / "README.md",
+              Path(__file__), Path(__file__).with_name("test_t007_readme.py")):
+        data = f.read_bytes()
+        assert not data.startswith(b"\xef\xbb\xbf"), f.name
+        assert data.endswith(b"\n"), f.name

@@ -1,4 +1,4 @@
-﻿# Handover checklist
+# Handover checklist
 
 Owner: Engineer 1 (Platform / DevOps). Implements project.txt section 8 (Sprint 6) and section 12 step 7 (final handover).
 
@@ -58,7 +58,8 @@ The index of all runbooks is [runbooks/README.md](runbooks/README.md).
 All ADRs have the status Proposed. None has been accepted by its decider.
 
 | ADR | Title | Status |
-|---|---|---|| ADR-0001 | [Local cluster: Kind vs K3s](decisions/0001-local-cluster-kind-vs-k3s.md) | Proposed |
+|---|---|---|
+| ADR-0001 | [Local cluster: Kind vs K3s](decisions/0001-local-cluster-kind-vs-k3s.md) | Proposed |
 | ADR-0002 | [Secrets: Sealed Secrets vs Vault](decisions/0002-secrets-sealed-secrets-vs-vault.md) | Proposed |
 | ADR-0003 | [ML orchestration: Prefect vs Argo Workflows](decisions/0003-ml-orchestration-prefect-vs-argo-workflows.md) | Proposed |
 | ADR-0004 | [Forecast model: Prophet vs ARIMA](decisions/0004-forecast-model-prophet-vs-arima.md) | Proposed |

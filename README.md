@@ -1,4 +1,4 @@
-﻿# ChronosML
+# ChronosML
 
 ## Overview
 
@@ -28,6 +28,7 @@ Grafana dashboards are provisioned from `observability/`:
 - [Predictive autoscaling](observability/grafana/dashboards/chronosml-autoscaling.json): forecast versus actual rate, consumer lag, ready pods, latency percentiles, KEDA scaler.
 
 Alerts are described in [docs/observability/alerts.md](docs/observability/alerts.md).
+
 ## Team and ownership
 
 Each folder has one accountable owner (Engineer 1: Platform / DevOps, Engineer 2: ML / MLOps / AIOps, Engineer 3: DevSecOps / SecMLOps). Owners are declared in [docs/CODEOWNERS](docs/CODEOWNERS) and the responsibilities are described in section 10 of [docs/CONTRACT.md](docs/CONTRACT.md). Contribution rules are in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
@@ -105,6 +106,7 @@ Needs `kind`, `kubectl`, Terraform and the `argocd` CLI. Nothing here has been r
 - [docs/runbooks/upgrade-rollback.md](docs/runbooks/upgrade-rollback.md): upgrade and rollback.
 - [docs/runbooks/demo.md](docs/runbooks/demo.md): resettable demonstration and scenario order.
 - [gitops/README.md](gitops/README.md): ArgoCD applications and environment values.
+
 ## Stop and reset
 
 Stop the services and keep the data:
@@ -162,6 +164,7 @@ These Engineer 1 stubs stand in for Engineer 2 and 3 deliverables. They contain 
 | Security gates, data and model checks, signing policy (`security/`) | Engineer 3 | Missing (CI gate entrypoint convention: ADR-0013) |
 
 The full status is in [docs/handover.md](docs/handover.md).
+
 ## Running tests
 
 Install the test dependencies once:
@@ -176,16 +179,16 @@ Full suite (the acceptance command). It includes the live tests, so Docker must 
 python -m pytest tests
 ```
 
-Static tests only (lint, template, schema and documentation checks, no containers started by the test itself; the external tools still run in pinned Docker images):
+Static tests only (lint, template, schema and documentation checks). The external tools still run in pinned Docker images, so Docker must be running:
 
 ```bash
-python -m pytest tests/repo tests/static
+python -m pytest tests -m "not live"
 ```
 
-Live tests (start containers and need Docker): `tests/stubs` and `tests/e2e`.
+Live tests only (they start containers; they are spread over `tests/stubs`, `tests/e2e` and also `tests/static`, so select them by marker and not by folder):
 
 ```bash
-python -m pytest tests/stubs tests/e2e
+python -m pytest tests -m live
 ```
 
 Rules (no skips, no writes inside the repository): [tests/README.md](tests/README.md).
