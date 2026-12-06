@@ -1,0 +1,100 @@
+{{- if eq (toString .Values.mlflow.enabled) "true" }}
+{{- $ctx := dict "root" . "name" "mlflow" -}}
+{{- $m := .Values.mlflow -}}
+{{- $ns := include "chronosml-mlops.namespace" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-mlops.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chronosml-mlops.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-mlops.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chronosml-mlops.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-mlops.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $m.runAsUser }}
+        runAsGroup: {{ $m.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mlflow
+          image: {{ include "chronosml-mlops.mlflowImage" . | quote }}
+          # Runtime-only arguments (not CONTRACT variables): the backend store URI is built by
+          # Kubernetes from the env variables below, so the password never appears in the chart.
+          # The order matters: $(VAR) only expands variables defined earlier in env.
+          command: ["mlflow", "server"]
+          args:
+            - --host=0.0.0.0
+            - --port=5000
+            - --backend-store-uri=postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/{{ $m.database }}
+            - --artifacts-destination={{ $m.artifactsDestination }}
+          ports:
+            - name: http
+              containerPort: 5000
+          env:
+            {{- include "chronosml-mlops.postgresEnv" . | nindent 12 }}
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: {{ .Values.minio.endpointUrl | quote }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.minio.existingSecret }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.minio.existingSecret }}
+                  key: AWS_SECRET_ACCESS_KEY
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $m.resources | nindent 12 }}
+          securityContext:
+            {{- include "chronosml-mlops.containerSecurityContext" (dict "uid" $m.runAsUser "gid" $m.runAsGroup) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: chronosml-mlops
+description: MLOps runtime of ChronosML (MLflow tracking server, Prefect server) for namespace chronosml-mlops. CONTRACT.md sections 1, 3, 7, 8.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

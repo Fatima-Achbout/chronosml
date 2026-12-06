@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chronosml-mlops
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '1'
+spec:
+  project: chronosml
+  source:
+    repoURL: https://github.com/CHANGE_ME_OWNER/chronosml.git
+    targetRevision: main
+    path: infrastructure/helm/chronosml-mlops
+    helm:
+      valueFiles:
+        - ../../../gitops/envs/local/values-mlops.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chronosml-mlops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+  revisionHistoryLimit: 10
