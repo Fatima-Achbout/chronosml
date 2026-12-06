@@ -96,6 +96,8 @@ services:
     environment:
       MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required, copy .env.example to .env}
       MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required, copy .env.example to .env}
+      # Unauthenticated /minio/v2/metrics/* so VictoriaMetrics can scrape (internal network, loopback-only ports).
+      MINIO_PROMETHEUS_AUTH_TYPE: public
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -174,10 +176,13 @@ services:
     command:
       - -storageDataPath=/victoria-metrics-data
       - -httpListenAddr=:8428
+      - -retentionPeriod=15d
+      - -promscrape.config=/etc/victoriametrics/scrape-compose.yml
     ports:
       - "127.0.0.1:8428:8428"
     volumes:
       - vm-data:/victoria-metrics-data
+      - ./observability/victoriametrics/scrape-compose.yml:/etc/victoriametrics/scrape-compose.yml:ro
     healthcheck:
       # E1 assumption (runtime-conventions.md): GET /health on 8428.
       # 127.0.0.1, not localhost: busybox wget resolves localhost to ::1 and the server listens on IPv4 only.
