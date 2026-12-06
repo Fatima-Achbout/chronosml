@@ -11,7 +11,10 @@ HEADINGS = [
     "Overview",
     "Team and ownership",
     "Prerequisites",
+    "Architecture summary",
     "Quick start",
+    "Kind and GitOps quick start",
+    "Stub status",
     "Stop and reset",
     "Repository layout",
     "Contracts and decisions",
@@ -75,13 +78,19 @@ def test_compose_commands_match_compose_file():
     profiles = {p for s in compose["services"].values() for p in s.get("profiles", [])}
     cmds = [l for l in _code_lines() if l.startswith("docker compose")]
     assert "docker compose up -d --wait" in cmds
+    assert ("docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml "
+            "up -d --wait") in cmds
     assert "docker compose ps" in cmds
     assert "docker compose down" in cmds
     assert "docker compose down -v" in cmds
     used = set()
     for c in cmds:
         used.update(re.findall(r"--profile[ =](\S+)", c))
-        sub = [a for a in c.split()[2:] if not a.startswith("-") and a not in used]
+        args = c.split()[2:]
+        files = {args[i + 1] for i, a in enumerate(args[:-1]) if a == "-f"}
+        for f in files:
+            assert (paths.REPO_ROOT / f).is_file(), f
+        sub = [a for a in args if not a.startswith("-") and a not in used and a not in files]
         assert sub and sub[0] in {"up", "ps", "down"}, c
     assert used == {"ui"}
     assert used <= profiles

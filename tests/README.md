@@ -15,7 +15,11 @@ Shared pytest harness for ChronosML (shared folder: change via pull request).
 ## Running
 
     pip install -r tests/requirements-dev.txt
-    python -m pytest tests
+    python -m pytest tests                       # full suite (acceptance), Docker required
+    python -m pytest tests -m "not live"         # static checks only
+    python -m pytest tests -m live               # live tests (containers), Docker required
+
+Live tests are marked `live` and exist in several folders (including `tests/static`), so select them by marker, not by folder. The static set starts no live container, but the external tools still run in pinned Docker images.
 
 External tools (terraform, helm, kubeconform, actionlint, k6, promtool, VictoriaMetrics, yq)
 run in pinned Docker images defined in `tests/_lib/tools.py`. Tests marked `live` start
