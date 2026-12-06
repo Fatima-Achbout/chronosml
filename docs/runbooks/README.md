@@ -41,6 +41,9 @@ Pick the task, open the runbook, follow it from the top.
 | [demo.md](demo.md) | Resettable demonstration environment (`demo.ps1`) and scenario run order | Engineer 1 |
 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md) | Reactive versus forecast-assisted scaling run and evidence capture | Engineer 1 (forecast: Engineer 2) |
 
+| [scenario-1-blocked-release.md](scenario-1-blocked-release.md) | Scenario 1 platform side: a failed cleanlab or modelscan gate blocks the release and the active model is unchanged | Engineer 1 (data checks and signing policy: Engineers 2 and 3) |
+| [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md) | Scenario 2 platform side: canary rollout of a new model version with a zero-5xx availability check | Engineer 1 (drift and retraining: Engineer 2) |
+
 Owners follow `docs/CODEOWNERS` and CONTRACT section 10.
 
 ## Verification
