@@ -1,0 +1,6 @@
+apiVersion: v2
+name: chronosml-obs
+description: Observability stack of ChronosML (VictoriaMetrics, vmalert, Grafana) for the namespace chronosml-obs. CONTRACT.md sections 1, 4, 8 and ADR-0012.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,139 @@
+{{- $ctx := dict "root" . "name" "grafana" -}}
+{{- $g := .Values.grafana -}}
+{{- $ns := include "chronosml-obs.namespace" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chronosml-obs.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+{{- if $g.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana-data
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- with $g.persistence.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $g.persistence.size | quote }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  # One replica with a ReadWriteOnce volume or a local database: never run two pods at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "chronosml-obs.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-obs.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $g.runAsUser }}
+        runAsGroup: {{ $g.runAsGroup }}
+        fsGroup: {{ $g.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: {{ include "chronosml-obs.image" $g.image | quote }}
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $g.existingSecret }}
+                  key: {{ $g.existingSecretKey }}
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            # Read-only root filesystem: logs go to the console, temporary files to the emptyDir /tmp.
+            - name: GF_LOG_MODE
+              value: console
+            - name: GF_PATHS_LOGS
+              value: /tmp/grafana-logs
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $g.resources | nindent 12 }}
+          securityContext:
+            {{- include "chronosml-obs.containerSecurityContext" (dict "uid" $g.runAsUser "gid" $g.runAsGroup) | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/grafana
+            - name: tmp
+              mountPath: /tmp
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+      volumes:
+        - name: data
+          {{- if $g.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: grafana-data
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        # The ConfigMap keys are mapped to the folders Grafana expects (datasources/, dashboards/).
+        - name: provisioning
+          configMap:
+            name: {{ .Values.configMaps.grafanaProvisioning }}
+            items:
+              - key: datasource.yml
+                path: datasources/victoriametrics.yml
+              - key: dashboards.yml
+                path: dashboards/chronosml.yml
+        - name: dashboards
+          configMap:
+            name: {{ .Values.configMaps.grafanaDashboards }}

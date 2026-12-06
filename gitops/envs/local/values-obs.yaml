@@ -1,0 +1,16 @@
+# Values for the chronosml-obs chart (VictoriaMetrics, vmalert, Grafana), local Kind cluster.
+# CONTRACT.md sections 1, 4 and 8. No secret values here: the Secret chronosml-grafana
+# (key admin-password) is created out of band (Sealed Secrets).
+# The ConfigMaps (scrape config, alert rules, Grafana provisioning and dashboards) are generated
+# by the ArgoCD Application chronosml-obs-config (kustomize, path observability).
+namespace: chronosml-obs
+
+victoriametrics:
+  persistence:
+    size: 5Gi
+
+grafana:
+  existingSecret: chronosml-grafana
+  persistence:
+    # emptyDir: dashboards and datasource are provisioned from Git.
+    enabled: false

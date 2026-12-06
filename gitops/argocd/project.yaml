@@ -1,6 +1,6 @@
 # ArgoCD AppProject for ChronosML (project.txt section 8 sprint 3 task 5).
 # sourceRepos uses the repository URL placeholder of ADR-0008 (replace CHANGE_ME_OWNER).
-# Namespaces are created by Terraform, so no cluster-scoped resource is allowed.
+# Namespaces are created by Terraform, so only the RBAC cluster kinds of chronosml-obs are allowed.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -24,4 +24,11 @@ spec:
     # Required: the root app-of-apps (project chronosml) creates child Applications in argocd.
     - server: https://kubernetes.default.svc
       namespace: argocd
-  clusterResourceWhitelist: []
+  # Exactly the cluster-scoped kinds rendered by the chart chronosml-obs (VictoriaMetrics discovery rights).
+  # No wildcard. Checked by tests/static/test_t030_obs_k8s.py.
+  clusterResourceWhitelist:
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+
