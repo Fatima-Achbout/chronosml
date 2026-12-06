@@ -55,7 +55,7 @@ kubectl get secrets -A | grep chronosml-
 
 Every sealed secret should report a synced status and the matching `Secret` should exist in each namespace. Evidence placeholder (fill after a real run): date, cluster, output of both commands: `<to be filled>`.
 
-The static guard `python -m pytest tests/static/test_t021_secrets.py` fails if a plaintext `Secret`, a dev placeholder, a PEM private key or an AWS-style secret appears in `infrastructure/`, `gitops/`, `observability/`, `.github/` or `docker-compose.yml`.
+The static guard `python -m pytest tests/static/test_t021_secrets.py` scans `infrastructure/`, `gitops/`, `observability/`, `.github/` and `docker-compose.yml`. It fails on: a `Secret` document with `data` or `stringData` (YAML parsed in full; Helm templates are regex-scanned; `SealedSecret` is allowed), a PEM private key header, an AWS-style access key id or secret key (all text files), and the dev placeholder value (only in config and manifest files: YAML, JSON, Terraform, templates, scripts, env files, Dockerfiles). Markdown docs are excluded from the placeholder scan only, because `infrastructure/stubs/README.md` documents the dev placeholder. The test also checks that the scanner detects synthetic bad samples, that the script parses, that `-DryRun -AllowDevPlaceholders` lists the 7 pairs without printing values, and that `.env.example` is refused without `-AllowDevPlaceholders`.
 
 ## If a secret leaked
 
