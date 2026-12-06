@@ -199,6 +199,41 @@ services:
     logging: *default-logging
     networks: [chronosml]
 
+  # Alert rule evaluation (ADR-0012, E1 proposal: not in CONTRACT section 1 yet; budget 0.1 CPU / 128 MiB).
+  # Reads series from victoriametrics and writes ALERTS / ALERTS_FOR_STATE back (visible in Grafana).
+  # No Alertmanager in the contract: -notifier.blackhole drops notifications (routing is an open item,
+  # docs/observability/alerts.md).
+  vmalert:
+    image: victoriametrics/vmalert:v1.102.1
+    command:
+      - -httpListenAddr=:8880
+      - -datasource.url=http://victoriametrics:8428
+      - -remoteWrite.url=http://victoriametrics:8428
+      - -remoteRead.url=http://victoriametrics:8428
+      - -rule=/etc/vmalert/rules/chronosml-rules.yml
+      - -notifier.blackhole
+    ports:
+      - "127.0.0.1:8880:8880"
+    volumes:
+      - ./observability/alerts/chronosml-rules.yml:/etc/vmalert/rules/chronosml-rules.yml:ro
+    healthcheck:
+      # GET /health on 8880; 127.0.0.1 because busybox wget resolves localhost to ::1.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8880/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 128M
+    logging: *default-logging
+    networks: [chronosml]
+
   grafana:
     image: grafana/grafana:11.2.2
     profiles: [ui]

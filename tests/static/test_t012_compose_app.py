@@ -14,6 +14,8 @@ MIB = 1024 * 1024
 CUSTOM = ["producer", "inference-api", "forecaster"]
 SECRET_VARS = ["POSTGRES_PASSWORD", "AWS_SECRET_ACCESS_KEY", "GRAFANA_ADMIN_PASSWORD"]
 INIT_SERVICES = ["redpanda-init", "minio-init"]
+# vmalert is an E1 proposal (ADR-0012, T-029), not in CONTRACT section 1 yet.
+EXTRA_SERVICES = ["vmalert"]
 HEALTH_PATH = {"producer": "/health", "inference-api": "/health", "forecaster": "/health",
                "mlflow": "/health", "prefect": "/api/health"}
 
@@ -57,7 +59,7 @@ def test_config_succeeds_base_with_stubs_and_ui(stubs_ui):
 
 def test_all_contract_services_present_with_ui(base_ui):
     assert sorted(contract.services()) == sorted(
-        s for s in base_ui["services"] if s not in INIT_SERVICES)
+        s for s in base_ui["services"] if s not in INIT_SERVICES + EXTRA_SERVICES)
     assert len(contract.services()) == 10
 
 
