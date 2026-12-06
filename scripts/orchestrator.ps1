@@ -727,6 +727,13 @@ function Initialize-Sandbox([string]$Sha) {
     }
     if ((Read-Utf8 $marker).Trim() -ne $script:Repo) { throw "SANDBOX: marker file missing or not owned by this repository in $sb; refusing destructive cleanup" }
     if ($reg.branch) { throw "SANDBOX: $sb is on branch $($reg.branch), expected detached HEAD; refusing destructive cleanup" }
+    # Recreate the sandbox for every test run. Reusing it leaves files that git considers unchanged
+    # (for example files whose line endings depend on a newly added .gitattributes) as stale copies.
+    Invoke-Git $script:Repo @('worktree', 'remove', '--force', $sb) -Check | Out-Null
+    Invoke-Git $script:Repo @('worktree', 'prune') | Out-Null
+    if (Test-Path -LiteralPath $sb) { throw "SANDBOX: could not delete $sb (files in use?)" }
+    Invoke-Git $script:Repo @('worktree', 'add', '--detach', $sb, $Sha) -Check | Out-Null
+    Write-Utf8 $marker $script:Repo
     Invoke-Git $sb @('checkout', '--detach', '-f', $Sha) -Check | Out-Null
     Invoke-Git $sb @('reset', '--hard', $Sha) -Check | Out-Null
     Invoke-Git $sb @('clean', '-ffdx', '-e', $script:SandboxMarker) -Check | Out-Null
