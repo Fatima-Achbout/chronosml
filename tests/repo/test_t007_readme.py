@@ -1,0 +1,95 @@
+import re
+
+import yaml
+
+from tests._lib import paths
+
+README = paths.REPO_ROOT / "README.md"
+COMPOSE = paths.REPO_ROOT / "docker-compose.yml"
+
+HEADINGS = [
+    "Overview",
+    "Team and ownership",
+    "Prerequisites",
+    "Quick start",
+    "Stop and reset",
+    "Repository layout",
+    "Contracts and decisions",
+    "Running tests",
+]
+# project.txt section 7 folders and root files
+FOLDERS = [
+    "infrastructure/",
+    "gitops/",
+    "observability/",
+    ".github/workflows/",
+    "docker-compose.yml",
+    "README.md",
+    "tests/",
+    "docs/",
+    "application/",
+    "data/",
+    "models/",
+    "mlops/",
+    "security/",
+]
+
+
+def _text():
+    return README.read_text(encoding="utf-8")
+
+
+def _code_lines():
+    lines = []
+    for block in re.findall(r"```[^\n]*\n(.*?)```", _text(), re.S):
+        lines += [l.strip() for l in block.splitlines() if l.strip()]
+    return lines
+
+
+def test_required_headings_exist():
+    found = {m.group(1).strip() for m in re.finditer(r"^##\s+(.+)$", _text(), re.M)}
+    assert not [h for h in HEADINGS if h not in found]
+
+
+def test_relative_links_exist():
+    text = re.sub(r"```.*?```", "", _text(), flags=re.S)
+    targets = re.findall(r"\[[^\]]*\]\(([^)\s]+)\)", text)
+    assert targets
+    for t in targets:
+        if re.match(r"^[a-z][a-z0-9+.-]*:", t) or t.startswith("#"):
+            continue
+        path = t.split("#", 1)[0]
+        assert (paths.REPO_ROOT / path).exists(), t
+    for required in ["docs/CODEOWNERS", "docs/CONTRACT.md", "docs/decisions/README.md",
+                     "docs/architecture/deployment-view.md"]:
+        assert "(%s)" % required in text, required
+
+
+def test_all_project_folders_mentioned():
+    text = _text()
+    assert not [f for f in FOLDERS if "`%s`" % f not in text]
+
+
+def test_compose_commands_match_compose_file():
+    compose = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    profiles = {p for s in compose["services"].values() for p in s.get("profiles", [])}
+    cmds = [l for l in _code_lines() if l.startswith("docker compose")]
+    assert "docker compose up -d --wait" in cmds
+    assert "docker compose ps" in cmds
+    assert "docker compose down" in cmds
+    assert "docker compose down -v" in cmds
+    used = set()
+    for c in cmds:
+        used.update(re.findall(r"--profile[ =](\S+)", c))
+        sub = [a for a in c.split()[2:] if not a.startswith("-") and a not in used]
+        assert sub and sub[0] in {"up", "ps", "down"}, c
+    assert used == {"ui"}
+    assert used <= profiles
+
+
+def test_quick_start_has_both_shells_and_env_copy():
+    lines = _code_lines()
+    assert "Copy-Item .env.example .env" in lines
+    assert "cp .env.example .env" in lines
+    assert "python -m pytest tests" in lines
+    assert "down -v" in _text() and "Warning" in _text()
