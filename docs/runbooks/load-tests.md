@@ -20,11 +20,11 @@ The targets "< 20 ms" and "x10 traffic peak" are demonstration objectives, not g
    docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait
    ```
 
-2. Run the baseline on the Compose network `chronosml_chronosml` (project `chronosml`, network `chronosml`; confirm with `docker network ls`). `TARGET_URL` defaults to `http://inference-api:8000`, which resolves inside that network.
+2. Run the baseline on the Compose network `chronosml`. `docker-compose.yml` sets the network name explicitly (`networks: chronosml: name: chronosml`), so Docker does not add a project prefix; confirm with `docker network ls`. `TARGET_URL` defaults to `http://inference-api:8000`, which resolves inside that network.
 
    ```bash
    mkdir -p out
-   docker run --rm --network chronosml_chronosml \
+   docker run --rm --network chronosml \
      -v "$PWD":/repo:ro -v "$PWD/out":/out \
      -e TEST_ID=LOAD-20261206-01 -e BASE_RPS=50 -e DURATION=5m \
      -e K6_SUMMARY_PATH=/out/LOAD-20261206-01.json \
@@ -34,7 +34,7 @@ The targets "< 20 ms" and "x10 traffic peak" are demonstration objectives, not g
 3. Run the spike (base rate 2m, 10x within 30s, hold 3m, ramp down 1m; total 6m30s):
 
    ```bash
-   docker run --rm --network chronosml_chronosml \
+   docker run --rm --network chronosml \
      -v "$PWD":/repo:ro -v "$PWD/out":/out \
      -e TEST_ID=LOAD-20261206-02 -e BASE_RPS=50 \
      -e K6_SUMMARY_PATH=/out/LOAD-20261206-02.json \
@@ -51,12 +51,22 @@ The targets "< 20 ms" and "x10 traffic peak" are demonstration objectives, not g
    kubectl --context kind-chronosml -n chronosml-app port-forward svc/inference-api 8000:8000
    ```
 
-2. In a second terminal, reach the host from the container. On Docker Desktop use `host.docker.internal`; on Linux add `--add-host host.docker.internal:host-gateway`:
+2. In a second terminal, run k6. On Docker Desktop (Windows, macOS) the container reaches the host through `host.docker.internal`:
 
    ```bash
-   docker run --rm --add-host host.docker.internal:host-gateway \
+   docker run --rm \
      -v "$PWD":/repo:ro -v "$PWD/out":/out \
      -e TARGET_URL=http://host.docker.internal:8000 -e TEST_ID=LOAD-20261206-03 \
+     -e K6_SUMMARY_PATH=/out/LOAD-20261206-03.json \
+     grafana/k6:0.54.0 run /repo/tests/load/k6/spike.js
+   ```
+
+   On Linux, `kubectl port-forward` listens only on 127.0.0.1 of the host, which a bridged container cannot reach. Run k6 with the host network instead:
+
+   ```bash
+   docker run --rm --network host \
+     -v "$PWD":/repo:ro -v "$PWD/out":/out \
+     -e TARGET_URL=http://127.0.0.1:8000 -e TEST_ID=LOAD-20261206-03 \
      -e K6_SUMMARY_PATH=/out/LOAD-20261206-03.json \
      grafana/k6:0.54.0 run /repo/tests/load/k6/spike.js
    ```

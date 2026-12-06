@@ -5,6 +5,7 @@ import time
 import uuid
 
 import pytest
+import yaml
 
 from tests._lib import tools
 from tests._lib.paths import REPO_ROOT
@@ -113,6 +114,23 @@ def test_docs_exist_and_cover_required_topics():
         for word in ("PRODUCER_RATE_EPS", "port-forward", "load-test-report.md", "BASE_RPS", "K6_SUMMARY_PATH"):
             assert word in text, (rel, word)
         assert re.search(r"must not be (fabricated|invented)|never fabricat", text, re.I), rel
+
+
+def test_docs_use_real_compose_network_name():
+    compose = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    net = compose["networks"]["chronosml"]["name"]
+    assert net
+    runbook = (REPO_ROOT / "docs" / "runbooks" / "load-tests.md").read_text(encoding="utf-8")
+    found = []
+    for rel in ("docs/runbooks/load-tests.md", "tests/load/README.md"):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "chronosml_chronosml" not in text, rel
+        found += [(rel, n) for n in re.findall(r"--network[ =]+(\S+)", text)]
+    compose_cmds = [n for rel, n in found if rel.endswith("load-tests.md") and n != "host"]
+    assert compose_cmds, "runbook must show a Compose --network command"
+    for rel, n in found:
+        assert n in (net, "host"), (rel, n, net)
+    assert "--network " + net in runbook
 
 
 @pytest.fixture(scope="module")
