@@ -1,0 +1,31 @@
+# ChronosML code ownership (docs/CONTRACT.md section 10).
+# PLACEHOLDER TEAMS: @chronosml/e1-platform, @chronosml/e2-ml and
+# @chronosml/e3-security are placeholders because the real GitHub handles
+# are unknown. Replace them with real users or teams before enabling
+# "Require review from Code Owners" (see docs/CONTRIBUTING.md).
+# Later matching patterns take precedence over earlier ones.
+
+# Engineer 1 - Platform / DevOps
+/infrastructure/ @chronosml/e1-platform
+/gitops/ @chronosml/e1-platform
+/observability/ @chronosml/e1-platform
+/.github/workflows/ @chronosml/e1-platform
+/docker-compose.yml @chronosml/e1-platform
+/README.md @chronosml/e1-platform
+/.env.example @chronosml/e1-platform
+
+# Engineer 2 - ML / MLOps / AIOps
+/application/ @chronosml/e2-ml
+/mlops/ @chronosml/e2-ml
+/data/ @chronosml/e2-ml
+/models/ @chronosml/e2-ml
+
+# Engineer 3 - DevSecOps / SecMLOps
+/security/ @chronosml/e3-security
+
+# Shared folders: all three teams
+/tests/ @chronosml/e1-platform @chronosml/e2-ml @chronosml/e3-security
+/docs/ @chronosml/e1-platform @chronosml/e2-ml @chronosml/e3-security
+
+# Contract change rule: all three engineers must approve
+/docs/CONTRACT.md @chronosml/e1-platform @chronosml/e2-ml @chronosml/e3-security
