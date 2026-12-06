@@ -1,0 +1,35 @@
+# ChronosML - Compose override for the live end-to-end smoke test (tests/e2e/test_t013_compose_mvp.py).
+# Used last, after docker-compose.yml and infrastructure/stubs/compose.stubs.yml, with project name chronosml-e2e.
+# - Publishes no host port, so the test never collides with services running on the host.
+# - Uses its own network name, so it never touches the 'chronosml' network of a dev stack.
+# - Mounts the committed fixtures read-only into the producer stub, for --from-jsonl runs.
+services:
+  redpanda:
+    ports: !reset []
+  postgres:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  victoriametrics:
+    ports: !reset []
+  grafana:
+    ports: !reset []
+  producer:
+    ports: !reset []
+    volumes:
+      - type: bind
+        source: ./tests/fixtures
+        target: /fixtures
+        read_only: true
+  inference-api:
+    ports: !reset []
+  forecaster:
+    ports: !reset []
+  mlflow:
+    ports: !reset []
+  prefect:
+    ports: !reset []
+
+networks:
+  chronosml:
+    name: chronosml-e2e
