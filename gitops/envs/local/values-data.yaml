@@ -1,0 +1,22 @@
+# Values for the chronosml-data chart (Redpanda, PostgreSQL, MinIO), local Kind cluster.
+# CONTRACT.md sections 1, 5, 6, 7 and 8. No secret values here: the Secrets
+# chronosml-postgres and chronosml-minio are created out of band (Sealed Secrets).
+#
+# postgres.initSql is intentionally NOT set here: ArgoCD passes the real DDL of
+# Engineer 2 (application/db/init.sql) with helm fileParameters; tests use the stub
+# tests/fixtures/db/init.sql with --set-file.
+namespace: chronosml-data
+
+redpanda:
+  persistence:
+    size: 5Gi
+
+postgres:
+  existingSecret: chronosml-postgres
+  persistence:
+    size: 5Gi
+
+minio:
+  existingSecret: chronosml-minio
+  persistence:
+    size: 10Gi

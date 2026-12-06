@@ -1,0 +1,156 @@
+{{- /*
+Helm hook Jobs (post-install, post-upgrade). Both are idempotent and wait for their
+service, because without `helm --wait` the StatefulSets may not be ready yet.
+ArgoCD runs them as PostSync hooks.
+*/ -}}
+{{- $r := .Values.redpanda -}}
+{{- $m := .Values.minio -}}
+{{- $topics := dict "root" . "name" "redpanda-init-topics" -}}
+{{- $buckets := dict "root" . "name" "minio-init-buckets" -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: redpanda-init-topics
+  namespace: {{ include "chronosml-data.namespace" . }}
+  labels:
+    {{- include "chronosml-data.labels" $topics | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-data.labels" $topics | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: create-topics
+          image: {{ include "chronosml-data.image" $r.image | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              BROKERS=redpanda:9092
+              # Wait for the broker (the StatefulSet may still be starting).
+              i=0
+              until rpk cluster info -X brokers=$BROKERS >/dev/null 2>&1; do
+                i=$((i+1))
+                if [ "$i" -ge {{ $r.initJob.retries }} ]; then echo "redpanda not reachable at $BROKERS"; exit 1; fi
+                sleep 5
+              done
+              # Idempotent: an 'already exists' answer (TOPIC_ALREADY_EXISTS) is not an error.
+              create() {
+                out=$(rpk topic create "$@" -X brokers=$BROKERS 2>&1); rc=$?
+                echo "$out"
+                [ "$rc" -eq 0 ] || echo "$out" | grep -qiE 'already[ _]exists'
+              }
+              {{- range $r.topics }}
+              create {{ .name }} -p {{ .partitions }} -r {{ .replication }} &&
+              {{- end }}
+              rpk topic list -X brokers=$BROKERS
+          env:
+            - name: HOME
+              value: /tmp
+          resources:
+            {{- toYaml $r.initJob.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: minio-init-buckets
+  namespace: {{ include "chronosml-data.namespace" . }}
+  labels:
+    {{- include "chronosml-data.labels" $buckets | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-data.labels" $buckets | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $m.runAsUser }}
+        runAsGroup: {{ $m.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: create-buckets
+          image: {{ include "chronosml-data.image" $m.mcImage | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              # Wait for MinIO; mc alias set fails until the server answers.
+              i=0
+              until mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+                i=$((i+1))
+                if [ "$i" -ge {{ $m.initJob.retries }} ]; then echo "minio not reachable at http://minio:9000"; exit 1; fi
+                sleep 5
+              done
+              {{- range $m.buckets }}
+              mc mb --ignore-existing local/{{ . }}
+              {{- end }}
+              mc ls local
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $m.existingSecret }}
+                  key: AWS_ACCESS_KEY_ID
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $m.existingSecret }}
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: MC_CONFIG_DIR
+              value: /tmp/.mc
+          resources:
+            {{- toYaml $m.initJob.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ $m.runAsUser }}
+            runAsGroup: {{ $m.runAsGroup }}
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
