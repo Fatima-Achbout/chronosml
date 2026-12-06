@@ -1,0 +1,42 @@
+# ChronosML namespaces (CONTRACT section 8 rule 8; chronosml-test from ADR-0011, proposed).
+# Pod Security Admission: restricted on chronosml-app and chronosml-test, baseline on the others.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chronosml-app
+  labels:
+    app.kubernetes.io/part-of: chronosml
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chronosml-data
+  labels:
+    app.kubernetes.io/part-of: chronosml
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chronosml-mlops
+  labels:
+    app.kubernetes.io/part-of: chronosml
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chronosml-obs
+  labels:
+    app.kubernetes.io/part-of: chronosml
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chronosml-test
+  labels:
+    app.kubernetes.io/part-of: chronosml
+    chronosml.io/environment: test
+    pod-security.kubernetes.io/enforce: restricted

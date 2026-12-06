@@ -1,0 +1,11 @@
+# Local Kind cluster for ChronosML (ADR-0001: 1 control-plane + 1 worker).
+# Create with: .\infrastructure\scripts\kind.ps1 -Action create
+# The node image is pinned to an explicit Kubernetes 1.30.x tag (never 'latest').
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: chronosml
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.30.8
+  - role: worker
+    image: kindest/node:v1.30.8
