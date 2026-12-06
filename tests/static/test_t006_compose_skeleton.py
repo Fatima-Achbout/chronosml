@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from tests._lib import compose, contract, tools
+from tests._lib import compose, contract, platform, tools
 from tests._lib.paths import REPO_ROOT
 
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
@@ -13,6 +13,10 @@ INIT_SERVICES = ["redpanda-init", "minio-init"]
 # Application services added by T-012; mlflow and prefect are in profile ui.
 APP_SERVICES = ["producer", "inference-api", "forecaster"]
 UI_APP_SERVICES = ["mlflow", "prefect"]
+# vmalert is an E1 proposal (ADR-0012, T-029): not in CONTRACT sections 1 and 8, so its budget and port come from
+# tests/_lib/platform.py and the ADR (port 8880).
+EXTRA_SERVICES = ["vmalert"]
+VMALERT_PORTS = [8880]
 MIB = 1024 * 1024
 
 
@@ -41,21 +45,21 @@ def test_services_and_ui_profile():
     tools.require_docker()
     default = compose.config([COMPOSE_FILE], ENV_EXAMPLE)
     assert sorted(default["services"]) == sorted(
-        [s for s in SERVICES if s != "grafana"] + INIT_SERVICES + APP_SERVICES)
+        [s for s in SERVICES if s != "grafana"] + EXTRA_SERVICES + INIT_SERVICES + APP_SERVICES)
     ui = compose.config([COMPOSE_FILE], ENV_EXAMPLE, profiles=["ui"])
     assert sorted(ui["services"]) == sorted(
-        SERVICES + INIT_SERVICES + APP_SERVICES + UI_APP_SERVICES)
+        SERVICES + EXTRA_SERVICES + INIT_SERVICES + APP_SERVICES + UI_APP_SERVICES)
 
 
 def test_network_and_volumes(model):
     assert list(model["networks"]) == ["chronosml"]
     assert sorted(model["volumes"]) == sorted(
         ["redpanda-data", "postgres-data", "minio-data", "vm-data", "grafana-data", "models"])
-    for name in SERVICES:
+    for name in SERVICES + EXTRA_SERVICES:
         assert list(model["services"][name]["networks"]) == ["chronosml"]
 
 
-@pytest.mark.parametrize("name", SERVICES)
+@pytest.mark.parametrize("name", SERVICES + EXTRA_SERVICES)
 def test_image_pinned(model, name):
     image = model["services"][name]["image"]
     assert ":" in image.rsplit("/", 1)[-1], image
@@ -63,20 +67,20 @@ def test_image_pinned(model, name):
     assert tag and tag != "latest", image
 
 
-@pytest.mark.parametrize("name", SERVICES)
+@pytest.mark.parametrize("name", SERVICES + EXTRA_SERVICES)
 def test_healthcheck_and_limits(model, name):
     svc = model["services"][name]
     hc = svc.get("healthcheck")
     assert hc and hc.get("test"), name
-    cpu, mem_mib = contract.resource_budget()[name]
+    cpu, mem_mib = platform.VMALERT_BUDGET if name == "vmalert" else contract.resource_budget()[name]
     limits = svc["deploy"]["resources"]["limits"]
     assert float(limits["cpus"]) == cpu
     assert int(limits["memory"]) == mem_mib * MIB
 
 
-@pytest.mark.parametrize("name", SERVICES)
+@pytest.mark.parametrize("name", SERVICES + EXTRA_SERVICES)
 def test_ports_loopback_and_contract(model, name):
-    allowed = contract.services()[name]["ports"]
+    allowed = VMALERT_PORTS if name == "vmalert" else contract.services()[name]["ports"]
     for port in model["services"][name].get("ports", []):
         assert port["host_ip"] == "127.0.0.1", (name, port)
         assert int(port["target"]) in allowed, (name, port)

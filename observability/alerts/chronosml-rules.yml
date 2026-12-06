@@ -1,0 +1,112 @@
+# ChronosML - alert rules (Prometheus rule-group format, evaluated by vmalert, ADR-0012).
+# Metric names: docs/CONTRACT.md section 4 (plus the scrape metric 'up').
+# Every threshold below is an INITIAL ASSUMPTION, not a measured value: see the threshold table in
+# docs/observability/alerts.md (owner, rationale, how to tune after measurement).
+# runbook_url is a repository-relative path to an anchor in docs/observability/alerts.md.
+# Check: promtool check rules / promtool test rules (tests/static/test_t029_alerts.py).
+groups:
+  - name: chronosml-platform
+    interval: 15s
+    rules:
+      # Grafana runs only with the Compose profile 'ui', so its scrape target is expected to be down otherwise.
+      - alert: ChronosmlTargetDown
+        expr: up{job!="grafana"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "Scrape target {{ $labels.service }} is down"
+          description: "VictoriaMetrics cannot scrape {{ $labels.instance }} (job {{ $labels.job }}): up == 0 for more than 2 minutes."
+          runbook_url: "docs/observability/alerts.md#chronosmltargetdown"
+
+      - alert: ModelInfoMissing
+        expr: absent(chronosml_model_info)
+        for: 5m
+        labels:
+          severity: critical
+          service: inference-api
+        annotations:
+          summary: "No model is reported by inference-api"
+          description: "chronosml_model_info has been absent for more than 5 minutes: no model version is loaded or the inference-api is not scraped."
+          runbook_url: "docs/observability/alerts.md#modelinfomissing"
+
+  - name: chronosml-inference
+    interval: 15s
+    rules:
+      - alert: InferenceHighErrorRate
+        expr: |
+          sum(rate(chronosml_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(chronosml_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: inference-api
+        annotations:
+          summary: "inference-api 5xx ratio above 5%"
+          description: "{{ $value | humanizePercentage }} of HTTP requests answered with a 5xx status over the last 5 minutes (threshold 5%, initial assumption)."
+          runbook_url: "docs/observability/alerts.md#inferencehigherrorrate"
+
+      # Objective only (CONTRACT: NF-01 demo target < 20 ms), not a service level agreement.
+      - alert: InferenceLatencyP99AboveObjective
+        expr: |
+          histogram_quantile(0.99,
+            sum by (le) (rate(chronosml_http_request_duration_seconds_bucket{path="/predict"}[5m]))) > 0.02
+        for: 5m
+        labels:
+          severity: info
+          service: inference-api
+        annotations:
+          summary: "POST /predict p99 latency above the 20 ms objective"
+          description: "p99 latency of /predict is {{ $value | humanizeDuration }} over the last 5 minutes (objective 20 ms, demonstration objective, not a guarantee)."
+          runbook_url: "docs/observability/alerts.md#inferencelatencyp99aboveobjective"
+
+      - alert: ConsumerLagHigh
+        expr: max by (topic, group) (chronosml_consumer_lag) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          service: inference-api
+        annotations:
+          summary: "Consumer lag above 1000 on {{ $labels.topic }}"
+          description: "Consumer group {{ $labels.group }} lags by {{ $value }} events on topic {{ $labels.topic }} for more than 5 minutes."
+          runbook_url: "docs/observability/alerts.md#consumerlaghigh"
+
+      - alert: DeadLetterEventsIncreasing
+        expr: increase(chronosml_errors_total{type="validation"}[5m]) > 0
+        labels:
+          severity: info
+          service: "{{ $labels.service }}"
+        annotations:
+          summary: "Validation errors (dead-letter events) increasing in {{ $labels.service }}"
+          description: "chronosml_errors_total{type=\"validation\"} increased by {{ $value }} over the last 5 minutes: invalid events are sent to transactions.dlq."
+          runbook_url: "docs/observability/alerts.md#deadlettereventsincreasing"
+
+  - name: chronosml-forecast
+    interval: 15s
+    rules:
+      # CONTRACT section 4 stale rule. KEDA ignores the forecast and falls back to chronosml_consumer_lag.
+      - alert: ForecastStale
+        expr: time() - chronosml_forecast_timestamp_seconds > 120
+        for: 1m
+        labels:
+          severity: warning
+          service: forecaster
+        annotations:
+          summary: "Load forecast is stale"
+          description: "The forecast timestamp is {{ $value | humanizeDuration }} old (stale after 120 s, CONTRACT section 4). The forecast is ignored and scaling falls back to consumer lag."
+          runbook_url: "docs/observability/alerts.md#forecaststale"
+
+      # NaN: 'x != x' is true only for NaN in PromQL. VictoriaMetrics may drop NaN samples at query time,
+      # in which case a NaN forecast surfaces as ForecastStale (docs/observability/alerts.md).
+      - alert: ForecastInvalid
+        expr: |
+          chronosml_forecast_requests_per_second < 0
+            or chronosml_forecast_requests_per_second != chronosml_forecast_requests_per_second
+        labels:
+          severity: warning
+          service: forecaster
+        annotations:
+          summary: "Load forecast value is negative or NaN"
+          description: "chronosml_forecast_requests_per_second is negative or NaN (CONTRACT section 4 invalid rule). The forecast is ignored."
+          runbook_url: "docs/observability/alerts.md#forecastinvalid"

@@ -1,0 +1,345 @@
+# ChronosML - promtool unit tests for chronosml-rules.yml.
+# SYNTHETIC test data: the series below are invented to exercise each rule on both sides of its threshold.
+# They are not measurements and are not evidence about the platform (project.txt section 11).
+# Run: promtool test rules chronosml-rules.test.yml   (tests/static/test_t029_alerts.py)
+rule_files:
+  - ../chronosml-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  # ---------------------------------------------------------------- ChronosmlTargetDown
+  - name: TargetDown fires when a target is down for more than 2 minutes
+    interval: 15s
+    input_series:
+      # up for 60 s, then down.
+      - series: 'up{job="producer", service="producer", instance="producer:8001"}'
+        values: '1x4 0x40'
+    alert_rule_test:
+      # Down since t=75 s: pending (for: 2m not elapsed).
+      - eval_time: 150s
+        alertname: ChronosmlTargetDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ChronosmlTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: producer
+              job: producer
+              instance: "producer:8001"
+            exp_annotations:
+              summary: "Scrape target producer is down"
+              description: "VictoriaMetrics cannot scrape producer:8001 (job producer): up == 0 for more than 2 minutes."
+              runbook_url: "docs/observability/alerts.md#chronosmltargetdown"
+
+  - name: TargetDown does not fire for a short outage, nor for grafana
+    interval: 15s
+    input_series:
+      # Down for 60 s only, then back up.
+      - series: 'up{job="inference-api", service="inference-api", instance="inference-api:8000"}'
+        values: '1x4 0x4 1x40'
+      # Grafana runs only with profile ui: always down is expected.
+      - series: 'up{job="grafana", service="grafana", instance="grafana:3000"}'
+        values: '0x45'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ChronosmlTargetDown
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- ModelInfoMissing
+  - name: ModelInfoMissing fires when the metric is absent for more than 5 minutes
+    interval: 15s
+    input_series:
+      - series: 'up{job="inference-api", service="inference-api", instance="inference-api:8000"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ModelInfoMissing
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ModelInfoMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: inference-api
+            exp_annotations:
+              summary: "No model is reported by inference-api"
+              description: "chronosml_model_info has been absent for more than 5 minutes: no model version is loaded or the inference-api is not scraped."
+              runbook_url: "docs/observability/alerts.md#modelinfomissing"
+
+  - name: ModelInfoMissing does not fire when the metric is present or absent for under 5 minutes
+    interval: 15s
+    input_series:
+      - series: 'chronosml_model_info{model_name="fraud-xgb", model_version="1", model_sha256="abc"}'
+        values: '1x60'
+      - series: 'up{job="inference-api", service="inference-api", instance="inference-api:8000"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ModelInfoMissing
+        exp_alerts: []
+
+  - name: ModelInfoMissing does not fire for a 4 minute gap
+    interval: 15s
+    input_series:
+      # Absent for the first 240 s, then present.
+      - series: 'chronosml_model_info{model_name="fraud-xgb", model_version="1", model_sha256="abc"}'
+        values: '_x16 1x44'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: ModelInfoMissing
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- InferenceHighErrorRate
+  - name: InferenceHighErrorRate fires at a 6 percent 5xx ratio
+    interval: 15s
+    input_series:
+      - series: 'chronosml_http_requests_total{method="POST", path="/predict", status="200"}'
+        values: '0+94x80'
+      - series: 'chronosml_http_requests_total{method="POST", path="/predict", status="500"}'
+        values: '0+6x80'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InferenceHighErrorRate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: InferenceHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: inference-api
+            exp_annotations:
+              summary: "inference-api 5xx ratio above 5%"
+              description: "6% of HTTP requests answered with a 5xx status over the last 5 minutes (threshold 5%, initial assumption)."
+              runbook_url: "docs/observability/alerts.md#inferencehigherrorrate"
+
+  - name: InferenceHighErrorRate does not fire at a 4 percent 5xx ratio
+    interval: 15s
+    input_series:
+      - series: 'chronosml_http_requests_total{method="POST", path="/predict", status="200"}'
+        values: '0+96x80'
+      - series: 'chronosml_http_requests_total{method="POST", path="/predict", status="500"}'
+        values: '0+4x80'
+      # 4xx answers are client errors and do not count as 5xx.
+      - series: 'chronosml_http_requests_total{method="POST", path="/predict", status="422"}'
+        values: '0+50x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InferenceHighErrorRate
+        exp_alerts: []
+
+  - name: InferenceHighErrorRate does not fire without traffic
+    interval: 15s
+    input_series:
+      - series: 'chronosml_http_requests_total{method="GET", path="/health", status="200"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InferenceHighErrorRate
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- InferenceLatencyP99AboveObjective
+  - name: InferenceLatencyP99AboveObjective fires when p99 of /predict is above 20 ms
+    interval: 15s
+    input_series:
+      # 100 requests per step: 90 within 20 ms, 10 between 20 and 50 ms -> p99 about 47 ms.
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="0.01"}'
+        values: '0+0x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="0.02"}'
+        values: '0+90x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="0.05"}'
+        values: '0+100x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="+Inf"}'
+        values: '0+100x80'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: InferenceLatencyP99AboveObjective
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: InferenceLatencyP99AboveObjective
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              service: inference-api
+            exp_annotations:
+              summary: "POST /predict p99 latency above the 20 ms objective"
+              description: "p99 latency of /predict is 47ms over the last 5 minutes (objective 20 ms, demonstration objective, not a guarantee)."
+              runbook_url: "docs/observability/alerts.md#inferencelatencyp99aboveobjective"
+
+  - name: InferenceLatencyP99AboveObjective does not fire at p99 below 20 ms, nor for other paths
+    interval: 15s
+    input_series:
+      # p99 = 0.01 + 0.01 * (99 - 50) / 50 = 19.8 ms.
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="0.01"}'
+        values: '0+50x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="0.02"}'
+        values: '0+100x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="POST", path="/predict", le="+Inf"}'
+        values: '0+100x80'
+      # Slow requests on another path are ignored.
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="GET", path="/metrics", le="0.02"}'
+        values: '0+0x80'
+      - series: 'chronosml_http_request_duration_seconds_bucket{method="GET", path="/metrics", le="+Inf"}'
+        values: '0+100x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: InferenceLatencyP99AboveObjective
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- ConsumerLagHigh
+  - name: ConsumerLagHigh fires above 1000 for more than 5 minutes
+    interval: 15s
+    input_series:
+      - series: 'chronosml_consumer_lag{topic="transactions", group="inference-api"}'
+        values: '1500x60'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ConsumerLagHigh
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ConsumerLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: inference-api
+              topic: transactions
+              group: inference-api
+            exp_annotations:
+              summary: "Consumer lag above 1000 on transactions"
+              description: "Consumer group inference-api lags by 1500 events on topic transactions for more than 5 minutes."
+              runbook_url: "docs/observability/alerts.md#consumerlaghigh"
+
+  - name: ConsumerLagHigh does not fire at 1000, below 1000, or for a short spike
+    interval: 15s
+    input_series:
+      - series: 'chronosml_consumer_lag{topic="transactions", group="at-threshold"}'
+        values: '1000x60'
+      - series: 'chronosml_consumer_lag{topic="transactions", group="below"}'
+        values: '900x60'
+      # Above 1000 for 150 s only.
+      - series: 'chronosml_consumer_lag{topic="transactions", group="spike"}'
+        values: '1500x10 0x50'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ConsumerLagHigh
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- DeadLetterEventsIncreasing
+  - name: DeadLetterEventsIncreasing fires when validation errors increase
+    interval: 15s
+    input_series:
+      - series: 'chronosml_errors_total{service="inference-api", type="validation"}'
+        values: '0x8 3+3x12'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DeadLetterEventsIncreasing
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              service: inference-api
+              type: validation
+            exp_annotations:
+              summary: "Validation errors (dead-letter events) increasing in inference-api"
+              description: 'chronosml_errors_total{type="validation"} increased by 12 over the last 5 minutes: invalid events are sent to transactions.dlq.'
+              runbook_url: "docs/observability/alerts.md#deadlettereventsincreasing"
+
+  - name: DeadLetterEventsIncreasing does not fire for a flat counter or other error types
+    interval: 15s
+    input_series:
+      - series: 'chronosml_errors_total{service="inference-api", type="validation"}'
+        values: '3x60'
+      - series: 'chronosml_errors_total{service="inference-api", type="db"}'
+        values: '0+5x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DeadLetterEventsIncreasing
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- ForecastStale
+  - name: ForecastStale fires when the forecast timestamp is older than 120 s for 1 minute
+    interval: 15s
+    input_series:
+      # The value is the timestamp: it follows the clock until t=300 s, then freezes.
+      - series: 'chronosml_forecast_timestamp_seconds'
+        values: '0+15x20 300x60'
+    alert_rule_test:
+      # Age is exactly 120 s at t=420 s: not stale (strict comparison).
+      - eval_time: 420s
+        alertname: ForecastStale
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ForecastStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: forecaster
+            exp_annotations:
+              summary: "Load forecast is stale"
+              description: "The forecast timestamp is 5m 0s old (stale after 120 s, CONTRACT section 4). The forecast is ignored and scaling falls back to consumer lag."
+              runbook_url: "docs/observability/alerts.md#forecaststale"
+
+  - name: ForecastStale does not fire for a fresh forecast or a stall shorter than 1 minute
+    interval: 15s
+    input_series:
+      # Stale (age > 120 s) only from t=435 s to t=480 s, then refreshed.
+      - series: 'chronosml_forecast_timestamp_seconds{case="short-stall"}'
+        values: '0+15x20 300x12 495+15x30'
+      - series: 'chronosml_forecast_timestamp_seconds{case="fresh"}'
+        values: '0+15x80'
+    alert_rule_test:
+      - eval_time: 480s
+        alertname: ForecastStale
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ForecastStale
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- ForecastInvalid
+  - name: ForecastInvalid fires for a negative value
+    interval: 15s
+    input_series:
+      - series: 'chronosml_forecast_requests_per_second{horizon="5m"}'
+        values: '-1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ForecastInvalid
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: forecaster
+              horizon: 5m
+            exp_annotations:
+              summary: "Load forecast value is negative or NaN"
+              description: "chronosml_forecast_requests_per_second is negative or NaN (CONTRACT section 4 invalid rule). The forecast is ignored."
+              runbook_url: "docs/observability/alerts.md#forecastinvalid"
+
+  - name: ForecastInvalid fires for NaN
+    interval: 15s
+    input_series:
+      - series: 'chronosml_forecast_requests_per_second{horizon="5m"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ForecastInvalid
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: forecaster
+              horizon: 5m
+            exp_annotations:
+              summary: "Load forecast value is negative or NaN"
+              description: "chronosml_forecast_requests_per_second is negative or NaN (CONTRACT section 4 invalid rule). The forecast is ignored."
+              runbook_url: "docs/observability/alerts.md#forecastinvalid"
+
+  - name: ForecastInvalid does not fire for zero or positive values
+    interval: 15s
+    input_series:
+      - series: 'chronosml_forecast_requests_per_second{horizon="5m", case="zero"}'
+        values: '0x20'
+      - series: 'chronosml_forecast_requests_per_second{horizon="5m", case="positive"}'
+        values: '42x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ForecastInvalid
+        exp_alerts: []
