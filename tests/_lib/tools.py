@@ -1,0 +1,70 @@
+"""Run external tools through pinned Docker images (never ':latest')."""
+import subprocess
+
+import pytest
+
+from tests._lib.paths import REPO_ROOT
+
+PINNED_IMAGES = {
+    "terraform": "hashicorp/terraform:1.9.8",
+    "helm": "alpine/helm:3.16.2",
+    "kubeconform": "ghcr.io/yannh/kubeconform:v0.6.7",
+    "actionlint": "rhysd/actionlint:1.7.3",
+    "k6": "grafana/k6:0.54.0",
+    "promtool": "prom/prometheus:v2.54.1",
+    "victoriametrics": "victoriametrics/victoria-metrics:v1.102.1",
+    "vmalert": "victoriametrics/vmalert:v1.102.1",
+    "bash": "bash:5.2",
+    "yq": "mikefarah/yq:4.44.3",
+}
+
+
+def run(cmd, timeout=600, input=None):
+    """Run a host command; return CompletedProcess with text output."""
+    return subprocess.run(
+        cmd, capture_output=True, text=True, timeout=timeout, input=input,
+        encoding="utf-8", errors="replace",
+    )
+
+
+def require_docker():
+    """Fail (never skip) when Docker is unavailable."""
+    try:
+        res = run(["docker", "version"], timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        pytest.fail(f"Docker is required but 'docker version' could not run: {exc}")
+    if res.returncode != 0:
+        pytest.fail(
+            "Docker is required but 'docker version' failed (is the daemon running?):\n"
+            + res.stderr
+        )
+
+
+def _mount_spec(host, container, mode="ro"):
+    # as_posix() yields 'C:/path', which Docker on Windows accepts.
+    return f"{host.as_posix() if hasattr(host, 'as_posix') else str(host).replace(chr(92), '/')}:{container}:{mode}"
+
+
+def docker_run(image_key, args, mounts=None, workdir=None, entrypoint=None,
+               stdin=None, network=None, timeout=600):
+    """docker run --rm with the repo mounted read-only at /repo by default.
+
+    mounts: list of (host_path, container_path[, mode]) tuples; when None the
+    repository root is mounted read-only at /repo.
+    """
+    cmd = ["docker", "run", "--rm"]
+    if stdin is not None:
+        cmd.append("-i")
+    if mounts is None:
+        mounts = [(REPO_ROOT, "/repo", "ro")]
+    for m in mounts:
+        cmd += ["-v", _mount_spec(*m)]
+    if workdir:
+        cmd += ["-w", workdir]
+    if network:
+        cmd += ["--network", network]
+    if entrypoint is not None:
+        cmd += ["--entrypoint", entrypoint]
+    cmd.append(PINNED_IMAGES[image_key])
+    cmd += list(args)
+    return run(cmd, timeout=timeout, input=stdin)
