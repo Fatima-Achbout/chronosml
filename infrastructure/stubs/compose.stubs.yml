@@ -22,6 +22,11 @@ services:
     image: chronosml/inference-api-stub:dev
     build: !override
       context: ./infrastructure/stubs/inference-api
+    depends_on:
+      # 'up --wait' reports an exited one-shot container that no running service depends on as a failure
+      # (minio-init is only a dependency of mlflow, profile ui). Merged with the base dependencies.
+      minio-init:
+        condition: service_completed_successfully
 
   postgres:
     volumes:
