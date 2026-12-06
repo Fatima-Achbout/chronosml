@@ -1,0 +1,8 @@
+﻿.agent-loop/
+.env
+*.pem
+*.key
+__pycache__/
+.venv/
+node_modules/
+*.log

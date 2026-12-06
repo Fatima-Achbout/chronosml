@@ -1,0 +1,479 @@
+=====================================================================
+CHRONOSML - PROJECT BRIEF AND ENGINEER 1 (PLATFORM / DEVOPS) TASK SPEC
+=====================================================================
+Audience : any AI agent (or human) that must understand the project and
+           execute the work of Engineer 1.
+Source   : ChronosML functional/technical specification (v1.0, 29 Nov 2026)
+           and the Three-Engineer Sprint Plan.
+Note     : Dates, sprint duration, budget, team and production
+           environment are NOT fixed by the sources. Six sprints of 1-2
+           weeks each is a planning proposal. Do not invent facts that
+           are not stated; flag open decisions instead (see section 9).
+
+---------------------------------------------------------------------
+HOW TO USE THIS DOCUMENT
+---------------------------------------------------------------------
+Part A (sections 1-6) describes the whole project so you have context.
+Part B (sections 7-12) is the detailed assignment for Engineer 1.
+You are acting on behalf of ENGINEER 1. Only edit files in folders that
+Engineer 1 owns. For anything owned by Engineer 2 or Engineer 3, agree
+on an interface, review it, and integrate - do not rewrite it.
+
+=====================================================================
+PART A - PROJECT DESCRIPTION
+=====================================================================
+
+1. WHAT CHRONOSML IS
+--------------------
+ChronosML is a demonstration platform that combines DevOps, MLOps,
+DevSecOps/SecMLOps and AIOps around one concrete use case: real-time
+bank card fraud detection on SIMULATED transactions.
+
+It is an engineering/ML/infrastructure project aimed at showing the
+practices of ML Platform, MLOps, DevSecOps and SRE/AIOps teams.
+
+General objective: build a modular, automated and secure platform that
+  - receives simulated transactions,
+  - estimates their fraud risk with an ML model,
+  - traces every decision (transaction, model version, pipeline results),
+  - manages the model lifecycle,
+  - and manages infrastructure capacity (including predictive scaling).
+
+Domain: FinTech / fraud detection. Approach: microservices, containers,
+Kubernetes, automation.
+
+2. THREE PROBLEMS THE PLATFORM ADDRESSES
+----------------------------------------
+A. Data poisoning and adversarial attacks
+   Tampered data can contaminate training and produce a degraded or
+   fooled model. Response: check data and models before deployment and
+   BLOCK non-compliant artifacts.
+B. Model drift (concept drift)
+   Buying habits and fraud patterns change, reducing model quality.
+   Response: monitor drift and trigger a controlled retrain + evaluate
+   + promote cycle.
+C. Overload and reactive scaling
+   A sudden transaction spike can saturate the service before classic
+   autoscaling reacts. Response: forecast short-term load and scale up
+   BEFORE saturation.
+
+3. SPECIFIC OBJECTIVES AND FUNCTIONAL SCOPE
+-------------------------------------------
+Objectives:
+  - Run ML inference on a continuous stream of transactions and store
+    results.
+  - CI/CD + GitOps to build, verify and deploy services.
+  - Security controls on code, images, training data and models.
+  - Track model performance and detect data distribution shifts.
+  - Automate retraining, evaluation and controlled promotion.
+  - Observe the system and experiment with predictive scaling.
+
+Included features:
+  F-01 Transaction stream : generate/read simulated transactions and
+       publish them to the streaming system.
+  F-02 Fraud inference    : consume transactions, run the XGBoost model,
+       output a decision.
+  F-03 Logging            : persist transactions and decisions in
+       PostgreSQL for audit/analysis.
+  F-04 CI/CD and GitOps   : build and publish images; sync Kubernetes
+       deployments from Git.
+  F-05 Security controls  : scan code, images, data, models; sign
+       approved artifacts.
+  F-06 ML monitoring      : measure performance and detect drift.
+  F-07 Controlled retraining: trigger retrain/evaluate/publish pipeline.
+  F-08 Observability      : collect technical metrics; show them in
+       Grafana.
+  F-09 Predictive autoscaling: use a load forecast as a scaling metric.
+  F-10 Resilience tests   : inject latency and load spikes.
+
+Out of scope:
+  - Real banking systems, real payments, real financial decisions.
+  - Regulatory certification / production banking approval.
+  - Guarantee of perfect fraud detection.
+  - Production cloud/datacenter infrastructure (target environment
+    still to be confirmed).
+  - A full admin GUI (not specified).
+
+Assumptions/constraints:
+  - Public credit-card transaction dataset (e.g. Kaggle). No personal
+    banking data.
+  - First increment runs locally with Docker Compose, then moves to
+    Kubernetes.
+  - Dev machine: at least 16 GB RAM recommended, 32 GB more comfortable.
+    Deploy components progressively; limit pod resources; disable heavy
+    UIs outside demos.
+
+4. TARGET ARCHITECTURE
+----------------------
+Layers and components:
+  Application & streaming : Python, FastAPI, Redpanda, PostgreSQL
+  Containerization        : Docker, Docker Compose
+  Orchestration/delivery  : K3s or Kind, Terraform, Helm, GitHub Actions,
+                            ArgoCD, Argo Rollouts
+  Security                : Semgrep, Trivy, Sealed Secrets or Vault,
+                            Cleanlab, ModelScan, Cosign
+  MLOps                   : MinIO, DVC, MLflow, EvidentlyAI, Prefect
+  Observability & AIOps   : VictoriaMetrics, Grafana, Chaos Mesh,
+                            Prophet or ARIMA, KEDA, Locust or k6
+
+Main data flow:
+  Transaction dataset -> Python producer -> Redpanda -> FastAPI service
+  with XGBoost model -> PostgreSQL -> metrics and dashboards.
+
+Delivery / security flow:
+  Git commit -> GitHub Actions -> Semgrep scan -> image build ->
+  Trivy scan -> ML checks (Cleanlab, ModelScan) -> Cosign signing ->
+  manifest update -> ArgoCD sync -> controlled rollout with Argo
+  Rollouts.
+
+Retraining flow:
+  Observed transactions -> EvidentlyAI drift detection -> Prefect
+  trigger -> versioned data (DVC/MinIO) -> security checks -> XGBoost
+  training -> MLflow tracking/registry -> signing of approved artifact
+  -> deployment update.
+
+Technical choices still to confirm (see section 9):
+  Kind vs K3s; Sealed Secrets vs Vault; Prefect vs Argo Workflows;
+  Prophet vs ARIMA; Locust vs k6.
+
+5. THE THREE DEMONSTRATION SCENARIOS
+------------------------------------
+Scenario 1 - Block a model built from poisoned data
+  Precondition: a healthy model is deployed and serving.
+  Trigger: deliberately corrupted training data enters the pipeline.
+  Expected: data check exceeds configured threshold; pipeline fails;
+  new artifact NOT deployed; alert emitted; previous approved model
+  keeps serving.
+  Evidence: pipeline log, check result, deployment status, active model
+  version.
+
+Scenario 2 - Drift detection and retraining with no downtime
+  Precondition: initial model processes a simulated stream.
+  Trigger: a new legitimate profile (e.g. seasonal shopping) is
+  injected.
+  Expected: EvidentlyAI detects drift; Prefect runs data -> checks ->
+  training -> evaluation; a new model meeting criteria is registered,
+  signed and rolled out progressively without planned interruption.
+  Evidence: drift report, Prefect run, metric comparison, MLflow
+  version, deployment history.
+
+Scenario 3 - Overload forecast and proactive autoscaling
+  Precondition: service runs on Kubernetes, metrics are collected.
+  Trigger: sudden traffic increase and network latency are simulated.
+  Expected: forecast service publishes a 5-minute-ahead load estimate;
+  KEDA uses it; pod count rises BEFORE expected saturation; latency
+  target below 20 ms in test conditions.
+  Evidence: Grafana curves, predicted metric, KEDA events, pod count,
+  latency measurements.
+
+IMPORTANT on numeric targets: "5 minutes ahead", "< 20 ms" and
+"x10 traffic peak" are DEMONSTRATION OBJECTIVES, not guaranteed
+performance. They must be measured and reported honestly, stating
+hardware, load, duration, latency percentiles and success conditions.
+
+6. NON-FUNCTIONAL REQUIREMENTS, TESTS, ACCEPTANCE
+-------------------------------------------------
+  NF-01 Performance   : demo target latency < 20 ms during load
+                        scenario, measured and documented.
+  NF-02 Availability  : model replacement is progressive; aim for no
+                        service interruption.
+  NF-03 Security      : no plaintext secrets in Git; images, data and
+                        models are checked before promotion.
+  NF-04 Integrity     : approved artifacts are signed; version is
+                        identifiable.
+  NF-05 Traceability  : decisions and model versions traceable; logs
+                        searchable.
+  NF-06 Scalability   : services replicable in Kubernetes and able to
+                        react to the predictive metric.
+  NF-07 Maintainability: modular, containerized, configuration
+                        versioned in Git.
+  NF-08 Resilience    : keep the approved model if a new version fails
+                        checks.
+
+Test types: unit, integration (producer-Redpanda-inference-PostgreSQL),
+CI/CD (build and blocking on failed checks), ML, drift, security
+(poisoned dataset, vulnerability), load and chaos.
+
+Global acceptance criteria:
+  - MVP processes simulated transactions end to end and keeps
+    predictions.
+  - Kubernetes deployment is reproducible from versioned config.
+  - Security controls block a non-compliant artifact without replacing
+    the active model.
+  - Injected drift is detected and can trigger retraining.
+  - Model versions/metrics visible in MLflow.
+  - Operational metrics visible in Grafana.
+  - Load scenario and predictive autoscaling demonstrated with
+    documented measurements.
+
+Evidence pack: for each scenario keep logs, dashboard screenshots,
+artifact versions, test results and reproduction commands, so an
+evaluator can replay the demo without undocumented manual steps.
+
+Main risks: insufficient local resources (deploy progressively, set
+memory limits); excessive scope (prioritize MVP, validate before each
+lot); unrepresentative demo data; false positives/negatives in
+security checks; overly ambitious latency target (measure early).
+
+THE THREE-ENGINEER SPLIT
+------------------------
+  Engineer 1 - Platform / DevOps  (YOU)
+  Engineer 2 - ML / MLOps / AIOps
+  Engineer 3 - DevSecOps / SecMLOps
+
+Ownership principles: interfaces first; one accountable owner per
+component; incremental delivery (next lot only when the current one
+works and has repeatable test evidence); evidence over assumptions.
+
+=====================================================================
+PART B - ENGINEER 1 ASSIGNMENT (PLATFORM / DEVOPS)
+=====================================================================
+
+7. YOUR ROLE AND OWNERSHIP
+--------------------------
+Mission: provide reproducible runtime environments, Kubernetes
+delivery, observability, autoscaling and resilience evidence.
+
+Technologies in your scope:
+  Docker, Docker Compose, Kind or K3s, Terraform, Helm, GitHub Actions,
+  ArgoCD, Argo Rollouts, VictoriaMetrics, Grafana, KEDA, Locust or k6,
+  Chaos Mesh.
+
+Primary deliverable: reproducible environments, Kubernetes delivery,
+dashboards, autoscaling and resilience evidence.
+
+Main owner of:
+  - Redpanda, PostgreSQL (runtime/deployment side), Kubernetes,
+    CI/CD, GitOps, monitoring.
+  - Runtime/deployment configuration (ports, env vars, health probes,
+    resource limits, volumes, Helm values).
+  - CI/CD and GitOps release structure (build stages, required tests,
+    artifact tags, promotion, rollback) - Engineer 3 defines the
+    security policy that your pipeline enforces.
+  - Monitoring and demo evidence (metric names, dashboards, test IDs,
+    timestamps, evidence ownership).
+  - Integration of the forecast signal into KEDA (Engineer 2 produces
+    the forecast; you integrate scaling).
+
+You collaborate on (do NOT own):
+  - Transaction producer, inference API, model training -> Engineer 2
+    (you support runtime/deployment).
+  - MLflow, DVC/MinIO, drift, retraining -> Engineer 2 (you support
+    platform integration).
+  - Cleanlab, ModelScan, Cosign, security policy -> Engineer 3 (you
+    enforce deployment-side checks).
+
+Repository folders you own (repo name: chronosml/):
+  infrastructure/      Terraform, Kubernetes, Helm
+  gitops/              ArgoCD and rollout configuration
+  observability/       metrics, dashboards, alerts
+  .github/workflows/   you own the STRUCTURE; Engineers 2 and 3
+                       contribute jobs
+  docker-compose.yml   (root)
+  README.md            (root; setup instructions)
+Shared folders (use PRs, review each other): tests/, docs/.
+Other folders (application/, data/, models/, mlops/, security/) belong
+to Engineers 2 and 3.
+
+Working rules:
+  - One owner per folder; use pull requests for cross-area changes.
+  - Avoid simultaneous edits of shared deployment files.
+  - Contracts before implementation: version event schema, API
+    contract, env vars and artifact format in Sprint 1.
+  - Integrate every sprint; do not wait for the final sprint.
+  - Definition of done: code tested, documented, runnable by another
+    engineer, observable where relevant.
+  - Keep the MVP lean: local end-to-end path before advanced infra.
+  - Record real measurements (latency, throughput, scaling); never
+    assume.
+
+8. SPRINT-BY-SPRINT TASKS FOR ENGINEER 1
+----------------------------------------
+Sprint order follows the project lots: local MVP -> DevOps -> base
+MLOps -> DevSecOps/SecMLOps -> AIOps and chaos.
+
+SPRINT 1 - Foundation and technical contracts
+Goal: repository, local development baseline, shared interfaces.
+Tasks:
+  1. Create the repository structure (see section 7), branch/PR rules
+     and ownership conventions (e.g. CODEOWNERS).
+  2. Create a minimal Docker Compose skeleton and local setup
+     instructions.
+  3. Define service names, ports, environment-variable conventions and
+     health-check expectations.
+  4. Document the initial deployment view and the minimum MVP
+     infrastructure.
+Output: repository, Compose skeleton, setup guide.
+Integration checkpoint (all engineers): review and version event
+fields, API paths, response fields, DB decision fields, artifact
+format, env vars and metric names; commit example payloads and
+interface docs.
+Done when: another team member can clone the repo and follow the setup
+instructions; all engineers approve the contracts.
+
+SPRINT 2 - End-to-end local MVP
+Goal: complete local path from event generation to persisted decision.
+Tasks:
+  1. Build Dockerfiles for application services and complete the
+     Compose environment.
+  2. Configure Redpanda and PostgreSQL, persistent volumes and
+     service networking.
+  3. Add health checks, startup dependencies and useful container
+     logs.
+  4. Document start, status, reset and troubleshooting commands.
+Output: dockerized local environment with health checks.
+Checkpoint: start the stack from a clean checkout; show a generated
+event reaching inference and PostgreSQL; inspect health/logs; confirm
+automated security scans run.
+Done when: a transaction is generated, published, scored and stored
+locally, and the stack starts with the documented Compose commands.
+(Engineer 2 builds the producer/inference code; Engineer 3 adds
+Semgrep/Trivy.)
+
+SPRINT 3 - Kubernetes platform and secure delivery
+Goal: repeatable cluster deployment and controlled release.
+Tasks:
+  1. Prepare a local Kind or K3s cluster and document resource
+     requirements.
+  2. Create Helm charts/manifests for services and dependencies.
+  3. Add practical Terraform configuration for the chosen environment.
+  4. Create GitHub Actions workflows for tests, image builds and
+     packaging.
+  5. Configure ArgoCD synchronization and a basic Argo Rollouts canary
+     strategy where feasible.
+Output: Kubernetes, Helm and GitOps deployment.
+Checkpoint: deploy a versioned application through GitOps; show CI
+checks, artifact creation, signing, verification and deployment;
+document exactly which artifacts are signed.
+Done when: the app deploys to the local cluster from versioned
+configuration; mandatory failed security checks block release
+(Engineer 3's gates run in your workflows); signatures verifiable.
+
+SPRINT 4 - MLOps: observability for drift and retraining
+Goal: dashboards and alerts supporting the drift/retraining work.
+Tasks:
+  1. Expose metrics for inference throughput, errors and latency
+     (agree metric names with Engineer 2).
+  2. Deploy VictoriaMetrics and configure Grafana dashboards.
+  3. Show service health, transaction volume, prediction distribution
+     and latency.
+  4. Define alert thresholds and an alert-inspection procedure.
+Output: metrics backend and Grafana dashboards.
+Done when: dashboards show application and ML lifecycle signals.
+Also support platform integration for Engineer 2's Prefect/MLflow/
+MinIO and enforce deployment-side checks for Engineer 3.
+
+SPRINT 5 - AIOps: predictive scaling and resilience
+Goal: proactive capacity management during simulated traffic bursts.
+Tasks:
+  1. Integrate KEDA with a measurable workload signal.
+  2. Connect the forecast output (from Engineer 2) to a scaling
+     recommendation or controlled scaling action.
+  3. Prepare Locust or k6 baseline and spike load tests.
+  4. Use Chaos Mesh ONLY in the test environment, with bounded
+     latency/network experiments.
+  5. Capture scaling events, pod counts, queue depth, throughput and
+     end-to-end latency.
+Output: KEDA integration, load tests, controlled chaos experiments.
+Checkpoint: run a controlled traffic spike; compare reactive scaling
+with forecast-assisted scaling where feasible; report actual latency
+and scaling behavior; treat < 20 ms as an experimental objective.
+Done when: baseline and spike tests are reproducible; scaling is
+observable and explainable from metrics; forecast is consumed with a
+safe fallback (stale/missing/invalid signal); chaos experiments are
+bounded, documented and recoverable.
+Agree with Engineer 2: metric name, units, forecast horizon (5 min),
+refresh rate, stale-signal fallback, scaling bounds (min/max replicas).
+
+SPRINT 6 - Integration, hardening and final demonstration
+Goal: validate the three scenarios and prepare a reproducible handover.
+Tasks:
+  1. Rehearse clean deployment, upgrade and rollback via GitOps.
+  2. Review resource requests/limits, health probes, persistence and
+     dashboards.
+  3. Write runbooks for deploy, inspect, scale, rollback and recovery.
+  4. Prepare a resettable final demonstration environment.
+Output: deployment/rollback runbooks and final platform config.
+Done when: all three scenarios run from documented instructions;
+a reviewer can deploy, run tests/demos, inspect dashboards, verify
+artifacts and roll back using the documentation.
+
+9. OPEN DECISIONS YOU MUST HELP RESOLVE (DO NOT GUESS SILENTLY)
+---------------------------------------------------------------
+  - Environment: local machine only, local cluster, or remote; which
+    resources are available.
+  - Kind vs K3s (hardware constraints, demo needs) - YOUR decision to
+    propose and document.
+  - Secrets: Sealed Secrets vs Vault (with Engineer 3).
+  - ML orchestration: Prefect vs Argo Workflows (with Engineer 2).
+  - Forecast model Prophet vs ARIMA and target metric (Engineer 2).
+  - Load generator Locust vs k6 and the traffic profile - YOUR
+    decision to propose and document.
+  - ML thresholds, audit schema, retention, schedule/team.
+When a decision is missing, state the assumption you took, record it
+in docs/, and keep it easy to change.
+
+10. INTERFACE CONTRACTS INVOLVING YOU
+-------------------------------------
+  Runtime/deployment config (you own): ports, env vars, health probes,
+    resource limits, volumes, Helm values.
+  CI/CD and GitOps release (you own; E3 sets security policy): build
+    stages, required tests, security gates, artifact tags, promotion,
+    rollback.
+  Forecast-to-scaling signal (E2 produces; you integrate): metric
+    name, units, forecast horizon, refresh rate, stale-signal
+    fallback, scaling bounds.
+  Monitoring and demo evidence (you own): metric names, dashboards,
+    test IDs, timestamps, evidence owner.
+  Transaction event schema / inference API (E2 owns): you must know
+    them to define ports, probes and metrics.
+
+11. CONSTRAINTS AND QUALITY BAR
+-------------------------------
+  - Never commit secrets in clear text; keep credentials out of code
+    and images; use Sealed Secrets or Vault.
+  - Limit pod CPU/memory; deploy components in stages; disable heavy
+    UIs outside demos; stop unused components. Target a 16 GB laptop.
+  - Separate components by namespace where relevant; least-privilege
+    service rights.
+  - Chaos experiments only in test environments, bounded and
+    recoverable.
+  - Configuration lives in Git (GitOps); deployments reproducible
+    from versioned config.
+  - A failed critical security check must prevent deployment of the
+    new artifact and keep the last validated version running.
+  - Rollouts must be progressive (canary) aiming at zero downtime.
+  - Every claim about latency/scaling needs measured evidence with
+    hardware, load, duration, percentiles (p50/p95/p99), and pass
+    criteria.
+
+12. HOW TO EXECUTE (SUGGESTED AGENT WORKFLOW)
+---------------------------------------------
+  1. Read this brief. Check the current repo state and which sprint
+     is active before changing anything.
+  2. Work only inside folders you own; open PRs for shared files.
+  3. For each task: implement -> test locally -> document the commands
+     -> collect evidence (logs, screenshots, metrics) -> update docs/.
+  4. Keep the MVP path (producer -> Redpanda -> FastAPI/XGBoost ->
+     PostgreSQL) working at all times; never merge changes that break
+     `docker compose up` from a clean checkout.
+  5. Before starting a new sprint, confirm the previous exit milestone
+     is met and repeatable.
+  6. Ask the other engineers (or the human owner) when an interface is
+     undefined rather than inventing it; if you must assume, write the
+     assumption down.
+  7. Final handover: runbooks (deploy, inspect, scale, rollback,
+     recover), resettable demo environment, dashboards, and an
+     evidence pack for scenarios 1, 2 and 3.
+
+Sprint exit milestones (for reference):
+  S1 runnable baseline and agreed interfaces
+  S2 transaction scored and decision persisted locally
+  S3 versioned app/model release deploys repeatably
+  S4 drift detected; candidate evaluated without unsafe promotion
+  S5 traffic spike scenario measured and scaling demonstrated
+  S6 three scenarios demonstrated; handover complete
+
+=====================================================================
+END OF DOCUMENT
+=====================================================================
