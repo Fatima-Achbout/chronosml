@@ -45,6 +45,16 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Init scripts run once, in name order, on an empty data directory.
+      - ./infrastructure/compose/postgres-init/00-create-databases.sql:/docker-entrypoint-initdb.d/00-create-databases.sql:ro
+      # E2 deliverable (CONTRACT section 7); a later stub override swaps it for tests/fixtures/db/init.sql.
+      # create_host_path: false -> Compose errors out instead of creating a directory under application/.
+      - type: bind
+        source: ./application/db/init.sql
+        target: /docker-entrypoint-initdb.d/01-init.sql
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
@@ -59,7 +69,8 @@ services:
     networks: [chronosml]
 
   minio:
-    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    # minio/minio was removed from Docker Hub; pgsty/minio is a pinned community rebuild (infrastructure/compose/README.md).
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required, copy .env.example to .env}
@@ -81,6 +92,57 @@ services:
         limits:
           cpus: "0.5"
           memory: 512M
+    networks: [chronosml]
+
+  # One-shot init services. Outside the CONTRACT section 8 resource budget (small limits, exit after work).
+  redpanda-init:
+    image: redpandadata/redpanda:v24.2.7
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        # Idempotent: an 'already exists' answer (rpk prints TOPIC_ALREADY_EXISTS) is not an error.
+        create() {
+          out=$$(rpk topic create "$$@" -X brokers=redpanda:9092 2>&1); rc=$$?
+          echo "$$out"
+          [ "$$rc" -eq 0 ] || echo "$$out" | grep -qiE 'already[ _]exists'
+        }
+        create transactions -p 3 -r 1 &&
+        create transactions.dlq -p 3 -r 1 &&
+        rpk topic list -X brokers=redpanda:9092
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 128M
+    networks: [chronosml]
+
+  minio-init:
+    # minio/mc was removed from Docker Hub; pgsty/mc is a pinned community rebuild (infrastructure/compose/README.md).
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required, copy .env.example to .env}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required, copy .env.example to .env}
+    command:
+      - |
+        set -e
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/mlflow
+        mc mb --ignore-existing local/data
+        mc ls local
+    depends_on:
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 64M
     networks: [chronosml]
 
   victoriametrics:
