@@ -1,0 +1,86 @@
+{{- $ctx := dict "root" . "name" "vmalert" -}}
+{{- $a := .Values.vmalert -}}
+{{- $ns := include "chronosml-obs.namespace" . -}}
+# Alert rule evaluation (ADR-0012, Proposed). Notifications are dropped (-notifier.blackhole):
+# the contract has no Alertmanager (docs/observability/alerts.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmalert
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chronosml-obs.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8880
+      targetPort: 8880
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vmalert
+  namespace: {{ $ns }}
+  labels:
+    {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chronosml-obs.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-obs.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $a.runAsUser }}
+        runAsGroup: {{ $a.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vmalert
+          image: {{ include "chronosml-obs.image" $a.image | quote }}
+          args:
+            - -httpListenAddr=:8880
+            - -datasource.url=http://victoriametrics:8428
+            - -remoteWrite.url=http://victoriametrics:8428
+            - -remoteRead.url=http://victoriametrics:8428
+            - -rule=/etc/vmalert/rules/chronosml-rules.yml
+            - -notifier.blackhole
+          ports:
+            - name: http
+              containerPort: 8880
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8880
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8880
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
+          securityContext:
+            {{- include "chronosml-obs.containerSecurityContext" (dict "uid" $a.runAsUser "gid" $a.runAsGroup) | nindent 12 }}
+          volumeMounts:
+            - name: rules
+              mountPath: /etc/vmalert/rules
+              readOnly: true
+      volumes:
+        - name: rules
+          configMap:
+            name: {{ .Values.configMaps.alertRules }}

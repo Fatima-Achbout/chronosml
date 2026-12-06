@@ -1,0 +1,28 @@
+# ChronosML - observability configuration bundle for Kubernetes (namespace chronosml-obs).
+# Generates the ConfigMaps mounted by the chart infrastructure/helm/chronosml-obs from the files of this
+# folder (ArgoCD Application chronosml-obs-config). Names are stable (no hash suffix) because the chart
+# references them by name.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: chronosml-obs
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app.kubernetes.io/part-of: chronosml
+
+configMapGenerator:
+  - name: chronosml-vm-scrape
+    files:
+      - scrape-k8s.yml=victoriametrics/scrape-k8s.yml
+  - name: chronosml-alert-rules
+    files:
+      - chronosml-rules.yml=alerts/chronosml-rules.yml
+  - name: chronosml-grafana-provisioning
+    files:
+      - datasource.yml=grafana/provisioning/datasources/victoriametrics.yml
+      - dashboards.yml=grafana/provisioning/dashboards/chronosml.yml
+  - name: chronosml-grafana-dashboards
+    files:
+      - chronosml-platform.json=grafana/dashboards/chronosml-platform.json
+      - chronosml-ml-lifecycle.json=grafana/dashboards/chronosml-ml-lifecycle.json

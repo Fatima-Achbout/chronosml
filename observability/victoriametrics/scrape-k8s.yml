@@ -1,0 +1,57 @@
+# ChronosML - VictoriaMetrics scrape configuration for Kubernetes (Prometheus scrape_configs format).
+# Pods of chronosml-app, chronosml-data and chronosml-test are discovered with the Kubernetes API (role pod)
+# and scraped only when annotated prometheus.io/scrape=true (the annotations are set by the
+# chronosml-service chart). Port and path come from prometheus.io/port and prometheus.io/path.
+# Interval 15 s (CONTRACT section 4). Rendered into the ConfigMap chronosml-vm-scrape by observability/kustomization.yaml.
+# The read rights needed by the discovery are the ClusterRole of the chart infrastructure/helm/chronosml-obs
+# (get/list/watch on pods, services, endpoints only).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: kubernetes-pods
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - chronosml-app
+            - chronosml-data
+            - chronosml-test
+    relabel_configs:
+      # Keep only pods that opt in.
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"
+      # Finished pods have no endpoint to scrape.
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: drop
+        regex: (Succeeded|Failed)
+      # Metrics path from prometheus.io/path (default /metrics).
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        action: replace
+        target_label: __metrics_path__
+        regex: (.+)
+      # Address from the pod IP and prometheus.io/port.
+      - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        target_label: __address__
+        regex: ([^:]+)(?::\d+)?;(\d+)
+        replacement: $1:$2
+      - source_labels: [__meta_kubernetes_namespace]
+        action: replace
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        action: replace
+        target_label: pod
+      # CONTRACT section 1: the 'app' label equals the service name.
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: replace
+        target_label: service
+
+  # Self-scrape of VictoriaMetrics (same Service name and port as in Compose).
+  - job_name: victoriametrics
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:8428"]
+        labels:
+          service: victoriametrics

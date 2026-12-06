@@ -46,7 +46,7 @@ def test_expected_applications_exist():
     names = {load_app(p)["metadata"]["name"] for p in app_files()}
     assert names == {
         "chronosml-secrets", "chronosml-data", "chronosml-producer",
-        "chronosml-inference-api", "chronosml-forecaster",
+        "chronosml-inference-api", "chronosml-forecaster", "chronosml-obs", "chronosml-obs-config",
     }
     assert load_app(ROOT_FILE)["metadata"]["name"] == "chronosml-root"
 
@@ -64,7 +64,11 @@ def test_project_definition():
     assert proj["metadata"] == {"name": "chronosml", "namespace": "argocd"}
     spec = proj["spec"]
     assert spec["sourceRepos"] == [REPO_URL]
-    assert spec["clusterResourceWhitelist"] == []
+    # Only the RBAC kinds rendered by chronosml-obs (T-030); never a wildcard.
+    assert spec["clusterResourceWhitelist"] == [
+        {"group": "rbac.authorization.k8s.io", "kind": "ClusterRole"},
+        {"group": "rbac.authorization.k8s.io", "kind": "ClusterRoleBinding"},
+    ]
     assert {d["server"] for d in spec["destinations"]} == {LOCAL_SERVER}
     namespaces = {d["namespace"] for d in spec["destinations"]}
     assert CHRONOSML_NAMESPACES <= namespaces
@@ -142,6 +146,8 @@ def test_sync_waves_order_secrets_data_app():
     assert (secrets, data) == (-1, 0)
     assert all(w == 2 for w in apps)
     assert secrets < data < min(apps)
+    assert wave("obs.yaml") == wave("obs-config.yaml") == 1
+    assert data < 1 < min(apps)
 
 
 def test_readme_documents_bootstrap_and_manual_verification():
