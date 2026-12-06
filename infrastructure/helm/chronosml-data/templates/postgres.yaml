@@ -1,0 +1,134 @@
+{{- $ctx := dict "root" . "name" "postgres" -}}
+{{- $p := .Values.postgres -}}
+{{- $sql := required "postgres.initSql is required: pass application/db/init.sql (helm fileParameters in ArgoCD, --set-file in tests)" $p.initSql -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: {{ include "chronosml-data.namespace" . }}
+  labels:
+    {{- include "chronosml-data.labels" $ctx | nindent 4 }}
+data:
+  00-create-databases.sql: |
+    -- ChronosML - extra PostgreSQL databases (CONTRACT section 7; E1 runtime).
+    -- Runs once, on an empty data directory, as POSTGRES_USER (docker-entrypoint-initdb.d).
+    -- CREATE DATABASE cannot run inside a function, so \gexec runs each statement only if missing.
+    {{- range $p.extraDatabases }}
+    SELECT format('CREATE DATABASE %I OWNER %I', '{{ . }}', current_user)
+    WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ . }}')\gexec
+    {{- end }}
+  {{- /* toYaml picks a safe scalar style for any SQL content. */}}
+  {{- dict "01-init.sql" $sql | toYaml | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: {{ include "chronosml-data.namespace" . }}
+  labels:
+    {{- include "chronosml-data.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "chronosml-data.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: {{ include "chronosml-data.namespace" . }}
+  labels:
+    {{- include "chronosml-data.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chronosml-data.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "chronosml-data.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $p.runAsUser }}
+        runAsGroup: {{ $p.runAsGroup }}
+        fsGroup: {{ $p.runAsGroup }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ include "chronosml-data.image" $p.image | quote }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $p.existingSecret }}
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $p.existingSecret }}
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              value: {{ $p.database | quote }}
+            # A subdirectory avoids the lost+found directory of a fresh volume.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: {{ $p.runAsUser }}
+            runAsGroup: {{ $p.runAsGroup }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "chronosml-data.selectorLabels" $ctx | nindent 10 }}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $p.persistence.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $p.persistence.size | quote }}

@@ -1,0 +1,115 @@
+# Default values of the chronosml-data chart (Redpanda, PostgreSQL, MinIO).
+# CONTRACT.md sections 1, 5, 6, 7 and 8. No secret values here: credentials come
+# from existing Secrets (created out of band, Sealed Secrets in Git).
+
+# Target namespace (CONTRACT section 8 rule 8). Empty means the Helm release namespace.
+namespace: chronosml-data
+
+# Images are pinned and identical to docker-compose.yml (a test compares them).
+# Never use ':latest' (CONTRACT section 8 rule 7).
+
+redpanda:
+  image: redpandadata/redpanda:v24.2.7
+  # Address clients receive from the broker. Fully qualified so that clients in
+  # other namespaces (chronosml-app) can reach it; override if the cluster domain differs.
+  advertisedHost: redpanda.chronosml-data.svc.cluster.local
+  # --memory must stay below the container memory limit (same value as Compose).
+  memory: 768M
+  persistence:
+    # ASSUMPTION (E1): sizes are not defined by CONTRACT.md. 5Gi is enough for a
+    # demo-sized stream on a laptop Kind cluster. Increase for longer load tests.
+    size: 5Gi
+    storageClassName: ""   # empty = cluster default StorageClass
+  # CONTRACT section 8: redpanda 1.0 CPU / 1 GiB.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 768Mi
+    limits:
+      cpu: "1"
+      memory: 1024Mi
+  # Topics created by the post-install/post-upgrade hook (CONTRACT section 5).
+  topics:
+    - name: transactions
+      partitions: 3
+      replication: 1
+    - name: transactions.dlq
+      partitions: 3
+      replication: 1
+  # The hook is idempotent. It waits for the broker up to retries * 5 s.
+  initJob:
+    retries: 60
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+
+postgres:
+  image: postgres:16-alpine
+  # Name of the application database (CONTRACT section 3 POSTGRES_DB).
+  database: chronosml
+  # REQUIRED: content of the DDL run at first initialisation of an empty data volume
+  # (CONTRACT section 6). Never set here. ArgoCD passes application/db/init.sql with
+  # helm fileParameters; tests pass tests/fixtures/db/init.sql with --set-file.
+  initSql: ""
+  # Databases created for MLflow and Prefect (same as Compose 00-create-databases.sql).
+  extraDatabases:
+    - mlflow
+    - prefect
+  # Existing Secret with keys POSTGRES_USER and POSTGRES_PASSWORD.
+  existingSecret: chronosml-postgres
+  persistence:
+    # ASSUMPTION (E1): size not defined by CONTRACT.md. Retention is OPEN (CONTRACT
+    # section 6): nothing is deleted, so size the volume for the planned demo length.
+    size: 5Gi
+    storageClassName: ""
+  # CONTRACT section 8: postgres 0.5 CPU / 512 MiB.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  # Official image user (uid 70 in the alpine variant). See README.
+  runAsUser: 70
+  runAsGroup: 70
+
+minio:
+  image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+  # Helper image for the bucket hook (same as Compose minio-init).
+  mcImage: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+  # Existing Secret with keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY
+  # (used as MinIO root user and password, like Compose).
+  existingSecret: chronosml-minio
+  persistence:
+    # ASSUMPTION (E1): size not defined by CONTRACT.md. Holds the datasets (bucket
+    # data) and MLflow artifacts (bucket mlflow) of the demo.
+    size: 10Gi
+    storageClassName: ""
+  # CONTRACT section 8: minio 0.5 CPU / 512 MiB.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  # Buckets created by the post-install/post-upgrade hook (CONTRACT section 7).
+  buckets:
+    - mlflow
+    - data
+  initJob:
+    retries: 60
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  runAsUser: 10001
+  runAsGroup: 10001
