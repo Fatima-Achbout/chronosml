@@ -10,6 +10,9 @@ ENV_EXAMPLE = REPO_ROOT / ".env.example"
 SERVICES = ["redpanda", "postgres", "minio", "victoriametrics", "grafana"]
 # One-shot init services (T-011), outside the CONTRACT section 8 budget.
 INIT_SERVICES = ["redpanda-init", "minio-init"]
+# Application services added by T-012; mlflow and prefect are in profile ui.
+APP_SERVICES = ["producer", "inference-api", "forecaster"]
+UI_APP_SERVICES = ["mlflow", "prefect"]
 MIB = 1024 * 1024
 
 
@@ -30,23 +33,24 @@ def test_missing_variables_fail_fast(tmp_path):
     empty.write_text("", encoding="utf-8")
     with pytest.raises(compose.ComposeError) as exc:
         compose.config([COMPOSE_FILE], empty, profiles=["ui"])
-    assert re.search(r"(POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_DB|AWS_ACCESS_KEY_ID|"
-                     r"AWS_SECRET_ACCESS_KEY|GRAFANA_ADMIN_PASSWORD) is required", str(exc.value))
+    # Compose reports the first missing variable it meets; application services add more variable names.
+    assert re.search(r"[A-Z][A-Z0-9_]+ is required, copy \.env\.example to \.env", str(exc.value))
 
 
 def test_services_and_ui_profile():
     tools.require_docker()
     default = compose.config([COMPOSE_FILE], ENV_EXAMPLE)
     assert sorted(default["services"]) == sorted(
-        [s for s in SERVICES if s != "grafana"] + INIT_SERVICES)
+        [s for s in SERVICES if s != "grafana"] + INIT_SERVICES + APP_SERVICES)
     ui = compose.config([COMPOSE_FILE], ENV_EXAMPLE, profiles=["ui"])
-    assert sorted(ui["services"]) == sorted(SERVICES + INIT_SERVICES)
+    assert sorted(ui["services"]) == sorted(
+        SERVICES + INIT_SERVICES + APP_SERVICES + UI_APP_SERVICES)
 
 
 def test_network_and_volumes(model):
     assert list(model["networks"]) == ["chronosml"]
     assert sorted(model["volumes"]) == sorted(
-        ["redpanda-data", "postgres-data", "minio-data", "vm-data", "grafana-data"])
+        ["redpanda-data", "postgres-data", "minio-data", "vm-data", "grafana-data", "models"])
     for name in SERVICES:
         assert list(model["services"][name]["networks"]) == ["chronosml"]
 
