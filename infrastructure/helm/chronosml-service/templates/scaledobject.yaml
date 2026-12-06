@@ -1,0 +1,45 @@
+{{- if (eq (toString .Values.keda.enabled) "true") }}
+{{- /*
+  KEDA ScaledObject (T-034, CONTRACT section 4 forecast-to-scaling contract).
+  KEDA scales on the maximum of the triggers. An empty forecast result (stale, missing,
+  negative or NaN) contributes 0 (ignoreNullValues), so the lag trigger takes over.
+*/}}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "chronosml-service.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chronosml-service.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    {{- if (eq (toString .Values.rollout.enabled) "true") }}
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
+    {{- else }}
+    apiVersion: apps/v1
+    kind: Deployment
+    {{- end }}
+    name: {{ include "chronosml-service.name" . }}
+  minReplicaCount: {{ .Values.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.maxReplicas }}
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  triggers:
+    {{- if (eq (toString .Values.keda.forecast.enabled) "true") }}
+    - type: prometheus
+      name: forecast
+      metadata:
+        serverAddress: {{ .Values.keda.serverAddress | quote }}
+        query: {{ printf "max(chronosml_forecast_requests_per_second{horizon=\"5m\"} >= 0) and on() ((time() - max(chronosml_forecast_timestamp_seconds)) <= %v)" .Values.keda.forecast.staleAfterSeconds | quote }}
+        threshold: {{ .Values.keda.forecast.targetPerReplica | toString | quote }}
+        ignoreNullValues: "true"
+    {{- end }}
+    - type: prometheus
+      name: lag
+      metadata:
+        serverAddress: {{ .Values.keda.serverAddress | quote }}
+        query: {{ "max(chronosml_consumer_lag{topic=\"transactions\",group=\"inference-api\"})" | quote }}
+        threshold: {{ .Values.keda.lag.threshold | toString | quote }}
+        ignoreNullValues: "true"
+{{- end }}
