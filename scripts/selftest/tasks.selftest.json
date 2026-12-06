@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "tasks": [
+    {"id": "T-001", "title": "happy path", "branch": "task/T-001", "depends_on": [], "allowed_paths": ["src/a.txt"],
+     "acceptance_cmd": "python -c \"import sys; sys.exit(0 if open('src/a.txt').read().strip()=='hello' else 1)\"", "prompt": "write hello", "max_rounds": 3},
+    {"id": "T-002", "title": "fix cycle and path violation", "branch": "task/T-002", "depends_on": ["T-001"], "allowed_paths": ["src/b.txt"],
+     "acceptance_cmd": "python -c \"import sys; sys.exit(0 if open('src/b.txt').read().strip()=='good' else 1)\"", "prompt": "write good", "max_rounds": 3},
+    {"id": "T-003", "title": "always fails", "branch": "task/T-003", "depends_on": [], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"import sys; sys.exit(1)\"", "prompt": "cannot pass", "max_rounds": 2},
+    {"id": "T-004", "title": "blocked by escalated dependency", "branch": "task/T-004", "depends_on": ["T-003"], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"pass\"", "prompt": "blocked", "max_rounds": 3},
+    {"id": "T-005", "title": "malformed judge output", "branch": "task/T-005", "depends_on": [], "allowed_paths": ["src/e.txt"],
+     "acceptance_cmd": "python -c \"pass\"", "prompt": "malformed", "max_rounds": 3},
+    {"id": "T-006", "title": "secret blocked", "branch": "task/T-006", "depends_on": [], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"import os,sys; sys.exit(0 if os.path.exists('src/f.txt') else 1)\"", "prompt": "write f", "max_rounds": 3},
+    {"id": "T-007", "title": "coder timeout", "branch": "task/T-007", "depends_on": [], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"pass\"", "prompt": "hangs", "max_rounds": 3},
+    {"id": "T-008", "title": "cycle a", "branch": "task/T-008", "depends_on": ["T-009"], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"pass\"", "prompt": "cycle", "max_rounds": 3},
+    {"id": "T-009", "title": "cycle b", "branch": "task/T-009", "depends_on": ["T-008"], "allowed_paths": ["src/"],
+     "acceptance_cmd": "python -c \"pass\"", "prompt": "cycle", "max_rounds": 3}
+  ]
+}
