@@ -158,7 +158,8 @@ def test_values_resources_complete(name):
 def test_expected_paths_cover_all_values_files():
     assert sorted(EXPECTED_PATHS) == sorted(a["values"] for a in ADDONS.values())
     keda = _load("keda.yaml")
-    assert sorted(keda) == ["resources"], "KEDA values must only use the chart's resources block"
+    assert sorted(keda) == ["prometheus", "resources"], "KEDA values: only resources and prometheus"
+    assert keda["prometheus"] == {"operator": {"enabled": True, "port": 8080}}
     assert sorted(keda["resources"]) == ["metricServer", "operator", "webhooks"]
 
 
