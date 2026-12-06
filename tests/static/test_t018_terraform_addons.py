@@ -43,13 +43,34 @@ def _resources_blocks(node, path=""):
     if isinstance(node, dict):
         for key, value in node.items():
             here = f"{path}.{key}" if path else key
-            if key == "resources":
-                yield here, value
+            if key == "resources" and isinstance(value, dict):
+                if "requests" in value or "limits" in value:
+                    yield here, value
+                else:
+                    # per-component sub-blocks (e.g. KEDA resources.operator)
+                    for sub, block in value.items():
+                        yield f"{here}.{sub}", block
             else:
                 yield from _resources_blocks(value, here)
     elif isinstance(node, list):
         for i, item in enumerate(node):
             yield from _resources_blocks(item, f"{path}[{i}]")
+
+
+# Resource key paths read by the pinned charts (argo-cd 7.7.11, argo-rollouts 2.38.0,
+# keda 2.16.1, sealed-secrets 2.17.1, chaos-mesh 2.7.0). Keys elsewhere are ignored by Helm.
+EXPECTED_PATHS = {
+    "argocd.yaml": {
+        "controller.resources", "server.resources", "repoServer.resources",
+        "applicationSet.resources", "redis.resources", "redisSecretInit.resources",
+    },
+    "argo-rollouts.yaml": {"controller.resources", "dashboard.resources"},
+    "keda.yaml": {"resources.operator", "resources.metricServer", "resources.webhooks"},
+    "sealed-secrets.yaml": {"resources"},
+    "chaos-mesh.yaml": {
+        "chaosDaemon.resources", "controllerManager.resources", "dashboard.resources",
+    },
+}
 
 
 def _mib(value):
@@ -124,6 +145,7 @@ def test_values_resources_complete(name):
     assert isinstance(data, dict)
     blocks = list(_resources_blocks(data))
     assert blocks, f"{name}: no resources block"
+    assert {p for p, _ in blocks} == EXPECTED_PATHS[name], f"{name}: resources not at chart key paths"
     for path, block in blocks:
         for section in ("requests", "limits"):
             assert section in block, f"{name}:{path} missing {section}"
@@ -131,6 +153,13 @@ def test_values_resources_complete(name):
                 assert block[section].get(res), f"{name}:{path}.{section}.{res} missing"
         assert _mib(block["requests"]["memory"]) <= _mib(block["limits"]["memory"]), path
         assert _millicpu(block["requests"]["cpu"]) <= _millicpu(block["limits"]["cpu"]), path
+
+
+def test_expected_paths_cover_all_values_files():
+    assert sorted(EXPECTED_PATHS) == sorted(a["values"] for a in ADDONS.values())
+    keda = _load("keda.yaml")
+    assert sorted(keda) == ["resources"], "KEDA values must only use the chart's resources block"
+    assert sorted(keda["resources"]) == ["metricServer", "operator", "webhooks"]
 
 
 def test_argocd_and_rollouts_unneeded_parts_disabled():
