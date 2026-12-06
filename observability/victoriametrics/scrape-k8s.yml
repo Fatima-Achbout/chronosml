@@ -49,9 +49,9 @@ scrape_configs:
         target_label: service
 
   # KEDA operator metrics (keda_scaler_metrics_value, keda_scaler_detail_errors_total, ...), chart keda 2.16.1.
-  # Only the pods of namespace keda are discovered. The operator serves /metrics on the chart's default metrics
-  # port 8080 (chart value prometheus.operator.port); the port is set explicitly here because the pods do not
-  # carry prometheus.io annotations (see infrastructure/terraform/values/keda.yaml).
+  # Only the pods of namespace keda are discovered. The operator serves /metrics on port 8080 only because
+  # infrastructure/terraform/values/keda.yaml sets prometheus.operator.enabled: true and port: 8080; the port is
+  # set explicitly here because the pods do not carry prometheus.io annotations.
   - job_name: keda-operator
     metrics_path: /metrics
     kubernetes_sd_configs:

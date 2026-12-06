@@ -1,7 +1,10 @@
 # KEDA chart keda 2.16.1.
-# Metrics: the operator serves Prometheus metrics on the chart's default port 8080 without extra values;
-# observability/victoriametrics/scrape-k8s.yml (job keda-operator) scrapes it. test_t018 allows only the
-# 'resources' key in this file, so prometheus.operator.* is intentionally not set here.
+# Metrics: chart keda 2.16.1 exposes the operator metrics only when prometheus.operator.enabled is true;
+# observability/victoriametrics/scrape-k8s.yml (job keda-operator) scrapes port 8080.
+prometheus:
+  operator:
+    enabled: true
+    port: 8080
 # The chart reads resources from one top-level block with the keys
 # resources.operator, resources.metricServer and resources.webhooks.
 resources:
