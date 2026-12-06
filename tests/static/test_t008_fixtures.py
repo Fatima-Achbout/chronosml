@@ -84,6 +84,11 @@ def test_api_validators_reject_bad_payloads():
     assert es.validate_predict_request(request)
 
 
+def test_csv_has_lf_line_endings_only():
+    data = (FIXTURES / "data" / "creditcard_sample.csv").read_bytes()
+    assert b"\r" not in data, "creditcard_sample.csv must use LF line endings (see tests/fixtures/.gitattributes)"
+
+
 def test_csv_regenerates_byte_identical(tmp_path):
     script = FIXTURES / "data" / "generate_sample.py"
     spec = importlib.util.spec_from_file_location("generate_sample", script)
