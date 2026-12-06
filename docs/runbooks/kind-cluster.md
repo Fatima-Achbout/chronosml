@@ -23,12 +23,16 @@ Files:
 |---|---|---|
 | ChronosML workloads (4 inference replicas) | about 8.6 GiB memory limits | CONTRACT section 8 |
 | Kind nodes, kubelet and system pods | to be measured | Evidence section |
-| ArgoCD | to be filled by the Terraform add-on task | |
-| Argo Rollouts | to be filled by the Terraform add-on task | |
-| KEDA | to be filled by the Terraform add-on task | |
-| Sealed Secrets | to be filled by the Terraform add-on task | |
-| Chaos Mesh | to be filled by the Terraform add-on task | |
+| ArgoCD | CPU limit 1150m, memory limit 1344 MiB | `infrastructure/terraform/values/argocd.yaml` |
+| Argo Rollouts | CPU limit 150m, memory limit 192 MiB | `infrastructure/terraform/values/argo-rollouts.yaml` |
+| KEDA | CPU limit 600m, memory limit 448 MiB | `infrastructure/terraform/values/keda.yaml` |
+| Sealed Secrets | CPU limit 100m, memory limit 128 MiB | `infrastructure/terraform/values/sealed-secrets.yaml` |
+| Chaos Mesh (off by default) | CPU limit 700m, memory limit 640 MiB | `infrastructure/terraform/values/chaos-mesh.yaml` |
+| Add-ons total | CPU limit 2700m, memory limit 2752 MiB | Sum of the five rows above |
+| vmalert (ADR-0012, proposed) | memory limit 128 MiB | ADR-0012 |
 | Docker Desktop allocation | at least 12 GB (assumption to validate) | This runbook |
+
+Add-on limits are the sum of every `resources.limits` block in the values file, including components that are disabled by default (ArgoCD dex and notifications are disabled and have no entry; Argo Rollouts dashboard and Chaos Mesh dashboard are counted although off). The total is a worst case, not a measurement. Add-ons are installed by `infrastructure/terraform/addons.tf` with the `enable_argocd`, `enable_argo_rollouts`, `enable_keda`, `enable_sealed_secrets` and `enable_chaos_mesh` variables (Chaos Mesh defaults to false). Chaos Mesh only acts on namespaces annotated `chaos-mesh.org/inject=enabled`; annotate `chronosml-test` manually after installing it (`kubectl annotate ns chronosml-test chaos-mesh.org/inject=enabled`).
 
 Deploy components progressively and disable heavy UIs outside demos (project.txt section 3).
 
