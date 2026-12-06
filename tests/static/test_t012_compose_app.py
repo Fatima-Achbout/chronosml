@@ -265,16 +265,19 @@ def test_stub_dataset_mount(stubs):
     assert mounts[0]["read_only"] is True
 
 
-def test_stub_forecaster_disabled_by_default(stubs, stubs_ui):
-    assert "forecaster" not in stubs["services"]
-    assert "forecaster" not in stubs_ui["services"]
-    with_profile = compose.config([COMPOSE_FILE, STUBS_FILE], ENV_EXAMPLE, profiles=["forecaster-stub"])
-    assert with_profile["services"]["forecaster"]["profiles"] == ["forecaster-stub"]
+def test_stub_forecaster_enabled_by_default(stubs, stubs_ui):
+    for model in (stubs, stubs_ui):
+        svc = model["services"]["forecaster"]
+        assert not svc.get("profiles")
+        assert svc["image"] == "chronosml/forecaster-stub:dev"
+        assert _posix(svc["build"]["context"]).endswith("infrastructure/stubs/forecaster")
+        assert svc["environment"]["STUB_FORECAST_MODE"] == "constant"
+    assert (REPO_ROOT / "infrastructure" / "stubs" / "forecaster" / "Dockerfile").is_file()
 
 
 def test_stub_override_keeps_hardening_and_limits(stubs):
     budget = contract.resource_budget()
-    for name in ("producer", "inference-api"):
+    for name in ("producer", "inference-api", "forecaster"):
         svc = stubs["services"][name]
         assert str(svc["user"]) == "10001" and svc["read_only"] is True
         assert int(svc["deploy"]["resources"]["limits"]["memory"]) == budget[name][1] * MIB

@@ -36,7 +36,11 @@ services:
         target: /docker-entrypoint-initdb.d/01-init.sql
         read_only: true
 
-  # No forecaster stub exists yet. The placeholder profile keeps the service out of every normal run;
-  # the task that adds the stub replaces this line and the build context.
   forecaster:
-    profiles: !override [forecaster-stub]
+    image: chronosml/forecaster-stub:dev
+    build: !override
+      context: ./infrastructure/stubs/forecaster
+    environment:
+      # Stub-only variables (not in CONTRACT section 3). Modes: constant, schedule, stale, nan, negative, missing.
+      STUB_FORECAST_MODE: ${STUB_FORECAST_MODE:-constant}
+      STUB_FORECAST_VALUE: ${STUB_FORECAST_VALUE:-50}
