@@ -86,3 +86,24 @@ podAnnotations: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+
+# Argo Rollouts canary (T-025, ADR-0015). When enabled a Rollout replaces the Deployment.
+# Replica-count based canary without a traffic router: with at most 4 replicas, 25 percent is one pod.
+rollout:
+  enabled: false
+  revisionHistoryLimit: 10
+  abortScaleDownDelaySeconds: 30
+  pauseDuration: 60s
+  analysis:
+    templateName: chronosml-canary-health
+    address: http://victoriametrics.chronosml-obs.svc.cluster.local:8428
+    window: 2m
+    interval: 30s
+    count: 4
+    failureLimit: 1
+    # Abort when the 5xx ratio is not below this value (ADR-0015).
+    errorRatioMax: 0.01
+    # Reported only, never an abort rule (ADR-0015); seconds.
+    p99ObjectiveSeconds: 0.02
+

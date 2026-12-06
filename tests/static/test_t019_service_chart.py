@@ -51,8 +51,15 @@ def kind(service, name):
     return found[0]
 
 
+def workload(service):
+    """The Deployment, or the Rollout when rollout.enabled is true (T-025)."""
+    found = [d for d in docs(service) if d["kind"] in ("Deployment", "Rollout")]
+    assert len(found) == 1, f"{service}: expected one Deployment or Rollout, got {len(found)}"
+    return found[0]
+
+
 def container(service):
-    containers = kind(service, "Deployment")["spec"]["template"]["spec"]["containers"]
+    containers = workload(service)["spec"]["template"]["spec"]["containers"]
     assert len(containers) == 1
     return containers[0]
 
@@ -98,15 +105,17 @@ def test_values_file(service):
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_kubeconform(service):
-    res = k8s.kubeconform(rendered(service))
+    res = k8s.kubeconform(rendered(service), crds=True)
     assert res.returncode == 0, res.stdout + res.stderr
     assert "Invalid: 0" in res.stdout and "Errors: 0" in res.stdout, res.stdout
 
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_resource_kinds_and_namespace(service):
-    assert sorted(d["kind"] for d in docs(service)) == [
-        "ConfigMap", "Deployment", "Service", "ServiceAccount"]
+    expected = ["ConfigMap", "Deployment", "Service", "ServiceAccount"]
+    if service == "inference-api":
+        expected = ["AnalysisTemplate", "ConfigMap", "Rollout", "Service", "ServiceAccount"]
+    assert sorted(d["kind"] for d in docs(service)) == expected
     for d in docs(service):
         assert d["metadata"]["namespace"] == NAMESPACE
 
@@ -141,7 +150,7 @@ def test_resources_match_contract(service):
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_security_context(service):
-    pod = kind(service, "Deployment")["spec"]["template"]["spec"]
+    pod = workload(service)["spec"]["template"]["spec"]
     assert pod["automountServiceAccountToken"] is False
     assert pod["serviceAccountName"] == service
     assert pod["securityContext"]["runAsNonRoot"] is True
@@ -161,7 +170,7 @@ def test_security_context(service):
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_tmp_emptydir(service):
-    pod = kind(service, "Deployment")["spec"]["template"]["spec"]
+    pod = workload(service)["spec"]["template"]["spec"]
     mounts = {m["mountPath"]: m["name"] for m in container(service)["volumeMounts"]}
     assert "/tmp" in mounts
     volume = next(v for v in pod["volumes"] if v["name"] == mounts["/tmp"])
@@ -171,7 +180,7 @@ def test_tmp_emptydir(service):
 @pytest.mark.parametrize("service", SERVICES)
 def test_scrape_annotations_and_labels(service):
     port = contract.services()[service]["ports"][0]
-    template = kind(service, "Deployment")["spec"]["template"]
+    template = workload(service)["spec"]["template"]
     ann = template["metadata"]["annotations"]
     assert ann["prometheus.io/scrape"] == "true"
     assert ann["prometheus.io/port"] == str(port)
@@ -181,7 +190,7 @@ def test_scrape_annotations_and_labels(service):
     assert labels["app.kubernetes.io/name"] == service
     assert labels["app.kubernetes.io/instance"] == service
     assert labels["app.kubernetes.io/part-of"] == "chronosml"
-    selector = kind(service, "Deployment")["spec"]["selector"]["matchLabels"]
+    selector = workload(service)["spec"]["selector"]["matchLabels"]
     assert selector["app"] == service
     assert kind(service, "Service")["spec"]["selector"]["app"] == service
 
@@ -219,7 +228,7 @@ def test_env_from_and_no_secret_values(service):
 def test_secret_names_configurable():
     text = helm.template(CHART, "inference-api", NAMESPACE, [values_file("inference-api")],
                          set_values={"envFromSecrets[0]": "other-pg", "envFromSecrets[1]": "other-minio"})
-    secrets = [e["secretRef"]["name"] for d in yaml.safe_load_all(text) if d and d["kind"] == "Deployment"
+    secrets = [e["secretRef"]["name"] for d in yaml.safe_load_all(text) if d and d["kind"] in ("Deployment", "Rollout")
                for e in d["spec"]["template"]["spec"]["containers"][0]["envFrom"] if "secretRef" in e]
     assert secrets == ["other-pg", "other-minio"]
 

@@ -1,0 +1,38 @@
+{{- if (eq (toString .Values.rollout.enabled) "true") }}
+{{- if not (and .Values.resources .Values.resources.requests .Values.resources.limits) -}}
+{{- fail "resources.requests and resources.limits are required (CONTRACT section 8 rule 5)" -}}
+{{- end }}
+{{- /*
+  Replica-count based canary, no traffic router (T-025): the canary share is the pod ratio.
+  With at most 4 replicas, setWeight 25 equals one canary pod.
+*/}}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ include "chronosml-service.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "chronosml-service.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.rollout.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "chronosml-service.selectorLabels" . | nindent 6 }}
+  template:
+    {{- include "chronosml-service.podTemplate" . | nindent 4 }}
+  strategy:
+    canary:
+      abortScaleDownDelaySeconds: {{ .Values.rollout.abortScaleDownDelaySeconds }}
+      steps:
+        - setWeight: 25
+        - pause:
+            duration: {{ .Values.rollout.pauseDuration }}
+        - analysis:
+            templates:
+              - templateName: {{ .Values.rollout.analysis.templateName }}
+        - setWeight: 50
+        - pause:
+            duration: {{ .Values.rollout.pauseDuration }}
+        - setWeight: 100
+{{- end }}
