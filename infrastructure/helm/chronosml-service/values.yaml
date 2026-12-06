@@ -107,3 +107,24 @@ rollout:
     # Reported only, never an abort rule (ADR-0015); seconds.
     p99ObjectiveSeconds: 0.02
 
+
+# KEDA ScaledObject (T-034, CONTRACT section 4 forecast-to-scaling contract). See README.md.
+# When enabled, the Rollout/Deployment omits spec.replicas (KEDA owns the replica count).
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  pollingInterval: 15
+  # Assumption (not fixed by the contract): 120 s. Documented in README.md; tune after measurement.
+  cooldownPeriod: 120
+  serverAddress: http://victoriametrics.chronosml-obs.svc.cluster.local:8428
+  forecast:
+    # false gives a reactive-only (lag) run for comparison.
+    enabled: true
+    # Events per second one replica handles (CONTRACT section 4).
+    targetPerReplica: 100
+    # Forecast older than this many seconds is stale and ignored (CONTRACT section 4).
+    staleAfterSeconds: 120
+  lag:
+    # Assumption: messages of consumer lag per replica. To be tuned after measurement.
+    threshold: 100

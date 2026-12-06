@@ -114,7 +114,8 @@ def test_kubeconform(service):
 def test_resource_kinds_and_namespace(service):
     expected = ["ConfigMap", "Deployment", "Service", "ServiceAccount"]
     if service == "inference-api":
-        expected = ["AnalysisTemplate", "ConfigMap", "Rollout", "Service", "ServiceAccount"]
+        expected = ["AnalysisTemplate", "ConfigMap", "Rollout", "ScaledObject", "Service",
+                    "ServiceAccount"]
     assert sorted(d["kind"] for d in docs(service)) == expected
     for d in docs(service):
         assert d["metadata"]["namespace"] == NAMESPACE

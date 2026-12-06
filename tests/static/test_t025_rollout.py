@@ -164,7 +164,8 @@ def test_pod_template_identical_to_deployment_form():
     dep = only("inference-api", "Deployment", rollout_enabled=False)
     assert rollout["spec"]["template"] == dep["spec"]["template"]
     assert rollout["spec"]["selector"] == dep["spec"]["selector"]
-    assert rollout["spec"]["replicas"] == dep["spec"]["replicas"]
+    # KEDA owns the replica count (T-034): both forms omit spec.replicas when keda.enabled.
+    assert rollout["spec"].get("replicas") == dep["spec"].get("replicas")
     c = rollout["spec"]["template"]["spec"]["containers"][0]
     assert c["livenessProbe"]["httpGet"] == {"path": "/health", "port": 8000}
     assert c["readinessProbe"]["httpGet"] == {"path": "/ready", "port": 8000}

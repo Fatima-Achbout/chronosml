@@ -44,3 +44,10 @@ resources:
 # Progressive release (project.txt section 11): Argo Rollouts canary with VictoriaMetrics analysis.
 rollout:
   enabled: true
+
+# Predictive scaling (T-034): KEDA ScaledObject with forecast trigger and lag fallback.
+# Set keda.forecast.enabled to false for a reactive-only run (scenario 3 comparison).
+keda:
+  enabled: true
+  forecast:
+    enabled: true

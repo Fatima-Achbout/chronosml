@@ -11,7 +11,9 @@ metadata:
   labels:
     {{- include "chronosml-service.labels" . | nindent 4 }}
 spec:
+  {{- if not (eq (toString .Values.keda.enabled) "true") }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "chronosml-service.selectorLabels" . | nindent 6 }}
