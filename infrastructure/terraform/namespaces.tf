@@ -20,11 +20,21 @@ locals {
   }
 }
 
+# Chaos Mesh only injects faults into namespaces carrying this annotation (ADR-0011).
+# Only chronosml-test gets it.
+locals {
+  chaos_namespace         = "chronosml-test"
+  chaos_inject_annotation = "chaos-mesh.org/inject"
+}
+
 resource "kubernetes_namespace" "chronosml" {
   for_each = local.namespaces
 
   metadata {
     name = each.key
+    annotations = each.key == local.chaos_namespace ? {
+      (local.chaos_inject_annotation) = "enabled"
+    } : {}
     labels = merge(
       { "app.kubernetes.io/part-of" = "chronosml" },
       each.value,
