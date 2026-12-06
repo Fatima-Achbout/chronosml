@@ -7,6 +7,23 @@ These stand-ins let the platform (Compose, Kubernetes, CI) be integrated before 
 | Stub | Folder | Stands in for | Implements | Does NOT implement | Remove when |
 |---|---|---|---|---|---|
 | Producer | `producer/` | `application/producer` (E2) | Reads the `DATASET_PATH` CSV (`Time,V1..V28,Amount,Class`), builds CONTRACT section 5 events (schema_version 1, uuid4 ids, UTC ms timestamp, `label_available=true`, `source=dataset`), publishes to `TOPIC_TRANSACTIONS` keyed by `transaction_id` at `PRODUCER_RATE_EPS` events/s, loops the file. `--from-jsonl <file>` publishes the lines verbatim once and exits. HTTP 8001: `/health`, `/ready` (503 when the broker is unreachable), `/metrics` (`chronosml_events_published_total{topic}`, `chronosml_errors_total{service,type}`). Fails fast naming any missing variable. | Drift/poison injection sources, scenario-specific traffic profiles, schema validation of dataset values beyond numeric parsing, delivery guarantees beyond `acks=1`. | E2 delivers `application/producer` with its Dockerfile (CONTRACT section 10, Sprint 2). |
+| Inference API | `inference-api/` | `application/inference-api` (E2) | CONTRACT sections 2, 4, 5, 6 on port 8000: `/health`, `/ready` (checks `model`, `postgres`, `redpanda`; 503 body per contract), `POST /predict` (header `X-Model-Version` on every response, contract error format with `request_id`), `/metrics` (all inference-api metrics, buckets 0.001..1, `chronosml_model_info=1`, `chronosml_consumer_lag`). A background thread consumes `TOPIC_TRANSACTIONS` (group `KAFKA_CONSUMER_GROUP`), sends invalid events to `TOPIC_TRANSACTIONS_DLQ` (headers `error`, `original_topic`, `chronosml_errors_total{type="validation"}`), and inserts valid decisions with `ON CONFLICT (transaction_id) DO NOTHING` and `features_ref` `kafka:<topic>:<partition>:<offset>`. Model: fixed logistic of a linear combination of `amount` and a few features, `model_name` `chronosml-fraud`, `model_version` `stub-0`, `model_sha256` = SHA-256 of the coefficient JSON. Fails fast naming any missing variable. | XGBoost, MLflow/`MODEL_URI`/`MODEL_PATH` loading, real scoring quality, schema creation (the `decisions` table must exist, see `application/db/init.sql`), delivery guarantees beyond at-least-once. | E2 delivers `application/inference-api` with its Dockerfile (CONTRACT section 10, Sprint 2). |
+
+## Inference API stub usage
+
+```bash
+docker build -t chronosml/inference-api-stub:test infrastructure/stubs/inference-api
+docker run --rm --read-only --tmpfs /tmp -p 127.0.0.1:8000:8000 \
+  -e KAFKA_BOOTSTRAP_SERVERS=redpanda:9092 -e TOPIC_TRANSACTIONS=transactions \
+  -e TOPIC_TRANSACTIONS_DLQ=transactions.dlq -e KAFKA_CONSUMER_GROUP=inference-api \
+  -e POSTGRES_HOST=postgres -e POSTGRES_PORT=5432 -e POSTGRES_USER=chronos \
+  -e POSTGRES_PASSWORD=change-me-dev-only -e POSTGRES_DB=chronosml \
+  chronosml/inference-api-stub:test
+```
+
+Assumptions (CONTRACT silent): `MODEL_URI`, `MODEL_PATH` and `FRAUD_THRESHOLD` are optional (default threshold `0.5`, must be in 0..1). `/predict` only needs the model, so it works while PostgreSQL or Redpanda are down; `/ready` reports them. A JSON body that is not an object, or that fails the schema, returns 422; unparsable JSON returns 400. Unknown paths return 404 and wrong methods 405, both with code `invalid_request`. The HTTP server is the Python standard library (no FastAPI). Metric label `path` is limited to the four known paths, other paths are counted as `other`. Consumer lag is the sum over assigned partitions of end offset minus position. Offsets are committed after each polled batch (at-least-once).
+
+Tests: `python -m pytest tests/stubs/test_t010_inference_stub.py` (the live part needs Docker).
 
 ## Producer stub usage
 
