@@ -1,0 +1,88 @@
+# Defaults for the generic ChronosML service chart (CONTRACT.md sections 1, 3, 8).
+# Per-service values live in gitops/envs/<env>/values-<service>.yaml.
+# Never put secret values in any values file: secrets come from existing
+# Kubernetes Secrets referenced in envFromSecrets (Sealed Secrets, CONTRACT section 11).
+
+# Service name (CONTRACT section 1). Used for the Service, Deployment, `app` label. Required.
+name: ""
+# Container and Service port (CONTRACT section 1). Required.
+port: 0
+
+replicaCount: 1
+
+image:
+  # ADR-0008: replace CHANGE_ME_OWNER once the GitHub owner is known.
+  # Default is ghcr.io/CHANGE_ME_OWNER/chronosml-<name> when left empty.
+  repository: ""
+  # Required. Git short SHA written by the CI deploy job. Empty or "latest" fails the render.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Non-secret environment variables (CONTRACT section 3) rendered into the ConfigMap.
+# Only list the variables the service reads. Values are rendered as strings.
+env: {}
+
+# Names of existing Secrets mounted with envFrom.secretRef (for example chronosml-postgres,
+# chronosml-minio). The chart never creates Secrets and never contains their values.
+envFromSecrets: []
+
+# Health endpoints (CONTRACT section 8 rule 4).
+probes:
+  liveness:
+    path: /health
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  readiness:
+    path: /ready
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+# Prometheus-style scrape annotations (scraped by VictoriaMetrics, CONTRACT section 4).
+metrics:
+  scrape: true
+  path: /metrics
+
+# Requests and limits are required per service (CONTRACT section 8 budget for the limits).
+resources: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+serviceAccount:
+  # Empty means the chart fullname (the service name).
+  name: ""
+
+# Writable scratch space: the root filesystem is read-only (CONTRACT section 8 rule 2).
+tmpVolume:
+  sizeLimit: 64Mi
+
+# Optional extra volumes (for example a dataset or model volume). Empty by default.
+extraVolumes: []
+extraVolumeMounts: []
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
