@@ -94,6 +94,7 @@ Some folders appear in later sprints.
 
 - [docs/CONTRACT.md](docs/CONTRACT.md): services, ports, API, environment variables, metrics, schemas, rules.
 - [docs/decisions/README.md](docs/decisions/README.md): index of architecture decision records.
+- [docs/runbooks/local-compose.md](docs/runbooks/local-compose.md): local Compose runbook (start, status, reset, troubleshooting) and the helper script `infrastructure/scripts/compose.ps1`.
 - [docs/architecture/deployment-view.md](docs/architecture/deployment-view.md): deployment view and minimum MVP infrastructure.
 
 ## Running tests
