@@ -1,0 +1,8 @@
+{
+  "status": "not_ready",
+  "checks": {
+    "model": "ok",
+    "postgres": "fail",
+    "redpanda": "ok"
+  }
+}

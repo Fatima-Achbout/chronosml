@@ -1,0 +1,10 @@
+{
+  "status": "ready",
+  "model_version": "3",
+  "model_name": "chronosml-fraud",
+  "checks": {
+    "model": "ok",
+    "postgres": "ok",
+    "redpanda": "ok"
+  }
+}
