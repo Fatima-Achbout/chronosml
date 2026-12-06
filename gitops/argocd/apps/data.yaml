@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chronosml-data
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '0'
+spec:
+  project: chronosml
+  source:
+    repoURL: https://github.com/CHANGE_ME_OWNER/chronosml.git
+    targetRevision: main
+    path: infrastructure/helm/chronosml-data
+    helm:
+      valueFiles:
+        - ../../../gitops/envs/local/values-data.yaml
+      fileParameters:
+        - name: postgres.initSql
+          path: ../../../application/db/init.sql
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chronosml-data
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+  revisionHistoryLimit: 10

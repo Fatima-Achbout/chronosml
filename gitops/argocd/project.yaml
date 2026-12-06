@@ -1,0 +1,27 @@
+# ArgoCD AppProject for ChronosML (project.txt section 8 sprint 3 task 5).
+# sourceRepos uses the repository URL placeholder of ADR-0008 (replace CHANGE_ME_OWNER).
+# Namespaces are created by Terraform, so no cluster-scoped resource is allowed.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: chronosml
+  namespace: argocd
+spec:
+  description: ChronosML data and application services (local Kind cluster)
+  sourceRepos:
+    - https://github.com/CHANGE_ME_OWNER/chronosml.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: chronosml-app
+    - server: https://kubernetes.default.svc
+      namespace: chronosml-data
+    - server: https://kubernetes.default.svc
+      namespace: chronosml-mlops
+    - server: https://kubernetes.default.svc
+      namespace: chronosml-obs
+    - server: https://kubernetes.default.svc
+      namespace: chronosml-test
+    # Required: the root app-of-apps (project chronosml) creates child Applications in argocd.
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist: []
