@@ -1,0 +1,45 @@
+# Test release of inference-api in chronosml-test (chronosml-service chart), target of the Chaos Mesh
+# experiments in infrastructure/chaos/ (ADR-0011). No secret values here.
+# Rollout and KEDA are disabled: a fixed replica count keeps the experiments easy to read.
+# image.tag '0000000' is a placeholder replaced by the CI deploy job; CHANGE_ME_OWNER per ADR-0008.
+namespace: chronosml-test
+
+name: inference-api
+port: 8000
+replicaCount: 2
+
+image:
+  repository: ghcr.io/CHANGE_ME_OWNER/chronosml-inference-api
+  tag: '0000000'
+
+env:
+  KAFKA_BOOTSTRAP_SERVERS: redpanda.chronosml-data.svc.cluster.local:9092
+  TOPIC_TRANSACTIONS: transactions
+  TOPIC_TRANSACTIONS_DLQ: transactions.dlq
+  KAFKA_CONSUMER_GROUP: inference-api
+  POSTGRES_HOST: postgres.chronosml-data.svc.cluster.local
+  POSTGRES_PORT: '5432'
+  POSTGRES_DB: chronosml
+  MODEL_URI: models:/chronosml-fraud@champion
+  FRAUD_THRESHOLD: '0.5'
+  MLFLOW_TRACKING_URI: http://mlflow.chronosml-mlops.svc.cluster.local:5000
+  MLFLOW_S3_ENDPOINT_URL: http://minio.chronosml-data.svc.cluster.local:9000
+  LOG_LEVEL: INFO
+
+envFromSecrets:
+  - chronosml-postgres
+  - chronosml-minio
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: '1'
+    memory: 768Mi
+
+rollout:
+  enabled: false
+
+keda:
+  enabled: false

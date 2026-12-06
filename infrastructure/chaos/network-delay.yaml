@@ -1,0 +1,20 @@
+# Chaos Mesh NetworkChaos: 50 ms delay on half of the inference-api pods in chronosml-test (ADR-0011).
+# Bounded by duration (5m) and recoverable: kubectl delete -f infrastructure/chaos/network-delay.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: inference-api-network-delay
+  namespace: chronosml-test
+spec:
+  action: delay
+  mode: fixed-percent
+  value: '50'
+  selector:
+    namespaces:
+      - chronosml-test
+    labelSelectors:
+      app: inference-api
+  delay:
+    latency: 50ms
+    jitter: 10ms
+  duration: 5m

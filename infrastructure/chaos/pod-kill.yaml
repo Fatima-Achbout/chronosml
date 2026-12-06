@@ -1,0 +1,15 @@
+# Chaos Mesh PodChaos: kill one inference-api pod in chronosml-test (ADR-0011). One-shot, no Schedule.
+# Recoverable: the Deployment recreates the pod. Remove with: kubectl delete -f infrastructure/chaos/pod-kill.yaml
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: inference-api-pod-kill
+  namespace: chronosml-test
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces:
+      - chronosml-test
+    labelSelectors:
+      app: inference-api
