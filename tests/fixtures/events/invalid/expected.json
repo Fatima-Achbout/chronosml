@@ -1,0 +1,8 @@
+{
+  "missing_v3.json": "features.V3 is missing",
+  "schema_version_2.json": "schema_version must be 1",
+  "label_2.json": "label must be 0, 1 or null",
+  "bad_uuid.json": "transaction_id is not a valid UUID",
+  "amount_not_numeric.json": "amount must be a number",
+  "label_inconsistent.json": "label must be null when label_available is false"
+}

@@ -1,0 +1,8 @@
+{
+  "transaction_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "fraud_score": 0.9132,
+  "decision": "fraud",
+  "threshold": 0.5,
+  "model_version": "3",
+  "scored_at": "2026-12-06T10:15:30.123Z"
+}

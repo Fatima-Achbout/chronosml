@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "features.V3 is missing",
+    "request_id": "b1f0c2e4"
+  }
+}
