@@ -8,6 +8,8 @@ from tests._lib.paths import REPO_ROOT
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 SERVICES = ["redpanda", "postgres", "minio", "victoriametrics", "grafana"]
+# One-shot init services (T-011), outside the CONTRACT section 8 budget.
+INIT_SERVICES = ["redpanda-init", "minio-init"]
 MIB = 1024 * 1024
 
 
@@ -35,9 +37,10 @@ def test_missing_variables_fail_fast(tmp_path):
 def test_services_and_ui_profile():
     tools.require_docker()
     default = compose.config([COMPOSE_FILE], ENV_EXAMPLE)
-    assert sorted(default["services"]) == sorted(s for s in SERVICES if s != "grafana")
+    assert sorted(default["services"]) == sorted(
+        [s for s in SERVICES if s != "grafana"] + INIT_SERVICES)
     ui = compose.config([COMPOSE_FILE], ENV_EXAMPLE, profiles=["ui"])
-    assert sorted(ui["services"]) == sorted(SERVICES)
+    assert sorted(ui["services"]) == sorted(SERVICES + INIT_SERVICES)
 
 
 def test_network_and_volumes(model):
