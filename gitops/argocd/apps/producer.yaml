@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chronosml-producer
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '2'
+spec:
+  project: chronosml
+  source:
+    repoURL: https://github.com/CHANGE_ME_OWNER/chronosml.git
+    targetRevision: main
+    path: infrastructure/helm/chronosml-service
+    helm:
+      valueFiles:
+        - ../../../gitops/envs/local/values-producer.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chronosml-app
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+  revisionHistoryLimit: 10

@@ -1,0 +1,27 @@
+# App-of-apps root: manages every Application under gitops/argocd/apps.
+# Applications are created in the argocd namespace, which is why this one targets argocd.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chronosml-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: chronosml
+  source:
+    repoURL: https://github.com/CHANGE_ME_OWNER/chronosml.git
+    targetRevision: main
+    path: gitops/argocd/apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+  revisionHistoryLimit: 10
