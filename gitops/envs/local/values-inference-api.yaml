@@ -40,3 +40,7 @@ resources:
   limits:
     cpu: '1'
     memory: 768Mi
+
+# Progressive release (project.txt section 11): Argo Rollouts canary with VictoriaMetrics analysis.
+rollout:
+  enabled: true
