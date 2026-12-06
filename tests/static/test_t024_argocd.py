@@ -47,6 +47,7 @@ def test_expected_applications_exist():
     assert names == {
         "chronosml-secrets", "chronosml-data", "chronosml-producer",
         "chronosml-inference-api", "chronosml-forecaster", "chronosml-obs", "chronosml-obs-config",
+        "chronosml-mlops",
     }
     assert load_app(ROOT_FILE)["metadata"]["name"] == "chronosml-root"
 
@@ -133,6 +134,10 @@ def test_chart_and_values_mapping():
         vf = resolve(spec["source"]["path"], spec["source"]["helm"]["valueFiles"][0])
         assert vf == f"gitops/envs/local/values-{svc}.yaml"
         assert spec["destination"]["namespace"] == "chronosml-app"
+    mlops = apps["chronosml-mlops"]
+    assert mlops["source"]["path"] == "infrastructure/helm/chronosml-mlops"
+    assert resolve(mlops["source"]["path"], mlops["source"]["helm"]["valueFiles"][0]) == "gitops/envs/local/values-mlops.yaml"
+    assert mlops["destination"]["namespace"] == "chronosml-mlops"
     sec = apps["chronosml-secrets"]["source"]
     assert sec["path"] == "gitops/secrets" and sec["directory"]["recurse"] is True
 
@@ -146,7 +151,7 @@ def test_sync_waves_order_secrets_data_app():
     assert (secrets, data) == (-1, 0)
     assert all(w == 2 for w in apps)
     assert secrets < data < min(apps)
-    assert wave("obs.yaml") == wave("obs-config.yaml") == 1
+    assert wave("obs.yaml") == wave("obs-config.yaml") == wave("mlops.yaml") == 1
     assert data < 1 < min(apps)
 
 

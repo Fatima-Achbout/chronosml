@@ -1,0 +1,29 @@
+# Values for the chronosml-mlops chart (MLflow, Prefect), local Kind cluster.
+# CONTRACT.md sections 1, 3, 7 and 8. No secret values here: the Secrets chronosml-postgres
+# and chronosml-minio are created out of band (Sealed Secrets).
+#
+# mlflow.image.tag '0000000' is a placeholder: the CI deploy job (CONTRACT section 9, job 9)
+# replaces it with the Git short SHA of the built image. The chart refuses an empty tag.
+# mlflow.image.repository: replace CHANGE_ME_OWNER once the GitHub owner is known (ADR-0008).
+#
+# Heavy UIs (project.txt section 11): set mlflow.enabled or prefect.enabled to false outside
+# demos; ArgoCD then prunes the objects of that component.
+namespace: chronosml-mlops
+
+postgres:
+  host: postgres.chronosml-data.svc.cluster.local
+  port: 5432
+  existingSecret: chronosml-postgres
+
+minio:
+  endpointUrl: http://minio.chronosml-data.svc.cluster.local:9000
+  existingSecret: chronosml-minio
+
+mlflow:
+  enabled: true
+  image:
+    repository: ghcr.io/CHANGE_ME_OWNER/chronosml-mlflow
+    tag: '0000000'
+
+prefect:
+  enabled: true
