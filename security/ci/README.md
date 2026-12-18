@@ -50,3 +50,18 @@ With the pinned python image (no git inside, the files are walked):
 ```bash
 docker run --rm -v "$PWD:/work" -w /work --entrypoint bash python:3.12-slim-bookworm infrastructure/ci/run-gate.sh secrets
 ```
+
+## cosign-sign and verify (T-067)
+
+- `cosign-sign.sh` (CI job 7) and `verify.sh` (CI job 8): arguments are image references by digest (`repo@sha256:<64 hex>`; tag-only references are rejected with exit 2) and `--model <dir>` (signs or verifies `<dir>/model.json`; signature `model.json.sig`, plus `model.json.bundle` and `model.json.pem` in keyless mode).
+- `COSIGN_MODE=keyless` (default, GitHub OIDC) or `key` (`COSIGN_KEY` file and `COSIGN_PASSWORD` from a secret to sign, `COSIGN_PUBLIC_KEY` to verify; transparency log off). Keyless verification pins the issuer `https://token.actions.githubusercontent.com` and the identity regexp `CHRONOSML_SIGNER_IDENTITY_REGEXP` (default: `ci.yml` of this repository on `refs/heads/main`, owner placeholder per ADR-0008).
+- Empty input (pull requests push no images): exit 0 with `NOTHING TO SIGN: no pushed image digests` only when `PUSH_IMAGE` is `false`; `PUSH_IMAGE=true` gives exit 1; `PUSH_IMAGE` unset gives exit 2. A missing `cosign` gives exit 2. A missing or invalid signature gives exit 1.
+- `CHRONOSML_COSIGN_EXTRA_ARGS` adds cosign flags and is test only (image commands only, for example `--allow-http-registry` for a local registry).
+- `images/cosign/Dockerfile`: the pinned bash image with the cosign binary from the pinned cosign image, used by `tests/security/test_t067_cosign.py` (starts a pinned `registry:2` container, key mode only).
+
+What is signed, where signatures live and where they are verified: [../cosign/SIGNING.md](../cosign/SIGNING.md). Decision: [ADR-0010](../../docs/decisions/0010-cosign-mode.md).
+
+```bash
+docker build -t chronosml-cosign-gate security/ci/images/cosign
+docker run --rm -v "$PWD:/work" -w /work -e PUSH_IMAGE=false --entrypoint bash chronosml-cosign-gate infrastructure/ci/run-gate.sh cosign-sign
+```
