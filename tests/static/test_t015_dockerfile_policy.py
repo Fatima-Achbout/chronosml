@@ -1,8 +1,7 @@
 """T-015: Dockerfile policy (CONTRACT.md section 8).
 
-Every Dockerfile under infrastructure/ must pass. Dockerfiles under application/
-are owned by Engineer 2: their violations are only printed as an informational
-report and never fail this test (E2 owns the fixes).
+Every Dockerfile under infrastructure/, application/, models/, mlops/ and security/
+must pass (present and future). Violations fail the test.
 """
 
 from tests._lib import dockerfile_policy
@@ -35,14 +34,28 @@ def test_infrastructure_dockerfiles_pass():
     assert not failures, failures
 
 
-def test_application_dockerfiles_report_only():
-    app = REPO_ROOT / "application"
-    if not app.is_dir():
-        return
-    for file in dockerfile_policy.find_dockerfiles(app):
-        violations = dockerfile_policy.check(file)
-        rel = file.relative_to(REPO_ROOT).as_posix()
-        print(f"[info] {rel}: {'OK' if not violations else violations}")
+def test_e2_e3_dockerfiles_pass():
+    checked = 0
+    failures = {}
+    for folder in ("application", "models", "mlops", "security"):
+        root = REPO_ROOT / folder
+        if not root.is_dir():
+            continue
+        for file in dockerfile_policy.find_dockerfiles(root):
+            checked += 1
+            violations = dockerfile_policy.check(file)
+            if violations:
+                failures[file.relative_to(REPO_ROOT).as_posix()] = violations
+    assert checked >= 3, checked  # producer, inference-api, models/training
+    assert not failures, failures
+
+
+def test_find_dockerfiles_skips_dockerignore_files(tmp_path):
+    (tmp_path / "Dockerfile").write_text(GOOD, encoding="utf-8")
+    (tmp_path / "Dockerfile.dockerignore").write_text("*\n", encoding="utf-8")
+    (tmp_path / "Dockerfile.dev").write_text(GOOD, encoding="utf-8")
+    names = [p.name for p in dockerfile_policy.find_dockerfiles(tmp_path)]
+    assert names == ["Dockerfile", "Dockerfile.dev"]
 
 
 def test_good_dockerfile_passes(tmp_path):
