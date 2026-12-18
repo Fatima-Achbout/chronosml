@@ -3,6 +3,7 @@
 !artifact/chronosml_artifact.py
 !training/requirements.txt
 !training/train.py
+!training/tracking.py
 !training/metrics.py
 !training/evaluate.py
 !training/params.yaml
