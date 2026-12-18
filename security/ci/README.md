@@ -31,3 +31,22 @@ Run the trivy gate locally on a directory with the pinned image from the reposit
 docker build -t chronosml-trivy-gate security/ci/images/trivy
 docker run --rm -v "$PWD:/work" -w /work --entrypoint bash chronosml-trivy-gate infrastructure/ci/run-gate.sh trivy --fs application
 ```
+
+## secrets (T-062)
+
+- `secrets.sh`: gate entrypoint. `secrets.sh` scans the git-tracked files of the current directory, `secrets.sh --image <ref>` inspects a local image (`Config.Env` and `docker history --no-trunc`). It runs `security/secrets/check_secrets.py` (standard library only). Exit 0 clean, 1 finding, 2 the gate cannot run (no python or no scanner: fail closed).
+- The scanner reports private key blocks, AWS access key ids, high-entropy literals assigned to secret-named keys, Kubernetes `Secret` objects with data, tracked `.env` files and values of the CONTRACT secret variables that differ from the `.env.example` placeholders. Rules, exit codes and limits: [../secrets/README.md](../secrets/README.md). Inventory of the secrets: [../SECRETS.md](../SECRETS.md).
+- The workflow job that calls the gate is added in T-069.
+
+Run it from the repository root:
+
+```bash
+bash infrastructure/ci/run-gate.sh secrets
+bash infrastructure/ci/run-gate.sh secrets --image <image-ref>
+```
+
+With the pinned python image (no git inside, the files are walked):
+
+```bash
+docker run --rm -v "$PWD:/work" -w /work --entrypoint bash python:3.12-slim-bookworm infrastructure/ci/run-gate.sh secrets
+```
