@@ -7,8 +7,9 @@ from typing import Callable, Mapping, Optional, Sequence
 from . import __version__
 from .api import PORT, create_app
 from .config import ConfigError, load_config
+from .consumer import build_consumer
 from .model import FileModel, ModelLoadError
-from .probes import tcp_probes
+from .probes import service_probes
 
 log = logging.getLogger("inference-api")
 
@@ -55,7 +56,13 @@ def main(
     except Exception as exc:  # noqa: BLE001 - any failure means no model
         log.error("model not loaded, /ready will report model=fail: %s", type(exc).__name__)
 
-    app = create_app(cfg, backend, tcp_probes(cfg))
+    app = create_app(
+        cfg,
+        backend,
+        service_probes(cfg),
+        start_consumer=backend is not None,
+        consumer_factory=build_consumer,
+    )
     if backend is None:
         app.state.metrics.inc_error("model")
     (run or _run_uvicorn)(app, cfg.log_level)

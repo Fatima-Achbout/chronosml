@@ -1,9 +1,8 @@
 """Prometheus text exposition with the standard library (CONTRACT section 4).
 
 Exposes every inference-api metric of the contract with its exact name, labels and
-the latency buckets. Counters for the consumer side (events consumed, lag, database
-write duration) exist so the Kafka and PostgreSQL layer can feed them; they stay at
-zero until that layer runs.
+the latency buckets. The consumer side (events consumed, lag, database write
+duration, db and kafka errors) is fed by consumer.py and stays at zero until it runs.
 """
 import threading
 from typing import Dict, Optional, Tuple
