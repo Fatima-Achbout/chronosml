@@ -55,7 +55,7 @@ The index of all runbooks is [runbooks/README.md](runbooks/README.md).
 
 ### Architecture decisions still Proposed
 
-All ADRs have the status Proposed. None has been accepted by its decider.
+All ADRs except ADR-0010 (Cosign mode, Accepted by E3 in T-067) have the status Proposed. The listed ADRs have not been accepted by their deciders.
 
 | ADR | Title | Status |
 |---|---|---|
@@ -68,7 +68,6 @@ All ADRs have the status Proposed. None has been accepted by its decider.
 | ADR-0007 | [Fraud and drift thresholds](decisions/0007-fraud-and-drift-thresholds.md) | Proposed |
 | ADR-0008 | [Image registry and GitHub repository URL](decisions/0008-image-registry-and-repository-url.md) | Proposed |
 | ADR-0009 | [Target environment](decisions/0009-target-environment.md) | Proposed |
-| ADR-0010 | [Cosign mode: keyless vs key pair](decisions/0010-cosign-mode.md) | Proposed |
 | ADR-0011 | [Dedicated chaos test namespace chronosml-test](decisions/0011-chaos-test-namespace.md) | Proposed |
 | ADR-0012 | [Alert evaluation with vmalert](decisions/0012-alert-evaluation-vmalert.md) | Proposed |
 | ADR-0013 | [CI security gate entrypoint convention](decisions/0013-ci-security-gate-entrypoint.md) | Proposed |
@@ -84,7 +83,7 @@ All ADRs have the status Proposed. None has been accepted by its decider.
 ### Missing Engineer 2 and Engineer 3 deliverables
 
 - Engineer 2: `application/producer`, `application/inference-api` (XGBoost), `application/db/init.sql`, `data/` dataset, `models/` artifacts, `mlops/` drift detection, retraining, MLflow and Prefect flows, and the real forecaster. Stubs stand in for the producer, the inference API and the forecaster.
-- Engineer 3: `security/` gates (Semgrep, Trivy, Cleanlab, ModelScan), signing policy and Cosign mode (ADR-0010). The CI entrypoint convention is ADR-0013 (still Proposed; `security/ci/semgrep.sh` follows it since T-060, the other gates are not delivered).
+- Engineer 3: `security/` gates (Semgrep, Trivy, Cleanlab, ModelScan), signing policy. The Cosign mode is decided (ADR-0010, Accepted) and `security/ci/cosign-sign.sh` and `verify.sh` exist since T-067 (what is signed: [security/cosign/SIGNING.md](../security/cosign/SIGNING.md)); they have not run against real GitHub OIDC, and the `cosign-sign` and `verify` jobs of `ci.yml` still need `PUSH_IMAGE` in their environment (E1). The CI entrypoint convention is ADR-0013 (still Proposed; `security/ci/semgrep.sh`, `trivy.sh`, `secrets.sh`, `cosign-sign.sh` and `verify.sh` follow it, the Cleanlab and ModelScan gates are not delivered).
 
 ### Live evidence not yet captured
 
