@@ -74,6 +74,7 @@ All ADRs have the status Proposed. None has been accepted by its decider.
 | ADR-0013 | [CI security gate entrypoint convention](decisions/0013-ci-security-gate-entrypoint.md) | Proposed |
 | ADR-0014 | [Metrics retention period for VictoriaMetrics](decisions/0014-metrics-retention-victoriametrics.md) | Proposed |
 | ADR-0015 | [Kubernetes canary analysis thresholds](decisions/0015-canary-analysis-thresholds.md) | Proposed |
+| ADR-0016 | [Model promotion tag and alias conventions](decisions/0016-model-promotion-conventions.md) | Proposed |
 
 ### Contract pull requests needed
 
