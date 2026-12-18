@@ -16,6 +16,15 @@ PINNED_IMAGES = {
     "vmalert": "victoriametrics/vmalert:v1.102.1",
     "bash": "bash:5.2",
     "yq": "mikefarah/yq:4.44.3",
+    "python": "python:3.12-slim-bookworm",
+    "postgres": "postgres:16-alpine",
+    "redpanda": "redpandadata/redpanda:v24.2.7",
+    "minio": "pgsty/minio:RELEASE.2026-08-04T00-00-00Z",
+    "mc": "pgsty/mc:RELEASE.2026-11-12T00-00-00Z",
+    "semgrep": "semgrep/semgrep:1.95.0",
+    "trivy": "aquasec/trivy:0.57.1",
+    "cosign": "gcr.io/projectsigstore/cosign:v2.4.1",
+    "registry": "registry:2.8.3",
 }
 
 
