@@ -733,3 +733,42 @@ def test_live_postgres_insert_duplicate_and_constraint_error():
         assert 'chronosml_errors_total{service="inference-api",type="db"} 1' in text
         assert "chronosml_db_write_duration_seconds_count 4" in text
         repo.close()
+
+
+
+def test_main_wires_the_real_build_consumer_through_the_lifespan(monkeypatch):
+    from chronos_inference import __main__ as main_mod
+
+    log = Log()
+    made = {}
+
+    def source(*args):
+        made["source"] = FakeSource(log, [])
+        return made["source"]
+
+    class Repo:
+        @staticmethod
+        def from_config(config):
+            made["repo_config"] = config
+            return FakeRepo(log)
+
+    monkeypatch.setattr(consumer_mod, "KafkaMessageSource", source)
+    monkeypatch.setattr(consumer_mod, "KafkaDeadLetterSink", lambda *a: FakeDlq(log))
+    monkeypatch.setattr(consumer_mod, "PostgresDecisionRepository", Repo)
+    started, stopped = [], []
+    real_start, real_stop = consumer_mod.ConsumerRunner.start, consumer_mod.ConsumerRunner.stop
+    monkeypatch.setattr(consumer_mod.ConsumerRunner, "start", lambda self: (started.append(self), real_start(self)))
+    monkeypatch.setattr(consumer_mod.ConsumerRunner, "stop", lambda self, *a, **k: (stopped.append(self), real_stop(self, *a, **k)))
+
+    def run(app, log_level):
+        with TestClient(app) as client:
+            assert client.get("/health").status_code == 200
+            assert len(started) == 1 and stopped == []
+
+    backend = FakeBackend()
+    assert main_mod.main(environ=ENV, model_factory=lambda path: backend, run=run) == 0
+    assert len(started) == 1 and stopped == started
+    runner = started[0]
+    assert isinstance(runner, consumer_mod.ConsumerRunner) and not runner.alive
+    assert runner.consumer.backend is backend and runner.consumer.topic == TOPIC
+    assert made["repo_config"].postgres_host == "postgres" and made["source"].closed

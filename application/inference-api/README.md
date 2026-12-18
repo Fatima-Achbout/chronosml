@@ -50,7 +50,7 @@ Assumptions (CONTRACT is silent):
 - A scoring failure (model error or score outside [0, 1]) is handled the same way and counted as `type="model"`.
 - If no model is loaded the consumer is not started (nothing is consumed or lost) and `/ready` reports `model: fail`.
 - Backoff and lag interval are constants in `consumer.py`, not environment variables, because CONTRACT section 3 defines none for them.
-- `create_app(start_consumer=True)` without a `consumer_factory` raises `ConsumerNotConfigured` (a `NotImplementedError` subclass, as before).
+- `create_app(start_consumer=True)` without a `consumer_factory` raises `ConsumerNotConfigured` (a `NotImplementedError` subclass, as before). The factory is called as `consumer_factory(metrics, backend)`; `__main__` passes `lambda metrics, model: build_consumer(cfg, model, metrics)`.
 
 ## Model loading
 

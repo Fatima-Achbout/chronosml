@@ -61,7 +61,7 @@ def main(
         backend,
         service_probes(cfg),
         start_consumer=backend is not None,
-        consumer_factory=build_consumer,
+        consumer_factory=lambda metrics, model: build_consumer(cfg, model, metrics),
     )
     if backend is None:
         app.state.metrics.inc_error("model")
