@@ -3,13 +3,15 @@
 GET /health, GET /ready, POST /predict, GET /metrics. Dependencies (model backend,
 dependency probes) are injected so every behaviour is testable with fakes.
 """
+import contextlib
 import logging
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -69,27 +71,48 @@ def _validation_messages(errors) -> list:
     return messages[:MAX_MESSAGES]
 
 
+class ConsumerNotConfigured(NotImplementedError):
+    """start_consumer=True was requested without a consumer_factory."""
+
+
 def create_app(
     config: Config,
     backend: Optional[ModelBackend],
     probes: Probes,
     start_consumer: bool = False,
+    consumer_factory: Optional[Callable[[Metrics, ModelBackend], Any]] = None,
 ) -> FastAPI:
     """Build the app.
 
     `backend` is None when no model could be loaded: /ready reports model "fail" and
-    /predict answers 503 not_ready. `start_consumer` is reserved for the Kafka and
-    PostgreSQL layer, which is not part of this HTTP layer.
+    /predict answers 503 not_ready. With `start_consumer=True` the lifespan calls
+    `consumer_factory(metrics, backend)` and runs the returned object (`start()` /
+    `stop()`, see consumer.ConsumerRunner) in a background thread for the life of the app.
     """
-    if start_consumer:
-        raise NotImplementedError("the Kafka consumer is not part of the HTTP layer yet")
+    if start_consumer and consumer_factory is None:
+        raise ConsumerNotConfigured("start_consumer=True needs a consumer_factory (chronos_inference.consumer.build_consumer)")
 
     metrics = Metrics(config.topic, config.consumer_group)
     if backend is not None:
         metrics.set_model(backend.name, backend.version, backend.sha256)
     model_version = backend.version if backend is not None else NO_MODEL_VERSION
 
-    app = FastAPI(title="ChronosML inference API", docs_url=None, redoc_url=None, openapi_url=None)
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        runner = None
+        if start_consumer and backend is not None:
+            runner = consumer_factory(metrics, backend)
+            runner.start()
+            log.info("consumer thread started")
+        elif start_consumer:
+            log.warning("consumer not started: no model is loaded")
+        try:
+            yield
+        finally:
+            if runner is not None:
+                await run_in_threadpool(runner.stop)
+
+    app = FastAPI(title="ChronosML inference API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.metrics = metrics
 
     @app.middleware("http")
