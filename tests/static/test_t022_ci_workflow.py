@@ -122,6 +122,27 @@ def test_run_gate_missing_gate_exits_2(tmp_path):
     assert "BLOCKED: gate demo not delivered (CONTRACT section 9)" in res.stdout
 
 
+def test_run_gate_non_executable_entrypoint_runs_with_bash(tmp_path):
+    tools.require_docker()
+    sec = tmp_path / "sec"
+    sec.mkdir()
+    with (sec / "demo.sh").open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write("#!/usr/bin/env bash\necho ran-without-x-bit\nexit 3\n")
+    # No chmod +x: the entrypoint must still run, and its exit code is propagated.
+    script = (
+        "chmod a-x /work/sec/demo.sh; test ! -x /work/sec/demo.sh && cd /work && "
+        "SECURITY_DIR=/work/sec bash /repo/infrastructure/ci/run-gate.sh demo"
+    )
+    res = tools.docker_run(
+        "bash", ["bash", "-c", script],
+        mounts=[(REPO_ROOT, "/repo", "ro"), (tmp_path, "/work", "rw")],
+        timeout=300,
+    )
+    assert res.returncode == 3, res.stdout + res.stderr
+    assert "ran-without-x-bit" in res.stdout
+    assert "BLOCKED" not in res.stdout
+
+
 def test_run_gate_pass_writes_report(tmp_path):
     tools.require_docker()
     res = _run_gate(tmp_path, "#!/usr/bin/env bash\necho gate-ok \"$@\"\nexit 0\n", " arg1")

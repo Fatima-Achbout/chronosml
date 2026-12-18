@@ -24,7 +24,7 @@ CONTRACT section 9 says E3 delivers each check as a command returning exit code 
 
 ## Decision
 
-Proposed (E1 proposal): CI job N of CONTRACT section 9 calls security/ci/<job-name>.sh. The exception is cleanlab, which uses security/cleanlab_check.py as stated in the contract. A missing entrypoint is a blocking failure (fail closed, NF-03). E3 confirms. The convention is not in the contract.
+Proposed (E1 proposal): CI job N of CONTRACT section 9 calls security/ci/<job-name>.sh. The exception is cleanlab, which uses security/cleanlab_check.py as stated in the contract. The runner executes a shell entrypoint with `bash <entry>` when it is a readable regular file, with or without the executable bit, because Windows checkouts cannot record git file modes. A missing entrypoint is a blocking failure (exit 2, fail closed, NF-03). The first delivered entrypoint is security/ci/semgrep.sh (T-060): it exits 2 when semgrep is missing, 1 on a blocking finding or an invalid or expired exception, 0 on pass. E3 confirms. The convention is not in the contract.
 
 ## Consequences
 
