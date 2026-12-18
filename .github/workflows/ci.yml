@@ -31,6 +31,10 @@ jobs:
         run: pip install -r tests/requirements-dev.txt
       - name: Repository, static and stub tests
         run: python -m pytest tests/repo tests/static tests/stubs
+      - name: Install Engineer 2 and 3 host test dependencies
+        run: pip install -r tests/requirements-app.txt
+      - name: Engineer 2 and 3 host tests (not live)
+        run: python -m pytest tests/app tests/ml tests/security -m "not live"
       - name: Engineer 2 tests (only if application/ has tests)
         run: |
           if [ -d application ] && [ -n "$(find application -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print -quit)" ]; then
@@ -41,10 +45,7 @@ jobs:
       - name: Dockerfile policy on all Dockerfiles
         working-directory: tests
         run: |
-          dirs="../infrastructure"
-          if [ -d ../application ]; then dirs="$dirs ../application"; fi
-          # shellcheck disable=SC2086
-          python -m _lib.dockerfile_policy $dirs
+          python -m _lib.dockerfile_policy ../infrastructure ../application ../models ../mlops ../security
 
   semgrep:
     needs: test
@@ -55,6 +56,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install semgrep (version pinned in security/semgrep/requirements.txt)
+        run: python -m pip install -r security/semgrep/requirements.txt
       - name: Semgrep gate
         run: bash infrastructure/ci/run-gate.sh semgrep
       - name: Upload semgrep report
@@ -63,6 +66,15 @@ jobs:
         with:
           name: report-semgrep
           path: reports/semgrep/
+          if-no-files-found: warn
+      - name: Secrets gate
+        run: bash infrastructure/ci/run-gate.sh secrets
+      - name: Upload secrets report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-secrets
+          path: reports/secrets/
           if-no-files-found: warn
 
   build:
@@ -158,6 +170,10 @@ jobs:
           docker load --input "${RUNNER_TEMP}/image-${{ matrix.service }}.tar"
           owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           echo "ref=ghcr.io/${owner}/chronosml-${{ matrix.service }}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Install trivy (version of PINNED_IMAGES trivy)
+        uses: aquasecurity/setup-trivy@v0.2.2
+        with:
+          version: v0.57.1
       - name: Trivy gate
         run: bash infrastructure/ci/run-gate.sh trivy "${{ steps.image.outputs.ref }}"
       - name: Upload trivy report
@@ -165,6 +181,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: report-trivy-${{ matrix.service }}
+          path: reports/trivy/
+          if-no-files-found: warn
+      - name: Trivy filesystem gate (once, first matrix leg)
+        if: matrix.service == 'producer'
+        run: bash infrastructure/ci/run-gate.sh trivy --fs .
+      - name: Upload trivy filesystem report
+        if: always() && matrix.service == 'producer'
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-trivy-fs
           path: reports/trivy/
           if-no-files-found: warn
 
@@ -237,9 +263,13 @@ jobs:
       contents: read
       id-token: write
       packages: write
+    env:
+      PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@v3.7.0
+        with:
+          cosign-release: v2.4.1
       - name: Download image digests (main push only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/download-artifact@v4
@@ -278,9 +308,13 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@v3.7.0
+        with:
+          cosign-release: v2.4.1
       - name: Download image digests (main push only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/download-artifact@v4

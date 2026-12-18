@@ -1,0 +1,3 @@
+# Semgrep version used by the CI semgrep job (pip install -r security/semgrep/requirements.txt).
+# Must equal the tag of PINNED_IMAGES['semgrep'] in tests/_lib/tools.py (checked by T-069).
+semgrep==1.95.0
