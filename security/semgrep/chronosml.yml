@@ -1,0 +1,193 @@
+# ChronosML Semgrep baseline (T-052). Local, offline rules: no registry download.
+# Rule tests: security/semgrep/chronosml.py ('# ruleid:' / '# ok:' annotations).
+# ERROR results are blocking (critical); WARNING and INFO are reported only.
+# Definition and triage: security/semgrep/README.md.
+rules:
+  # ------------------------------------------------------------------ ERROR
+  - id: chronosml.python.unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: >-
+      pickle, joblib, dill, cloudpickle and torch load or dump arbitrary Python
+      objects and can run code when a poisoned model or data file is loaded.
+      Use the signed model artifact format (models/artifact/ARTIFACT.md) or a
+      data-only format such as JSON, XGBoost JSON or Parquet.
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      category: security
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+    pattern-either:
+      - pattern: pickle.$FUNC(...)
+      - pattern: cPickle.$FUNC(...)
+      - pattern: _pickle.$FUNC(...)
+      - pattern: joblib.load(...)
+      - pattern: joblib.dump(...)
+      - pattern: dill.$FUNC(...)
+      - pattern: cloudpickle.$FUNC(...)
+      - pattern: torch.load(...)
+      - pattern: torch.save(...)
+
+  - id: chronosml.python.yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      yaml.load without SafeLoader can construct arbitrary Python objects.
+      Use yaml.safe_load, or pass Loader=yaml.SafeLoader.
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+      category: security
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      confidence: HIGH
+    patterns:
+      - pattern-either:
+          - pattern: yaml.load(...)
+          - pattern: yaml.unsafe_load(...)
+          - pattern: yaml.full_load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=CSafeLoader, ...)
+      - pattern-not: yaml.load($STREAM, yaml.SafeLoader)
+      - pattern-not: yaml.load($STREAM, yaml.CSafeLoader)
+      - pattern-not: yaml.load($STREAM, SafeLoader)
+      - pattern-not: yaml.load($STREAM, CSafeLoader)
+
+  - id: chronosml.python.subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess with shell=True lets shell metacharacters in an argument run
+      extra commands. Pass an argument list and keep shell=False.
+    metadata:
+      cwe: "CWE-78: OS Command Injection"
+      category: security
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+    pattern-either:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: chronosml.python.eval-exec
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval and exec run arbitrary code. Parse data with ast.literal_eval or
+      json.loads, and dispatch on explicit names instead of evaluating strings.
+    metadata:
+      cwe: "CWE-95: Eval Injection"
+      category: security
+      owasp: "A03:2021 - Injection"
+      confidence: HIGH
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: chronosml.python.sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL built with an f-string, str.format or % formatting can be injected.
+      Pass values as parameters: cursor.execute("... %s", (value,)).
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      category: security
+      owasp: "A03:2021 - Injection"
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: $CUR.execute(f"...{$X}...", ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.executemany(f"...{$X}...", ...)
+      - pattern: $CUR.executemany("...".format(...), ...)
+      - pattern: $CUR.executemany("..." % $X, ...)
+
+  - id: chronosml.python.hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A string literal is assigned to a name that looks like a secret
+      (password, secret, token, access_key). Read it from the environment
+      (CONTRACT section 5) instead. Empty strings and the .env.example
+      placeholder 'change-me-dev-only' are allowed.
+    metadata:
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+      category: security
+      owasp: "A07:2021 - Identification and Authentication Failures"
+      confidence: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = "..."
+          - pattern: $OBJ.$NAME = "..."
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(password|secret|token|access_key).*
+      - pattern-not: $NAME = ""
+      - pattern-not: $NAME = "change-me-dev-only"
+      - pattern-not: $OBJ.$NAME = ""
+      - pattern-not: $OBJ.$NAME = "change-me-dev-only"
+
+  - id: chronosml.python.tls-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: >-
+      verify=False disables TLS certificate checks for requests or httpx.
+      Keep verification on and trust a CA bundle explicitly when needed.
+    metadata:
+      cwe: "CWE-295: Improper Certificate Validation"
+      category: security
+      owasp: "A02:2021 - Cryptographic Failures"
+      confidence: HIGH
+    pattern-either:
+      - pattern: requests.$FUNC(..., verify=False, ...)
+      - pattern: httpx.$FUNC(..., verify=False, ...)
+
+  # ---------------------------------------------------------------- WARNING
+  - id: chronosml.python.tempfile-mktemp
+    languages: [python]
+    severity: WARNING
+    message: >-
+      tempfile.mktemp returns a name without creating the file, which allows a
+      race. Use tempfile.mkstemp, NamedTemporaryFile or TemporaryDirectory.
+    metadata:
+      cwe: "CWE-377: Insecure Temporary File"
+      category: security
+      confidence: HIGH
+    pattern: tempfile.mktemp(...)
+
+  - id: chronosml.python.uvicorn-debug-reload
+    languages: [python]
+    severity: WARNING
+    message: >-
+      uvicorn with reload=True or debug=True is a development setting. Do not
+      ship it in an image or a deployed service.
+    metadata:
+      cwe: "CWE-489: Active Debug Code"
+      category: security
+      confidence: HIGH
+    pattern-either:
+      - pattern: uvicorn.run(..., reload=True, ...)
+      - pattern: uvicorn.run(..., debug=True, ...)
+      - pattern: uvicorn.Config(..., reload=True, ...)
+      - pattern: uvicorn.Config(..., debug=True, ...)
+
+  - id: chronosml.python.log-secret-env
+    languages: [python]
+    severity: WARNING
+    message: >-
+      An environment variable whose name looks secret (password, secret, token,
+      key, credential) is passed to a logging call. Never log secret values.
+    metadata:
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      category: security
+      confidence: MEDIUM
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$METHOD(..., <... os.environ[$KEY] ...>, ...)
+          - pattern: $LOG.$METHOD(..., <... os.environ.get($KEY, ...) ...>, ...)
+          - pattern: $LOG.$METHOD(..., <... os.getenv($KEY, ...) ...>, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(debug|info|warning|warn|error|exception|critical|fatal|log)$
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(password|passwd|secret|token|key|credential).*
