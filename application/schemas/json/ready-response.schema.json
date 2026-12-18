@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ReadyChecks": {
+      "description": "Dependency checks reported by GET /ready.",
+      "properties": {
+        "model": {
+          "enum": [
+            "ok",
+            "fail"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "postgres": {
+          "enum": [
+            "ok",
+            "fail"
+          ],
+          "title": "Postgres",
+          "type": "string"
+        },
+        "redpanda": {
+          "enum": [
+            "ok",
+            "fail"
+          ],
+          "title": "Redpanda",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "postgres",
+        "redpanda"
+      ],
+      "title": "ReadyChecks",
+      "type": "object"
+    }
+  },
+  "description": "GET /ready body: 200 (status ready) or 503 (status not_ready).",
+  "properties": {
+    "status": {
+      "enum": [
+        "ready",
+        "not_ready"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "model_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Version"
+    },
+    "model_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Name"
+    },
+    "checks": {
+      "$ref": "#/$defs/ReadyChecks"
+    }
+  },
+  "required": [
+    "status",
+    "checks"
+  ],
+  "title": "ReadyResponse",
+  "type": "object"
+}
