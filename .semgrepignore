@@ -1,0 +1,12 @@
+# Paths excluded from the Semgrep gate (T-052). Documented in security/semgrep/README.md.
+
+# tests/ is excluded on purpose: test code builds hostile inputs (pickle payloads,
+# literal fake passwords) to exercise the controls, and it is not shipped in images.
+tests/
+
+# Rule tests contain deliberately bad code for 'semgrep --test'.
+security/semgrep/
+
+# Orchestrator and generated output, never shipped.
+.agent-loop/
+reports/
