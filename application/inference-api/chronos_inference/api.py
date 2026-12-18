@@ -5,6 +5,7 @@ dependency probes) are injected so every behaviour is testable with fakes.
 """
 import contextlib
 import logging
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -95,25 +96,47 @@ def create_app(
     metrics = Metrics(config.topic, config.consumer_group)
     if backend is not None:
         metrics.set_model(backend.name, backend.version, backend.sha256)
-    model_version = backend.version if backend is not None else NO_MODEL_VERSION
+    # The model can be attached once after startup (MODEL_URI loading retries in the background).
+    lock = threading.Lock()
+    current: Dict[str, Any] = {"backend": backend, "runner": None, "running": False}
+
+    def start_runner() -> None:  # caller holds the lock
+        runner = consumer_factory(metrics, current["backend"])
+        runner.start()
+        current["runner"] = runner
+        log.info("consumer thread started")
+
+    def attach_model(new_backend: ModelBackend) -> bool:
+        """Install the model if none is loaded yet (first one wins). Starts the consumer when the app is running."""
+        with lock:
+            if current["backend"] is not None:
+                return False
+            current["backend"] = new_backend
+            metrics.set_model(new_backend.name, new_backend.version, new_backend.sha256)
+            if start_consumer and current["running"] and current["runner"] is None:
+                start_runner()
+            return True
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
-        runner = None
-        if start_consumer and backend is not None:
-            runner = consumer_factory(metrics, backend)
-            runner.start()
-            log.info("consumer thread started")
-        elif start_consumer:
-            log.warning("consumer not started: no model is loaded")
+        with lock:
+            current["running"] = True
+            if start_consumer and current["backend"] is not None:
+                start_runner()
+            elif start_consumer:
+                log.warning("consumer not started: no model is loaded")
         try:
             yield
         finally:
+            with lock:
+                current["running"] = False
+                runner, current["runner"] = current["runner"], None
             if runner is not None:
                 await run_in_threadpool(runner.stop)
 
     app = FastAPI(title="ChronosML inference API", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.metrics = metrics
+    app.state.attach_model = attach_model
 
     @app.middleware("http")
     async def instrument(request: Request, call_next):
@@ -125,7 +148,8 @@ def create_app(
             metrics.inc_error("internal")
             log.error("request %s failed: %s", request.state.request_id, type(exc).__name__)
             response = _error(500, "internal_error", "unexpected failure", request)
-        response.headers["X-Model-Version"] = model_version
+        loaded = current["backend"]
+        response.headers["X-Model-Version"] = loaded.version if loaded is not None else NO_MODEL_VERSION
         metrics.observe_http(request.method, request.url.path, response.status_code, time.perf_counter() - start)
         return response
 
@@ -153,9 +177,10 @@ def create_app(
         return _error(503, "not_ready", "model is not loaded", request)
 
     def require_model() -> ModelBackend:
-        if backend is None:
+        loaded = current["backend"]
+        if loaded is None:
             raise NotReadyError()
-        return backend
+        return loaded
 
     @app.get("/health")
     def health() -> Dict[str, str]:
@@ -163,14 +188,15 @@ def create_app(
 
     @app.get("/ready")
     def ready() -> JSONResponse:
+        loaded = current["backend"]
         checks = {
-            "model": "ok" if backend is not None else "fail",
+            "model": "ok" if loaded is not None else "fail",
             "postgres": "ok" if _safe(probes.postgres) else "fail",
             "redpanda": "ok" if _safe(probes.redpanda) else "fail",
         }
-        if backend is not None and all(value == "ok" for value in checks.values()):
+        if loaded is not None and all(value == "ok" for value in checks.values()):
             return JSONResponse(
-                {"status": "ready", "model_version": backend.version, "model_name": backend.name, "checks": checks}
+                {"status": "ready", "model_version": loaded.version, "model_name": loaded.name, "checks": checks}
             )
         return JSONResponse({"status": "not_ready", "checks": checks}, status_code=503)
 

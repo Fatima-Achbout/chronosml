@@ -53,4 +53,8 @@ TODO(measure): run the command above and copy the values of `reports/baseline/me
 
 ## Status
 
-Artifact library and baseline training are present. Export for inference loading and MLflow tracking come in later tasks.
+Artifact library, baseline training, MLflow tracking and the registry export are present.
+
+## Export a registered version
+
+`export/export_model.py` takes a tracking URI and a version or alias, downloads the `model/` artifacts, verifies them with `chronosml_artifact.verify_artifact` and writes `chronosml-fraud-v<version>.json`, its sha256 and `metadata.json` into `--out` (for the Compose models volume or release assets). See `python models/export/export_model.py --help`. Data is synthetic.

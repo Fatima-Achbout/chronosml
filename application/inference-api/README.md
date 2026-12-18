@@ -65,7 +65,7 @@ Any failure is logged, the service still starts, `/ready` reports `"model": "fai
 
 ## Assumptions (where CONTRACT is silent; aligned with the stub unless noted)
 
-- `MODEL_URI` is accepted but MLflow loading is not part of this task. When it is set, a warning is logged and `MODEL_PATH` is used. If both are empty, startup fails.
+- `MODEL_URI` (`models:/chronosml-fraud@<alias>` or `models:/chronosml-fraud/<version>`), when non-empty, is resolved through the MLflow REST API at `MLFLOW_TRACKING_URI` (default `http://mlflow:5000`): alias or version lookup, artifact listing, then download through the tracking server artifact proxy (`/get-artifact`) with httpx. The `mlflow` package is not in the image, and no MinIO credentials are needed. Files go to a fresh directory under `/tmp` (the root filesystem is read-only), are verified (sha256, metadata, allowed files) and the directory is removed. `model_version` is the registered version. An unreachable MLflow, a missing alias or a failed verification keeps `/ready` at 503 `not_ready`, retried with backoff (1 s doubling, 30 s cap); an unverified model is never served. A malformed `MODEL_URI` or tracking URI exits with code 2. When `MODEL_URI` is empty, `MODEL_PATH` is used. If both are empty, startup fails.
 - `FRAUD_THRESHOLD` defaults to `0.5` when empty and must be within [0, 1].
 - Feature order for the model is `MODEL_FEATURES`: `Time`, `V1`..`V28`, `Amount`. The request `amount` becomes `Amount`.
 - `decision` is `fraud` when `fraud_score >= threshold` (the boundary is fraud). The score is not rounded before the comparison.
