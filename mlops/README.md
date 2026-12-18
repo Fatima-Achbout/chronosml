@@ -22,4 +22,4 @@ The platform side (MLflow and Prefect Helm chart) is owned by Engineer 1 in `inf
 
 ## Status
 
-The folder is empty apart from this file. Each later task fills its part and updates this README.
+Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)). The other folders of the layout are added by later tasks, each updating this README.
