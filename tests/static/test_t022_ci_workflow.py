@@ -85,11 +85,12 @@ def test_gates_and_report_uploads():
     assert "infrastructure/ci/run-gate.sh semgrep" in runs["semgrep"]
     assert "infrastructure/ci/run-gate.sh trivy" in runs["trivy"]
     assert "python -m pytest tests/repo tests/static tests/stubs" in runs["test"]
+    assert 'python -m pytest tests/app tests/ml tests/security -m "not live"' in runs["test"]
     assert "python -m pytest application" in runs["test"]
     assert "_lib.dockerfile_policy" in runs["test"]
     for job_id in ("semgrep", "trivy"):
         uploads = [s for s in jobs[job_id]["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@v4")]
-        assert uploads and all(u.get("if") == "always()" for u in uploads), job_id
+        assert uploads and all(str(u.get("if")).startswith("always()") for u in uploads), job_id
 
 
 def test_run_gate_is_lf():
