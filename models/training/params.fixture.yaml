@@ -1,0 +1,10 @@
+# Tiny smoke-test parameters used only to regenerate tests/fixtures/model/.
+# The model is trained on 200 SYNTHETIC rows and its metrics are meaningless.
+objective: binary:logistic
+max_depth: 2
+eta: 0.3
+n_estimators: 10
+scale_pos_weight: auto
+eval_metric: aucpr
+tree_method: hist
+nthread: 1

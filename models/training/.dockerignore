@@ -1,0 +1,10 @@
+# Used when this folder is the build context. The models/ context uses
+# Dockerfile.dockerignore instead.
+*
+!Dockerfile
+!requirements.txt
+!train.py
+!metrics.py
+!evaluate.py
+!params.yaml
+!params.fixture.yaml

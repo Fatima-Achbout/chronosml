@@ -1,0 +1,18 @@
+# Build context: models/  (docker build -f models/training/Dockerfile models)
+# Training and evaluation image for the SYNTHETIC-data XGBoost baseline.
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TMPDIR=/tmp
+
+WORKDIR /app
+COPY training/requirements.txt .
+RUN pip install -r requirements.txt
+COPY artifact/chronosml_artifact.py ./
+COPY training/train.py training/metrics.py training/evaluate.py training/params.yaml training/params.fixture.yaml ./
+
+USER 10001
+ENTRYPOINT ["python", "/app/train.py"]
