@@ -10,6 +10,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # The python base image sets GPG_KEY (a public fingerprint). Clear it: no secret-looking ENV may have a value.
 ENV GPG_KEY=
 
+# Apply the Debian security updates published after the base image was built (Trivy gate, T-061).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt

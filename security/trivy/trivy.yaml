@@ -1,0 +1,14 @@
+# Trivy configuration of the ChronosML gate (CONTRACT section 9 job 4, T-061).
+# Used by security/ci/trivy.sh through 'trivy --config security/trivy/trivy.yaml'.
+# Blocking: CRITICAL and HIGH vulnerabilities that have a fixed version, and any secret
+# found in filesystem mode. MEDIUM, LOW and unfixed findings are not part of the gate.
+severity:
+  - CRITICAL
+  - HIGH
+exit-code: 1
+scan:
+  scanners:
+    - vuln
+    - secret
+vulnerability:
+  ignore-unfixed: true
