@@ -19,5 +19,6 @@ Open decisions from project.txt section 9 and CONTRACT.md section 11, plus E1 as
 | 0013 | [CI security gate entrypoint convention](0013-ci-security-gate-entrypoint.md) | Proposed | E3 to confirm | section 9; project.txt NF-03 |
 | 0014 | [Metrics retention period for VictoriaMetrics](0014-metrics-retention-victoriametrics.md) | Proposed | E1 | section 4; section 8 |
 | 0015 | [Kubernetes canary analysis thresholds](0015-canary-analysis-thresholds.md) | Proposed | E1 + E2 | section 2; section 9 job 9; project.txt section 11 |
+| 0016 | [Model promotion tag and alias conventions](0016-model-promotion-conventions.md) | Proposed | E2 (gate tags with E3) | section 7; project.txt section 14 sprint 3 |
 
 Each ADR file is named NNNN-<slug>.md and has the headings: Status, Decider, Contract reference, Context, Options considered, Decision, Consequences, How to change.

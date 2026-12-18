@@ -20,6 +20,10 @@ The model lifecycle: data and model versioning, tracking, drift detection, retra
 
 The platform side (MLflow and Prefect Helm chart) is owned by Engineer 1 in `infrastructure/`.
 
+## Promotion path
+
+[PROMOTION.md](PROMOTION.md) describes the path from training output to candidate and champion (tags, alias, validation points VP-1 to VP-7, failure rule). Conventions: [ADR-0016](../docs/decisions/0016-model-promotion-conventions.md).
+
 ## Status
 
 Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)) and `mlflow/` (tracking and registration from `models/training/train.py --mlflow`: experiment `chronosml-fraud`, model `chronosml-fraud`, no alias set; see [mlflow/README.md](mlflow/README.md)). The other folders of the layout are added by later tasks, each updating this README.
