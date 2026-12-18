@@ -1,0 +1,6 @@
+# Trivy exceptions of the ChronosML gate. No exception is granted today.
+# Every entry (one vulnerability or rule id per line) must be preceded, on the line
+# directly above it, by a comment of this exact form:
+#   # owner=<name> justification=<text> expires=YYYY-MM-DD
+# security/ci/trivy.sh rejects entries without these fields and expired entries.
+# Process: security/trivy/README.md.
