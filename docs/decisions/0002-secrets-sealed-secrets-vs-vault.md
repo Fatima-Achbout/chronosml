@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Decider
 
@@ -23,11 +23,11 @@ NF-03 forbids plaintext secrets in Git. project.txt section 9 lists Sealed Secre
 
 ## Decision
 
-Proposed default (E1 proposal, E1+E3 to confirm): Sealed Secrets, because it uses less RAM (CONTRACT section 11). Local dev keeps using an untracked .env copied from .env.example with placeholder values only.
+Sealed Secrets, because it uses less RAM (CONTRACT section 11). Proposed by E1, confirmed by E3 in T-068: the policy is `security/sealed-secrets/POLICY.md` and the final inventory is `security/SECRETS.md`. Local dev keeps using an untracked .env copied from .env.example with placeholder values only.
 
 ## Consequences
 
-Kubernetes secrets are committed only as sealed objects. Secret names come from CONTRACT section 3 (marked secret). E3 supplies the final list.
+Kubernetes secrets are committed only as sealed objects. Secret names come from CONTRACT section 3 (marked secret) and the inventory in `security/SECRETS.md`. `security/sealed-secrets/check_sealed.py` verifies the manifests under `gitops/` (command in `docs/runbooks/secrets.md`, step "E3 verification"). The sealed files are generated per cluster and are not in the repository yet: the check reports them as `PENDING: seal with the cluster key`. The confirmation covers the policy, not a real cluster run.
 
 ## How to change
 
