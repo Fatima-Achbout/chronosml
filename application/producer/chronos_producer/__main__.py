@@ -12,6 +12,7 @@ from .config import JSONL_REQUIRED_ENV, REQUIRED_ENV, ConfigError, load_config
 from .dataset import DatasetError, validate_dataset
 from .metrics import Metrics
 from .publisher import KafkaPublisher, tcp_reachable
+from .rate import ScheduleError, load_schedule
 from .stream import publish_jsonl, run_worker
 
 log = logging.getLogger("producer")
@@ -56,7 +57,14 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
             publisher.close()
         return 1 if failures else 0
 
-    log.info("chronos_producer %s starting (synthetic data only)", __version__)
+    log.info("chronos_producer %s starting (synthetic data only, profile %s)", __version__, cfg.profile)
+    schedule = None
+    if cfg.rate_schedule_path:
+        try:
+            schedule = load_schedule(cfg.rate_schedule_path)
+        except ScheduleError as exc:
+            log.error("configuration error: PRODUCER_RATE_SCHEDULE: %s", exc)
+            return 2
     stop = threading.Event()
 
     def dataset_ok() -> bool:
@@ -69,6 +77,7 @@ def main(argv: Optional[Sequence[str]] = None, environ: Optional[Mapping[str, st
     worker = threading.Thread(
         target=run_worker,
         args=(cfg.bootstrap_servers, cfg.topic, cfg.dataset_path, cfg.rate_eps, metrics, stop, KafkaPublisher),
+        kwargs={"profile": cfg.profile, "schedule": schedule},
         name="stream-worker",
     )
     worker.start()

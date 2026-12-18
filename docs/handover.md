@@ -73,11 +73,13 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0014 | [Metrics retention period for VictoriaMetrics](decisions/0014-metrics-retention-victoriametrics.md) | Proposed |
 | ADR-0015 | [Kubernetes canary analysis thresholds](decisions/0015-canary-analysis-thresholds.md) | Proposed |
 | ADR-0016 | [Model promotion tag and alias conventions](decisions/0016-model-promotion-conventions.md) | Proposed |
+| ADR-0017 | [Producer traffic profile and rate schedule variables](decisions/0017-producer-traffic-profile.md) | Proposed |
 
 ### Contract pull requests needed
 
 - ADR-0011 (chaos test namespace `chronosml-test`): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
 - ADR-0012 (alert evaluation with vmalert): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
+- ADR-0017 (producer variables `PRODUCER_PROFILE` and `PRODUCER_RATE_SCHEDULE`): needs a pull request to `docs/CONTRACT.md` section 3 approved by all three engineers.
 
 ### Missing Engineer 2 and Engineer 3 deliverables
 

@@ -10,7 +10,7 @@ Datasets and data versioning for the fraud model. All data is synthetic: it is p
 
 | File | Role |
 |---|---|
-| `generate_dataset.py` | Deterministic synthetic generator (stdlib + numpy). Options `--rows` (100000), `--seed` (42), `--fraud-rate` (0.0017), `--profile` (`normal`), `--out`. |
+| `generate_dataset.py` | Deterministic synthetic generator (stdlib + numpy). Options `--rows` (100000), `--seed` (42), `--fraud-rate` (0.0017), `--profile` (`normal`, `seasonal`, `poisoned`), `--poison-rate` (0.05, `poisoned` only; writes the sidecar `<out>.poison.json`, never read by training), `--out`. |
 | `schema.json` | Ordered columns `Time,V1..V28,Amount,Class`, types and constraints. |
 | `prepare.py` | `validate(path)` returns readable errors; stratified train/test split (`--seed`, `--test-fraction` 0.2); `--stats` prints JSON (counts and sha256). |
 | `DATASET.md` | Datasheet: origin, features, imbalance, limits, statistics table. |
@@ -25,7 +25,7 @@ python data/prepare.py --input data/creditcard.csv --out-dir reports/data
 python data/prepare.py --input data/creditcard.csv --stats
 ```
 
-`prepare.py` exits non-zero and prints the errors when the input is invalid. New profiles are added to the `PROFILES` registry in `generate_dataset.py` without changing `normal`.
+`prepare.py` exits non-zero and prints the errors when the input is invalid. New profiles are added to the `PROFILES` registry in `generate_dataset.py` without changing `normal`. The `seasonal` (drift) and `poisoned` (label poisoning) profiles are documented in [DATASET.md](DATASET.md#profiles).
 
 Generated `data/*.csv` files are gitignored; write the split files to `reports/` (gitignored), not inside tracked folders. The small tracked sample used by tests is `tests/fixtures/data/creditcard_sample.csv`.
 

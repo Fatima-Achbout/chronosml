@@ -40,6 +40,7 @@ def build_event(
     row: Mapping[str, str],
     rng: Optional[random.Random] = None,
     now: Optional[Callable[[], datetime]] = None,
+    source: str = "dataset",
 ) -> Dict[str, object]:
     """Build and validate the event of one dataset row. Raises EventError."""
     rng = rng or default_rng()
@@ -58,7 +59,7 @@ def build_event(
         "features": features,
         "label_available": True,
         "label": int(label_value),
-        "source": "dataset",
+        "source": source,
     }
     _, error = validate_event(event)
     if error:
