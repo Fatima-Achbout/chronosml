@@ -14,6 +14,8 @@ Datasets and data versioning for the fraud model. All data is synthetic: it is p
 | `schema.json` | Ordered columns `Time,V1..V28,Amount,Class`, types and constraints. |
 | `prepare.py` | `validate(path)` returns readable errors; stratified train/test split (`--seed`, `--test-fraction` 0.2); `--stats` prints JSON (counts and sha256). |
 | `DATASET.md` | Datasheet: origin, features, imbalance, limits, statistics table. |
+| `creditcard.csv.dvc` | DVC pointer to the default generated dataset (md5, size). The CSV itself is not in Git; it lives in the MinIO bucket `data`. |
+| `.gitignore` | Written by DVC: ignores `/creditcard.csv`. |
 
 ## Usage
 
@@ -29,4 +31,4 @@ Generated `data/*.csv` files are gitignored; write the split files to `reports/`
 
 ## Status
 
-The generator, schema, preparation script and datasheet are delivered. DVC pointer files for the versioned dataset come in a later task.
+The generator, schema, preparation script and datasheet are delivered. The default dataset is versioned with DVC against MinIO (`s3://data`, remote `minio` in `.dvc/config`, no credentials in the file). Restore it after cloning with `dvc pull`; publish it with `mlops/dvc/version_dataset.sh`. Commands and the flow of `data_version` (the DVC md5) into `metadata.json` and MLflow tags are in [mlops/dvc/README.md](../mlops/dvc/README.md).

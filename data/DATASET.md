@@ -42,6 +42,15 @@ python data/prepare.py --input data/creditcard.csv --stats
 
 The same arguments give a byte-identical file on any OS (LF newlines, 6 decimals).
 
+## Versioning with DVC
+
+The default dataset is tracked by `data/creditcard.csv.dvc`, which stores the DVC md5 and size. The md5 is the `data_version` of models trained on it. Files live in the MinIO bucket `data` (remote `minio`); `dvc pull` restores `data/creditcard.csv`, or regenerate it with the command above (same bytes, so the same md5). See [../mlops/dvc/README.md](../mlops/dvc/README.md).
+
+| Pointer field | Value |
+|---|---|
+| dvc_md5 | 8196233015150ac54305f7a70d1e4a54 |
+| dvc_size | 29132499 |
+
 ## Statistics for the default arguments
 
 Computed by running the scripts with the defaults (100000 rows, seed 42, fraud rate 0.0017, test fraction 0.2). `tests/ml/test_t047_dataset.py` recomputes them and compares.

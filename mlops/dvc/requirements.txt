@@ -1,0 +1,5 @@
+dvc[s3]==3.67.1
+dvc-s3==3.3.0
+# Must equal the numpy pin of tests/requirements-app.txt (and the CI cleanlab job), so the
+# regenerated dataset and its DVC md5 are byte-identical to the host's.
+numpy==2.4.4
