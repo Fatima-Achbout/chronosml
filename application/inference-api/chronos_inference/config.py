@@ -14,6 +14,7 @@ REQUIRED_ENV = (
     "POSTGRES_DB",
 )
 DEFAULT_THRESHOLD = 0.5
+DEFAULT_TRACKING_URI = "http://mlflow:5000"  # CONTRACT section 3 default
 LOG_LEVELS = ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG")
 
 
@@ -34,6 +35,7 @@ class Config:
     postgres_db: str = ""
     model_uri: str = ""
     model_path: str = ""
+    mlflow_tracking_uri: str = ""
     fraud_threshold: float = DEFAULT_THRESHOLD
     log_level: str = "INFO"
 
@@ -86,6 +88,7 @@ def load_config(environ: Mapping[str, str]) -> Config:
         postgres_db=get("POSTGRES_DB"),
         model_uri=get("MODEL_URI"),
         model_path=get("MODEL_PATH"),
+        mlflow_tracking_uri=get("MLFLOW_TRACKING_URI") or DEFAULT_TRACKING_URI,
         fraud_threshold=threshold,
         log_level=level,
     )

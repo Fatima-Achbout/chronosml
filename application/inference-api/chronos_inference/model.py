@@ -58,7 +58,7 @@ class FileModel:
     bytes that are then parsed, and only then hand them to the loader.
 
     `loader(bytes) -> model` and `predictor(model, rows) -> list` are injectable so
-    tests run without xgboost.
+    tests run without xgboost. `version` overrides the metadata.json version (registry loading).
     """
 
     def __init__(
@@ -66,6 +66,7 @@ class FileModel:
         path: str,
         loader: Optional[Callable[[bytes], Any]] = None,
         predictor: Optional[Callable[[Any, Sequence[Sequence[float]]], List[float]]] = None,
+        version: Optional[str] = None,
     ):
         path = str(path)
         base = os.path.basename(path)
@@ -98,7 +99,9 @@ class FileModel:
         self._predictor = predictor or _xgboost_predict
         self._lock = threading.Lock()
         self.name = str(meta["model_name"])
-        self.version = str(meta["version"])
+        # `version` is the registry version when the artifact comes from MODEL_URI; it wins over metadata.json.
+        self.version = str(version) if version else str(meta["version"])
+        self.metadata_version = str(meta["version"])
         self.sha256 = digest
 
     def predict_proba(self, rows: Sequence[Sequence[float]]) -> List[float]:
