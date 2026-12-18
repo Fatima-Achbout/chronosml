@@ -43,12 +43,12 @@ semgrep --test security/semgrep
 semgrep scan --config security/semgrep/chronosml.yml --metrics=off --error application models mlops data security infrastructure
 ```
 
-Add `--json` for a machine-readable report. `semgrep --validate` fetches its own rule-lint pack (`p/semgrep-rule-lints`, a checker for rule files) from semgrep.dev, so it is the one command that needs network; it scans no code, and the test runs `--test` and every scan with the network disabled. The automated check is `python -m pytest tests/security/test_t052_semgrep_rules.py`.
+Add `--json` for a machine-readable report. Every command runs with metrics off and without network access, except `semgrep --validate`: semgrep 1.95.0 always runs its registry pack `p/semgrep-rule-lints` (a checker for rule files) and fails without network. That is the single documented exception; it scans no code and no ChronosML rule comes from the registry. `semgrep --test` also rejects invalid rules and runs fully offline. The automated check is `python -m pytest tests/security/test_t052_semgrep_rules.py`.
 
 ## How to add a rule
 
 1. Add the rule to `chronosml.yml`. The id starts with `chronosml.`. Set `severity` (`ERROR` only for a finding that must block a release), `message` (what is wrong and what to do instead), `languages`, and `metadata` with `cwe` or `category`.
-2. Add tests to `chronosml.py` (or a file with the same base name as the rule file for another language): at least one line preceded by `# ruleid: <rule-id>` and at least one preceded by `# ok: <rule-id>`. Keep every value fake.
+2. Add tests to `chronosml.py` (or a file with the same base name as the rule file for another language): at least one line preceded by `# ruleid: <rule-id>` and at least one preceded by `# ok: <rule-id>`. Keep every value obviously fake (for example `"fake-value-for-test"`) and never shaped like a real credential (no `AKIA`-style keys, PEM blocks or `ghp_` tokens); a test checks this.
 3. Add a bad code sample for the rule to `BAD_SNIPPETS` in `tests/security/test_t052_semgrep_rules.py`.
 4. Run `semgrep --validate` and `semgrep --test` as above, then the pytest file. Fix every `ERROR` the new rule reports in the repository, or refine the rule if it is a false positive, before merging.
 5. Add the rule to the table in this README.

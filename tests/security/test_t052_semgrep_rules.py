@@ -153,6 +153,25 @@ def test_every_rule_has_ruleid_and_ok_annotations():
     assert not unknown, "annotations for unknown rules: %s" % sorted(unknown)
 
 
+# Regexes are built from fragments so this file does not match them itself.
+SECRET_PATTERNS = {
+    "aws access key": re.compile("AK" + "IA[0-9A-Z]{16}"),
+    "private key block": re.compile("-----" + "BEGIN .*PRIVATE" + " KEY-----"),
+    "github token": re.compile("gh" + "p_[A-Za-z0-9]{36}"),
+    "slack token": re.compile("xo" + "x[abp]-[A-Za-z0-9-]{10,}"),
+    "api secret key": re.compile(r"\bs" + "k-[A-Za-z0-9]{20,}"),
+}
+
+
+def test_semgrep_folder_contains_no_secret_shaped_values():
+    for path in sorted(SEMGREP_DIR.rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for name, rx in SECRET_PATTERNS.items():
+            assert not rx.search(text), "%s looks like a %s: use an obviously fake value" % (path, name)
+
+
 def test_bad_snippets_cover_every_rule():
     assert set(BAD_SNIPPETS) == {r["id"] for r in _rules()}
 
@@ -214,10 +233,15 @@ def _stage_rules(tmp_path):
 
 @pytest.mark.live
 def test_semgrep_validate_rules(tmp_path):
+    """Validate the rule file with metrics off.
+
+    Single documented exception to 'no network': semgrep 1.95.0 --validate
+    always runs the registry pack p/semgrep-rule-lints (a checker for rule
+    files) and cannot do so with the network disabled (verified: name
+    resolution of semgrep.dev fails). No ChronosML rule comes from the
+    registry, and no code is scanned. Every other semgrep call uses network=none.
+    """
     root = _stage_rules(tmp_path)
-    # 'semgrep --validate' always fetches its own rule-lint pack (p/semgrep-rule-lints,
-    # a checker for rule files) from semgrep.dev, so this is the only run with network.
-    # It scans no code and no ChronosML rule comes from the registry.
     res = _semgrep(
         ["--validate", "--config", "security/semgrep/chronosml.yml"],
         mounts=[(root, "/src", "ro")], workdir="/src", network="bridge",
