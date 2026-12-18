@@ -1,4 +1,4 @@
-# security/
+﻿# security/
 
 Owner: Engineer 3 (DevSecOps / SecMLOps). See section 10 of [docs/CONTRACT.md](../docs/CONTRACT.md).
 
@@ -23,6 +23,15 @@ Security policy and checks for code, images, secrets, data and models. Gates fai
 - `scenarios`: poisoning scenario and rejection tests.
 - `audit`: final audit and security report.
 
+## Documents
+
+- [THREAT_MODEL.md](THREAT_MODEL.md): scope, assets, trust boundaries, threats TM-01 to TM-08 with controls, gates, owners and tests, and residual risks.
+- [POLICY.md](POLICY.md): minimum branch, secret, image and model-release rules, severity definitions and the exception process.
+- [CHECKLIST.md](CHECKLIST.md): release checklist with the command for each item.
+- [VALIDATION_POINTS.md](VALIDATION_POINTS.md): data and model validation points VP-1 to VP-7 agreed with Engineer 2.
+
+The test 	ests/security/test_t051_threat_model.py checks that these documents are complete and consistent (paths exist or are planned with a task id, the nine CONTRACT section 9 jobs appear in POLICY.md, every validation point is used by a threat control).
+
 ## Status
 
-The folder is empty apart from this file. Each later task fills its part and updates this README.
+The documents above are delivered (T-051). The gate scripts and configuration listed under Planned layout are delivered by later tasks (T-052 to T-094); each task updates this README.
