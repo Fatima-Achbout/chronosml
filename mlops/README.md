@@ -1,0 +1,25 @@
+# mlops/
+
+Owner: Engineer 2 (ML / MLOps / AIOps). See section 10 of [docs/CONTRACT.md](../docs/CONTRACT.md).
+
+## Purpose
+
+The model lifecycle: data and model versioning, tracking, drift detection, retraining, promotion and the demo scenarios. All data is synthetic. Drift scores and run results are computed by code and written to `reports/` (gitignored).
+
+## Planned layout
+
+- `dvc`: DVC configuration against MinIO.
+- `mlflow`: tracking and registry integration.
+- `drift`: drift detection against a reference window.
+- `monitoring`: model and data metrics exposed for dashboards.
+- `promotion`: quality criteria and promotion decision.
+- `pipeline`: retraining steps (prepare, check, train, evaluate, register).
+- `flows`: Prefect flows.
+- `runner`: flow runner and trigger.
+- `demo`: scripts and data for the demo scenarios.
+
+The platform side (MLflow and Prefect Helm chart) is owned by Engineer 1 in `infrastructure/`.
+
+## Status
+
+The folder is empty apart from this file. Each later task fills its part and updates this README.

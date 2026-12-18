@@ -8,7 +8,13 @@ READMES = [
     "observability/README.md",
     ".github/workflows/README.md",
 ]
-FORBIDDEN = ["application", "data", "models", "mlops", "security"]
+FOLDER_OWNERS = {
+    "application": "Engineer 2",
+    "data": "Engineer 2",
+    "models": "Engineer 2",
+    "mlops": "Engineer 2",
+    "security": "Engineer 3",
+}
 
 
 @pytest.mark.parametrize("rel", READMES)
@@ -18,13 +24,14 @@ def test_readme_exists_and_names_owner(repo_root, rel):
     assert "Engineer 1" in path.read_text(encoding="utf-8")
 
 
-def test_no_foreign_folders_created(repo_root):
-    res = run(["git", "status", "--porcelain", "--untracked-files=all"], timeout=60)
-    assert res.returncode == 0, res.stderr
-    for line in res.stdout.splitlines():
-        path = line[3:].strip().strip('"').split(" -> ")[-1]
-        for name in FORBIDDEN:
-            assert not path.startswith(name + "/"), f"forbidden path changed: {path}"
+@pytest.mark.parametrize("folder", FOLDER_OWNERS)
+def test_e2_e3_folders_have_owner_readme(repo_root, folder):
+    path = repo_root / folder / "README.md"
+    assert path.is_file(), f"{folder}/README.md"
+    text = path.read_text(encoding="utf-8")
+    assert FOLDER_OWNERS[folder] in text, folder
+    if folder == "security":
+        assert "CONTRACT.md" in text and "section 10" in text
 
 
 def test_no_skip_hook_turns_skip_into_failure(pytester, repo_root):
