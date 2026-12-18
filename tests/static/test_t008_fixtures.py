@@ -112,6 +112,18 @@ def test_csv_shape():
     assert 2 <= frauds <= 6
 
 
+def test_sample_model_fixture_files():
+    model_dir = FIXTURES / "model"
+    assert sorted(p.name for p in model_dir.iterdir()) == ["metadata.json", "model.json", "model.json.sha256"]
+    for path in model_dir.iterdir():
+        assert b"\r" not in path.read_bytes(), path.name
+    doc = _load(model_dir / "model.json")
+    assert "learner" in doc
+    meta = _load(model_dir / "metadata.json")
+    assert meta["model_name"] == "chronosml-fraud"
+    assert meta["metrics"]["dataset"] == "synthetic"
+
+
 def _normalize(sql):
     return re.sub(r"\s+", " ", sql).strip()
 

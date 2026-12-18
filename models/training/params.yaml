@@ -1,0 +1,13 @@
+# Baseline XGBoost parameters (SYNTHETIC data demo). Passed to xgboost.train.
+# n_estimators is the number of boosting rounds.
+# scale_pos_weight: "auto" means negatives / positives of the training file
+# (class imbalance); a number overrides it.
+# nthread 1 and tree_method hist keep training deterministic for a given seed.
+objective: binary:logistic
+max_depth: 4
+eta: 0.1
+n_estimators: 100
+scale_pos_weight: auto
+eval_metric: aucpr
+tree_method: hist
+nthread: 1
