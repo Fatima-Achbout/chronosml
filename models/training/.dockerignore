@@ -4,6 +4,7 @@
 !Dockerfile
 !requirements.txt
 !train.py
+!tracking.py
 !metrics.py
 !evaluate.py
 !params.yaml

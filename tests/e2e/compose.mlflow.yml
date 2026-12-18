@@ -1,0 +1,18 @@
+# ChronosML - Compose override for the MLflow tracking test (tests/ml/test_t064_mlflow.py).
+# Minimal stack: postgres, minio, minio-init and mlflow. Used after docker-compose.yml with --profile ui,
+# --env-file .env.example and a unique project name:
+#   docker compose -p <unique> -f docker-compose.yml -f tests/e2e/compose.mlflow.yml --env-file .env.example \
+#     --profile ui up -d --wait postgres minio minio-init mlflow
+# - Publishes no host port, so the test never collides with services running on the host.
+# - Uses its own network name, so it never touches the 'chronosml' network of a dev stack.
+services:
+  postgres:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  mlflow:
+    ports: !reset []
+
+networks:
+  chronosml:
+    name: chronosml-t064

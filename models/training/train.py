@@ -2,6 +2,10 @@
 
   python train.py --train train.csv --test test.csv --out /out/model --seed 42
 
+With --mlflow (MLFLOW_TRACKING_URI from the environment) the run is also tracked in experiment
+'chronosml-fraud' and registered as a new version of model 'chronosml-fraud' (no alias is set);
+the registry version replaces --version in metadata.json. See mlops/mlflow/README.md.
+
 Writes the artifact (model.json, model.json.sha256, metadata.json; models/artifact/ARTIFACT.md)
 into --out and metrics.json into --metrics-out (default: metrics.json in the parent of --out).
 The model is saved with Booster.save_model as JSON only. Metrics describe synthetic data.
@@ -105,12 +109,38 @@ def parse_args(argv):
     parser.add_argument("--params", default=str(DEFAULT_PARAMS))
     parser.add_argument("--train-date", default=None, help="ISO 8601 UTC timestamp (default: now)")
     parser.add_argument("--threshold", type=float, default=mx.DEFAULT_THRESHOLD)
+    parser.add_argument("--mlflow", action="store_true",
+                        help="track the run and register the model in MLflow (MLFLOW_TRACKING_URI)")
     return parser.parse_args(argv)
 
 
-def main(argv=None):
+def write_outputs(args, out, metrics_path, result, model_bytes, data_version, version):
+    """Write and verify the artifact, then metrics.json."""
+    artifact.write_artifact(out, model_bytes, {
+        "version": version,
+        "train_date": args.train_date or utc_now(),
+        "metrics": result,
+        "data_version": data_version,
+    })
+    problems = artifact.verify_artifact(out)
+    if problems:
+        raise ValueError("written artifact is invalid: " + "; ".join(problems))
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    metrics_path.write_bytes(mx.dumps(result).encode("utf-8"))
+
+
+def main(argv=None, tracker_factory=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    tracker = None
+    tracking = None
+    ok = False
     try:
+        if args.mlflow and args.version != "0":
+            raise ValueError("--version cannot be combined with --mlflow: the registry assigns the version")
+        if args.mlflow:
+            import tracking
+
+            tracker = (tracker_factory or tracking.Tracker)(os.environ.get("MLFLOW_TRACKING_URI", ""))
         x_train, y_train = mx.load_csv(args.train)
         x_test, y_test = mx.load_csv(args.test)
         params, rounds = build_booster_params(load_params(args.params), y_train, args.seed)
@@ -121,21 +151,29 @@ def main(argv=None):
         result["n_train"] = int(len(y_train))
         result["train_positives"] = int(y_train.sum())
         out = Path(args.out)
-        artifact.write_artifact(out, model_bytes, {
-            "version": args.version,
-            "train_date": args.train_date or utc_now(),
-            "metrics": result,
-            "data_version": data_version,
-        })
-        problems = artifact.verify_artifact(out)
-        if problems:
-            raise ValueError("written artifact is invalid: " + "; ".join(problems))
         metrics_path = Path(args.metrics_out) if args.metrics_out else out.resolve().parent / "metrics.json"
-        metrics_path.parent.mkdir(parents=True, exist_ok=True)
-        metrics_path.write_bytes(mx.dumps(result).encode("utf-8"))
+        version = args.version
+        if tracker is not None:
+            git_sha = os.environ.get("GIT_SHA", "").strip()
+            tracker.start(data_version, git_sha)
+            tracker.log(
+                tracking.run_params(params, rounds, args.seed, result["n_train"], data_version, git_sha),
+                tracking.flatten_metrics(result),
+            )
+            version = tracker.register(data_version)
+        write_outputs(args, out, metrics_path, result, model_bytes, data_version, version)
+        if tracker is not None:
+            tracker.upload(out)
+        ok = True
     except (OSError, ValueError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 1
+    finally:
+        if tracker is not None:
+            tracker.finish(ok)
+    if tracker is not None:
+        print("tracked MLflow run %s, registered %s version %s (no alias set)" % (
+            tracker.run_id, tracking.MODEL_NAME, version))
     print("wrote artifact %s and metrics %s (SYNTHETIC data, not real-world performance)" % (out, metrics_path))
     return 0
 
