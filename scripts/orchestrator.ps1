@@ -35,6 +35,8 @@ param(
     [double]$AcceptanceTimeoutMinutes = 30,
     [int]$JudgeRetries = 2,
     [int]$CoderRetries = 2,
+    [int]$MaxTransientRetries = 12,
+    [int]$BackoffBaseSeconds = 60,
     [string]$GitHubRepoName = 'chronosml',
     [switch]$NoGitHub
 )
@@ -248,7 +250,7 @@ function Stop-OrphanedChild {
 # ----------------------------------------------------------------------------------------------
 function New-TaskState {
     return [ordered]@{
-        status = 'QUEUED'; phase = ''; round = 1; attempts = 0; round_attempts = 0; infra_errors = 0
+        status = 'QUEUED'; phase = ''; round = 1; attempts = 0; round_attempts = 0; infra_errors = 0; transient_failures = 0
         latest_commit_sha = ''; latest_tested_sha = ''; test_exit_code = $null; latest_verdict = ''
         last_execution = ''; started_at = ''; completed_at = ''; last_error = ''; next_action = 'code'
         merge_sha = ''; main_sha_at_review = ''; violations = @(); skip_coding = $false; resume_from = ''
@@ -817,6 +819,17 @@ function Invoke-KiroProcess([string[]]$CliArgs, [string]$PromptFile, [string]$Wo
     }
 }
 
+function Test-TransientAgentError($Result) {
+    # Temporary failures of the Kiro service or the network (never a verdict, never a coding result).
+    $t = "$($Result.Stderr)`n$($Result.Stdout)"
+    return ($t -match '(?i)dispatch failure|error in the response stream|unknown error occurred|connection (reset|refused|closed)|econnreset|etimedout|temporarily unavailable|service unavailable|rate.?limit|throttl|too many requests|overloaded|\b(502|503|504)\b|network error|socket hang up')
+}
+
+function Get-BackoffSeconds([int]$Attempt) {
+    $s = $BackoffBaseSeconds * [math]::Pow(2, [math]::Max(0, $Attempt - 1))
+    return [int][math]::Min(600, $s)
+}
+
 function Invoke-OpusJudge {
     param([string]$PromptFile, [string]$WorkingDirectory, [double]$TimeoutMinutes = 15, [string]$LogBase, [string]$Task = '-', $Round = '-')
     Set-Active $Task 'REVIEWING' 'Agent 1 - Judge' $OpusModel $Round
@@ -1063,6 +1076,7 @@ function Invoke-Judgement($Task, [string]$Sha, [string]$Base, [string]$MainSha, 
     $rd = Get-ReportDir $Task.id
     $promptFile = Join-Path $rd "r$Round-judge-prompt.md"
     Write-Utf8 $promptFile (New-JudgePrompt $Task $Sha $Base $MainSha $Test $Violations $Round)
+    $judgeTransient = 0
     for ($a = 1; $a -le (1 + $JudgeRetries); $a++) {
         $r = Invoke-OpusJudge -PromptFile $promptFile -WorkingDirectory $script:Sandbox -TimeoutMinutes $JudgeTimeoutMinutes `
             -LogBase (Join-Path $rd "r$Round-judge-a$a") -Task $Task.id -Round $Round
@@ -1086,6 +1100,16 @@ function Invoke-Judgement($Task, [string]$Sha, [string]$Base, [string]$MainSha, 
         $ts = Get-TaskState $Task.id
         $ts.last_error = $problem
         Save-State
+        if (-not $r.TimedOut -and (Test-TransientAgentError $r)) {
+            # Service outage: wait before the next judge attempt and do not use up an attempt.
+            $judgeTransient = 1 + [int]$judgeTransient
+            if ($judgeTransient -le $MaxTransientRetries) {
+                $wait = Get-BackoffSeconds $judgeTransient
+                Write-Event $Task.id '' '' "Transient judge service error ($judgeTransient/$MaxTransientRetries); waiting $wait s"
+                Start-Sleep -Seconds $wait
+                $a--
+            }
+        }
     }
     return [pscustomobject]@{ Verdict = $null; Text = ''; Attempts = (1 + $JudgeRetries) }
 }
@@ -1132,6 +1156,23 @@ function Invoke-TaskRound($Task) {
                 -LogBase (Join-Path $rd "r$round-coder$suffix") -Task $id -Round $round
             if ($res.TimedOut -or $res.ExitCode -ne 0) {
                 $ts.last_error = "Kiro Auto invocation failed (exit $($res.ExitCode), timed out $($res.TimedOut)); see $(Get-RelativeLoopPath $res.StderrFile)"
+                if (-not $res.TimedOut -and (Test-TransientAgentError $res)) {
+                    # Service outage, not a coding failure: do not consume an attempt, wait and retry.
+                    $ts.attempts = [int]$ts.attempts - 1
+                    $ts.round_attempts = [int]$ts.round_attempts - 1
+                    $ts.transient_failures = [int]$ts.transient_failures + 1
+                    if ([int]$ts.transient_failures -gt $MaxTransientRetries) {
+                        Invoke-Escalation $Task 'Agent service unavailable for too long' "$($ts.transient_failures) consecutive transient service errors. Last: $($ts.last_error)"
+                        return
+                    }
+                    $wait = Get-BackoffSeconds ([int]$ts.transient_failures)
+                    Write-Event $id '' '' "Transient agent service error ($($ts.transient_failures)/$MaxTransientRetries); waiting $wait s, attempt not counted"
+                    Save-State
+                    Start-Sleep -Seconds $wait
+                    Set-TaskStatus $id $statusBefore "Transient service error; retrying coder after backoff" 'retry coding'
+                    return
+                }
+                $ts.transient_failures = 0
                 if ([int]$ts.round_attempts -gt $CoderRetries) {
                     Invoke-Escalation $Task 'Coding agent invocation failed repeatedly' $ts.last_error
                 } else {
@@ -1143,6 +1184,7 @@ function Invoke-TaskRound($Task) {
             Write-Event $id '' '' 'Re-validation round: no coding, re-testing after main sync'
         }
         $ts.skip_coding = $false
+        $ts.transient_failures = 0
 
         Set-Phase $Task 'ENFORCE'
         $changed = Get-ChangedPaths $wt $base

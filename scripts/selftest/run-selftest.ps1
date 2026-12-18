@@ -87,7 +87,9 @@ Check 'second orchestrator refused while lock holder alive' ($code -ne 0) "exit 
 Set-Content $lockFile $saved
 
 # ---- 5. restart: recovery + full autonomous run ----
-$code = Run-Orch @('-CoderTimeoutMinutes', '0.1', '-PollIntervalSeconds', '1')
+$outage = Join-Path $root 'outage.txt'; Set-Content $outage '2'; $env:FAKE_OUTAGE_FILE = $outage
+$code = Run-Orch @('-CoderTimeoutMinutes', '0.1', '-PollIntervalSeconds', '1', '-BackoffBaseSeconds', '2')
+Remove-Item Env:FAKE_OUTAGE_FILE
 Check 'full run exit 0' ($code -eq 0) "exit $code"
 $s = State
 $ev = Get-Content (Join-Path $demo '.agent-loop\events.log') -Raw
@@ -96,6 +98,9 @@ Check 'interrupted task recovered' ($ev -match 'T-001.*Recovered after interrupt
 Check 'no stale lock after exit' (-not (Test-Path $lockFile))
 function St($id) { return $s.tasks.$id }
 Check 'T-001 MERGED (happy path)' ((St 'T-001').status -eq 'MERGED')
+Check 'transient outage: 2 waits logged' (([regex]::Matches($ev, 'Transient agent service error')).Count -eq 2)
+Check 'transient outage did not use attempts (1 crashed run + 1 real run = 2)' ((St 'T-001').attempts -eq 2) "attempts $((St 'T-001').attempts)"
+Check 'outage counter back to 0 after recovery' ((St 'T-001').transient_failures -eq 0)
 Check 'T-002 MERGED in round 2 (fix cycle)' ((St 'T-002').status -eq 'MERGED' -and (St 'T-002').round -eq 2) "status $((St 'T-002').status) round $((St 'T-002').round)"
 Check 'T-002 r1 fix order saved' (Test-Path (Join-Path $demo '.agent-loop\reports\T-002\r1-fix-order.md'))
 Check 'T-002 unauthorized path quarantined' (Test-Path (Join-Path $demo '.agent-loop\reports\T-002\r1-quarantine\other\x.txt'))

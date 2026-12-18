@@ -32,6 +32,13 @@ def write(path, text):
 
 if "--v2" in args:  # coder
     task = re.search(r"^TASK: (T-\d+)", prompt, re.M).group(1)
+    counter = os.environ.get("FAKE_OUTAGE_FILE")
+    if counter and task == "T-001" and os.path.exists(counter):
+        left = int(open(counter).read().strip() or "0")
+        if left > 0:
+            open(counter, "w").write(str(left - 1))
+            print("Error: Internal error (code -32603): Encountered an error in the response stream: An unknown error occurred: dispatch failure", file=sys.stderr)
+            sys.exit(1)
     rnd = int(re.search(r"^ROUND: (\d+)", prompt, re.M).group(1))
     if task == "T-001":
         if os.environ.get("FAKE_SLOW_T001") == "1":
