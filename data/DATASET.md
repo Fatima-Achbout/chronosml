@@ -22,6 +22,23 @@ How the features are built (profile `normal`):
 - Amount: lognormal(3.4, 1.1) for legit rows and lognormal(4.2, 1.5) for fraud rows.
 - The number of fraud rows is `round(rows * fraud_rate)`; their positions are random.
 
+## Profiles
+
+`generate_dataset.py --profile` selects the profile. `normal` is the default and its output is byte-identical to the DVC pointer (its md5 equals `data/creditcard.csv.dvc`, checked by `tests/ml/test_t070_profiles.py`). All profiles are deterministic for the same arguments and all data is synthetic.
+
+- `seasonal` (scenario 2, drift): a new **legitimate** profile built from the same random draw as `normal`, so the rows, the labels, the fraud rows and the fraud rate are the same. Only legit rows (Class 0) change: `Amount` is multiplied by 1.8, `Time` gets +10800 s (activity moves 3 hours later; the file is no longer sorted by `Time` and `Time` may exceed 172800), and `V2`, `V5`, `V7`, `V9` are shifted by +1.2, -1.0, +1.5 and -1.2. None of these four is a fraud feature of the `normal` profile. The test asserts a legit mean difference above 0.9 on each of them and an `Amount` mean ratio above 1.5, computed with numpy.
+- `poisoned` (scenario 1, poisoning): the `normal` data plus label poisoning, with no injected cluster and no row added or removed. `--poison-rate` (default 0.05) gives the flip count `round(poison_rate * rows)`. The region is the rows with `V14 < -1.0` (V14 is the most separating fraud feature: it holds most fraud rows and about 16 percent of the legit rows). Up to half of the flips are fraud rows labelled legit; the rest are legit rows of the region labelled fraud. With few fraud rows (default rate 0.0017) most flips are therefore legit rows labelled fraud. If the region has too few legit rows for the requested rate, the generator exits with code 2. Features of every row are equal to `normal`; only the labels in the manifest differ.
+- Sidecar `<out>.poison.json` (written only for `poisoned`): `poisoned_indices` (0-based data row indices, header excluded), the two directions `fraud_to_legit` and `legit_to_fraud`, `n_flipped`, `poison_rate`, `region`, `seed`. It exists only to evaluate poisoning detection. Training and the pipeline must never read it.
+
+```bash
+python data/generate_dataset.py --profile seasonal --out reports/data/seasonal.csv
+python data/generate_dataset.py --profile poisoned --poison-rate 0.05 --out reports/data/poisoned.csv   # also writes reports/data/poisoned.csv.poison.json
+```
+
+The producer applies the `seasonal` transform on the fly with `PRODUCER_PROFILE=drift-injection` ([../application/producer/README.md](../application/producer/README.md), ADR-0017). Its output equals the `seasonal` CSV within 3e-6 per cell (the producer rounds an already rounded value once more).
+
+Limits of the profiles: the shifts are large, constant and easy to detect, which is intended for a demo and says nothing about real seasonality. The poisoned region is a simple threshold on one feature, so a detector that looks at that feature will find it more easily than a real attack would allow. Neither profile gives a real-world performance claim.
+
 ## Class imbalance
 
 The default fraud rate is 0.0017 (170 fraud rows in 100000). This is a design choice that mirrors the strong imbalance described for the public dataset. A classifier that always answers "legit" reaches 99.83 percent accuracy and detects no fraud, so accuracy alone is not enough. Report precision, recall, F1 and PR-AUC, and use a stratified split.

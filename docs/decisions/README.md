@@ -20,5 +20,6 @@ Open decisions from project.txt section 9 and CONTRACT.md section 11, plus E1 as
 | 0014 | [Metrics retention period for VictoriaMetrics](0014-metrics-retention-victoriametrics.md) | Proposed | E1 | section 4; section 8 |
 | 0015 | [Kubernetes canary analysis thresholds](0015-canary-analysis-thresholds.md) | Proposed | E1 + E2 | section 2; section 9 job 9; project.txt section 11 |
 | 0016 | [Model promotion tag and alias conventions](0016-model-promotion-conventions.md) | Proposed | E2 (gate tags with E3) | section 7; project.txt section 14 sprint 3 |
+| 0017 | [Producer traffic profile and rate schedule variables](0017-producer-traffic-profile.md) | Proposed | E2 (contract PR required) | section 3; section 5; project.txt section 5 scenarios 1 and 2 |
 
 Each ADR file is named NNNN-<slug>.md and has the headings: Status, Decider, Contract reference, Context, Options considered, Decision, Consequences, How to change.

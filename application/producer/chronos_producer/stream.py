@@ -9,8 +9,9 @@ from typing import Callable, Iterable, Mapping, Optional, Tuple
 from .dataset import DatasetError, iter_rows
 from .events import EventError, build_event
 from .metrics import Metrics
+from .profiles import PROFILE_NORMAL, SOURCES, transform_for
 from .publisher import Publisher
-from .rate import TokenBucket
+from .rate import RateSchedule, ScheduledBucket, TokenBucket
 
 log = logging.getLogger("producer")
 
@@ -49,11 +50,14 @@ def stream(
     rng: Optional[random.Random] = None,
     now: Optional[Callable[[], datetime]] = None,
     sleep: Optional[Callable[[float], object]] = None,
+    transform: Optional[Callable[[Mapping[str, str]], Mapping[str, str]]] = None,
+    source: str = "dataset",
 ) -> int:
     """Publish the events of `rows` at the bucket rate until `rows` ends or `stop` is set.
 
-    Invalid rows increment chronosml_errors_total{type="validation"} and are skipped.
-    Returns the number of events handed to the publisher.
+    `transform` (profile drift-injection) is applied to each row before the event is built and
+    `source` is the event source. Invalid rows increment chronosml_errors_total{type="validation"}
+    and are skipped. Returns the number of events handed to the publisher.
     """
     sleep = sleep or stop.wait
     sent = 0
@@ -61,7 +65,7 @@ def stream(
         if stop.is_set():
             break
         try:
-            event = build_event(row, rng, now)
+            event = build_event(transform(row) if transform else row, rng, now, source)
         except EventError as exc:
             metrics.inc_error("validation")
             log.warning("skipping invalid dataset row: %s", exc)
@@ -111,8 +115,12 @@ def run_worker(
     stop: threading.Event,
     publisher_factory: Callable[[str], Publisher],
     rng: Optional[random.Random] = None,
+    profile: str = PROFILE_NORMAL,
+    schedule: Optional[RateSchedule] = None,
 ) -> None:
     """Connect (retrying), then stream the dataset in a loop until `stop` is set."""
+    transform = transform_for(profile)
+    source = SOURCES[profile]
     while not stop.is_set():
         try:
             publisher = publisher_factory(bootstrap_servers)
@@ -122,9 +130,11 @@ def run_worker(
             stop.wait(CONNECT_RETRY_SECONDS)
             continue
         try:
-            log.info("streaming to topic %s at %s events/s", topic, rate_eps)
+            log.info("streaming to topic %s at %s events/s (profile %s%s)", topic, rate_eps, profile,
+                     ", rate schedule" if schedule else "")
+            bucket = ScheduledBucket(schedule, rate_eps) if schedule else TokenBucket(rate_eps)
             stream(iter_rows(dataset_path, loop=True), publisher, metrics, topic,
-                   TokenBucket(rate_eps), stop, rng)
+                   bucket, stop, rng, transform=transform, source=source)
         except DatasetError as exc:
             metrics.inc_error("internal")
             log.error("dataset error: %s", exc)
