@@ -5,7 +5,7 @@ Open decisions from project.txt section 9 and CONTRACT.md section 11, plus E1 as
 | ID | Title | Status | Decider | Contract ref |
 |---|---|---|---|---|
 | 0001 | [Local cluster: Kind vs K3s](0001-local-cluster-kind-vs-k3s.md) | Proposed | E1 | section 11 #1; project.txt section 9 |
-| 0002 | [Secrets: Sealed Secrets vs Vault](0002-secrets-sealed-secrets-vs-vault.md) | Proposed | E1 + E3 | section 11 #2; section 3 |
+| 0002 | [Secrets: Sealed Secrets vs Vault](0002-secrets-sealed-secrets-vs-vault.md) | Accepted | E1 + E3 | section 11 #2; section 3 |
 | 0003 | [ML orchestration: Prefect vs Argo Workflows](0003-ml-orchestration-prefect-vs-argo-workflows.md) | Proposed | E2 | section 11 #3; section 1 (prefect, port 4200) |
 | 0004 | [Forecast model: Prophet vs ARIMA](0004-forecast-model-prophet-vs-arima.md) | Proposed | E2 | section 11 #4; section 4 |
 | 0005 | [Load generator: k6 vs Locust and traffic profile](0005-load-generator-k6-vs-locust.md) | Proposed | E1 | section 11 #5; section 4; project.txt sections 5 and 11 |

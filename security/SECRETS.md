@@ -1,6 +1,6 @@
 # Secret inventory
 
-Owner: Engineer 3 (policy and inventory). Engineer 1 seals and wires the secrets (CONTRACT section 10, deliverable "list of secrets to seal"). Implements NF-03: no plaintext secret in Git and none in an image. The mechanism is Sealed Secrets, the proposed default of [ADR-0002](../docs/decisions/0002-secrets-sealed-secrets-vs-vault.md). The sealing procedure is in [docs/runbooks/secrets.md](../docs/runbooks/secrets.md).
+Owner: Engineer 3 (policy and inventory). Engineer 1 seals and wires the secrets (CONTRACT section 10, deliverable "list of secrets to seal"). Implements NF-03: no plaintext secret in Git and none in an image. The mechanism is Sealed Secrets, accepted in [ADR-0002](../docs/decisions/0002-secrets-sealed-secrets-vs-vault.md); the policy is [sealed-secrets/POLICY.md](sealed-secrets/POLICY.md) and `sealed-secrets/check_sealed.py` verifies the manifests under `gitops/`. The sealing procedure is in [docs/runbooks/secrets.md](../docs/runbooks/secrets.md).
 
 Everything below is a demo: the dev placeholder values in `.env.example` protect nothing and must never be used outside a throwaway local machine.
 

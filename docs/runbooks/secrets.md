@@ -1,6 +1,6 @@
 # Runbook: secrets (Sealed Secrets)
 
-Implements NF-03 (no plaintext secrets in Git) with Sealed Secrets, the default proposed in [ADR 0002](../decisions/0002-secrets-sealed-secrets-vs-vault.md). The inventory below is the E1 proposal and must be confirmed by E3 (CONTRACT section 10). If Vault is chosen instead, update the ADR, this runbook and `gitops/`.
+Implements NF-03 (no plaintext secrets in Git) with Sealed Secrets, the default proposed in [ADR 0002](../decisions/0002-secrets-sealed-secrets-vs-vault.md). ADR 0002 is Accepted (E3 confirmation, policy in `security/sealed-secrets/POLICY.md`). If Vault is chosen instead, update the ADR, this runbook and `gitops/`.
 
 ## Prerequisites
 
@@ -54,6 +54,16 @@ kubectl get secrets -A | grep chronosml-
 ```
 
 Every sealed secret should report a synced status and the matching `Secret` should exist in each namespace. Evidence placeholder (fill after a real run): date, cluster, output of both commands: `<to be filled>`.
+
+## E3 verification
+
+Run the Engineer 3 check after sealing and before every release. It validates every manifest under `gitops/` (SealedSecret only, ciphertext-looking values, allowed namespaces, chart references in the inventory). Policy: [security/sealed-secrets/POLICY.md](../../security/sealed-secrets/POLICY.md).
+
+```bash
+python security/sealed-secrets/check_sealed.py
+```
+
+Exit 0 is a pass. While `gitops/secrets/` only holds its README, the seven expected files are listed as `PENDING: seal with the cluster key` and do not fail. Exit 1 means a plaintext or policy violation (the message names the file and the rule); exit 2 means a missing input.
 
 The static guard `python -m pytest tests/static/test_t021_secrets.py` scans `infrastructure/`, `gitops/`, `observability/`, `.github/` and `docker-compose.yml`. It fails on: a `Secret` document with `data` or `stringData` (YAML parsed in full; Helm templates are regex-scanned; `SealedSecret` is allowed), a PEM private key header, an AWS-style access key id or secret key (all text files), and the dev placeholder value (only in config and manifest files: YAML, JSON, Terraform, templates, scripts, env files, Dockerfiles). Markdown docs are excluded from the placeholder scan only, because `infrastructure/stubs/README.md` documents the dev placeholder. The test also checks that the scanner detects synthetic bad samples, that the script parses, that `-DryRun -AllowDevPlaceholders` lists the 7 pairs without printing values, and that `.env.example` is refused without `-AllowDevPlaceholders`.
 

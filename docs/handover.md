@@ -55,12 +55,11 @@ The index of all runbooks is [runbooks/README.md](runbooks/README.md).
 
 ### Architecture decisions still Proposed
 
-All ADRs except ADR-0010 (Cosign mode, Accepted by E3 in T-067) have the status Proposed. The listed ADRs have not been accepted by their deciders.
+All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed files themselves are still pending a cluster) and ADR-0010 (Cosign mode, Accepted by E3 in T-067) have the status Proposed. The listed ADRs have not been accepted by their deciders.
 
 | ADR | Title | Status |
 |---|---|---|
 | ADR-0001 | [Local cluster: Kind vs K3s](decisions/0001-local-cluster-kind-vs-k3s.md) | Proposed |
-| ADR-0002 | [Secrets: Sealed Secrets vs Vault](decisions/0002-secrets-sealed-secrets-vs-vault.md) | Proposed |
 | ADR-0003 | [ML orchestration: Prefect vs Argo Workflows](decisions/0003-ml-orchestration-prefect-vs-argo-workflows.md) | Proposed |
 | ADR-0004 | [Forecast model: Prophet vs ARIMA](decisions/0004-forecast-model-prophet-vs-arima.md) | Proposed |
 | ADR-0005 | [Load generator: k6 vs Locust and traffic profile](decisions/0005-load-generator-k6-vs-locust.md) | Proposed |
