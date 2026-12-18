@@ -1,0 +1,60 @@
+# ChronosML - Compose override for the REAL-service end-to-end test (tests/e2e/test_t058_real_mvp.py).
+# Used after docker-compose.yml and tests/e2e/compose.e2e.yml (no stubs file), with a unique project name.
+# - Real producer and inference API (built from application/<service>, as in docker-compose.yml).
+# - The producer reads the committed sample dataset instead of data/creditcard.csv (synthetic data).
+# - model-seed copies the committed fixture model (tests/fixtures/model/*) into the 'models' volume,
+#   and inference-api waits for it (the real API fails fast without a valid artifact at MODEL_PATH).
+# - The real forecaster arrives in T-082: until then the forecaster stub is built instead.
+services:
+  producer:
+    volumes:
+      # Same target as the base file (DATASET_PATH), so this replaces the base dataset mount.
+      - type: bind
+        source: ./tests/fixtures/data/creditcard_sample.csv
+        target: ${DATASET_PATH:?DATASET_PATH is required, copy .env.example to .env}
+        read_only: true
+
+  model-seed:
+    # One-shot, like redpanda-init: copies the artifact files and exits 0. Runs as root because a new
+    # named volume is root-owned; inference-api only reads it (read-only mount, user 10001).
+    image: python:3.12-slim-bookworm
+    restart: "no"
+    command:
+      - python
+      - -c
+      - "import shutil; shutil.copytree('/seed', '/models', dirs_exist_ok=True); print('model seeded')"
+    volumes:
+      - type: bind
+        source: ./tests/fixtures/model
+        target: /seed
+        read_only: true
+      - type: volume
+        source: models
+        target: /models
+    deploy:
+      resources:
+        limits:
+          cpus: "0.1"
+          memory: 64M
+    networks: [chronosml]
+
+  inference-api:
+    depends_on:
+      model-seed:
+        condition: service_completed_successfully
+      # 'up --wait' reports an exited one-shot container that no running service depends on as a failure
+      # (minio-init is only a dependency of mlflow, profile ui).
+      minio-init:
+        condition: service_completed_successfully
+
+  forecaster:
+    image: chronosml/forecaster-stub:dev
+    build: !override
+      context: ./infrastructure/stubs/forecaster
+    environment:
+      STUB_FORECAST_MODE: ${STUB_FORECAST_MODE:-constant}
+      STUB_FORECAST_VALUE: ${STUB_FORECAST_VALUE:-50}
+
+networks:
+  chronosml:
+    name: chronosml-t058

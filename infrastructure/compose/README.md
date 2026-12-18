@@ -32,6 +32,17 @@ docker compose logs redpanda-init minio-init
 docker compose exec redpanda rpk topic list
 ```
 
+## Model volume seeding (real inference API)
+
+`inference-api` reads the fallback model from the named volume `models` (`chronosml_models` in the default project), mounted read-only at `/models`; `MODEL_PATH` is `/models/model.json`. The directory must hold the three artifact files (`model.json`, `model.json.sha256`, `metadata.json`, see `models/artifact/ARTIFACT.md`), otherwise the service fails fast. Compose does not fill the volume. Seed it with:
+
+```powershell
+.\infrastructure\scripts\compose.ps1 -Action init                 # also generates data/creditcard.csv when missing
+.\infrastructure\scripts\compose.ps1 -Action init -ModelDir models\out
+```
+
+`init` runs a pinned `python:3.12-slim-bookworm` container that copies the folder into the volume (`-DryRun` prints the commands). The live test `tests/e2e/test_t058_real_mvp.py` does the same with a `model-seed` one-shot service defined in `tests/e2e/compose.real.yml`, which also swaps the dataset for `tests/fixtures/data/creditcard_sample.csv` and builds the forecaster stub. `docker-compose.yml` is unchanged for this.
+
 ## Running without the E2 code (stub override)
 
 `infrastructure/stubs/compose.stubs.yml` swaps the missing E2 deliverables for the E1 stubs:

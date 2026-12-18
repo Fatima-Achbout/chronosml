@@ -88,3 +88,44 @@ def test_readme_links_runbook():
     text = README.read_text(encoding="utf-8")
     assert "(docs/runbooks/local-compose.md)" in text
     assert RUNBOOK.exists()
+
+
+def test_init_dry_run_prints_seed_command():
+    proc = run_ps(SCRIPT, ["-Action", "init", "-DryRun"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    out = proc.stdout
+    assert "chronosml_models:/models" in out
+    assert "python:3.12-slim-bookworm" in out
+    assert "tests/fixtures/model:/seed:ro" in out
+    # generation is printed only when data/creditcard.csv is missing
+    if (paths.REPO_ROOT / "data" / "creditcard.csv").exists():
+        assert "generate_dataset.py" not in out
+    else:
+        assert "python data/generate_dataset.py" in out
+    assert "up -d" not in out
+
+
+def test_init_dry_run_uses_model_dir():
+    proc = run_ps(SCRIPT, ["-Action", "init", "-DryRun", "-ModelDir", "tests/fixtures/other-model"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "tests/fixtures/other-model:/seed:ro" in proc.stdout
+
+
+def test_init_missing_model_dir_fails(tmp_path):
+    proc = run_ps(SCRIPT, ["-Action", "init", "-ModelDir", str(tmp_path / "absent")])
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "model directory not found" in proc.stdout
+
+
+def test_existing_actions_unchanged_by_init():
+    proc = run_ps(SCRIPT, ["-Action", "up", "-DryRun"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "docker compose -f docker-compose.yml up -d --wait" in proc.stdout
+    assert "chronosml_models" not in proc.stdout
+
+
+def test_runbook_documents_real_stack_init():
+    text = RUNBOOK.read_text(encoding="utf-8")
+    assert "-Action init" in text
+    assert "chronosml_models" in text
+    assert "compose.stubs.yml" in text
