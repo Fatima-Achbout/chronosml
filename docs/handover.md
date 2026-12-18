@@ -83,7 +83,7 @@ All ADRs have the status Proposed. None has been accepted by its decider.
 ### Missing Engineer 2 and Engineer 3 deliverables
 
 - Engineer 2: `application/producer`, `application/inference-api` (XGBoost), `application/db/init.sql`, `data/` dataset, `models/` artifacts, `mlops/` drift detection, retraining, MLflow and Prefect flows, and the real forecaster. Stubs stand in for the producer, the inference API and the forecaster.
-- Engineer 3: `security/` gates (Semgrep, Trivy, Cleanlab, ModelScan), signing policy and Cosign mode (ADR-0010). The CI entrypoint convention is ADR-0013.
+- Engineer 3: `security/` gates (Semgrep, Trivy, Cleanlab, ModelScan), signing policy and Cosign mode (ADR-0010). The CI entrypoint convention is ADR-0013 (still Proposed; `security/ci/semgrep.sh` follows it since T-060, the other gates are not delivered).
 
 ### Live evidence not yet captured
 

@@ -3,7 +3,8 @@
 # Usage: run-gate.sh <gate> [args...]
 #   Resolves the entrypoint ${SECURITY_DIR:-security/ci}/<gate>.sh
 #   (gate 'cleanlab' maps to security/cleanlab_check.py, run with python).
-#   A missing or non-executable entrypoint is a blocking failure (exit 2).
+#   Entrypoints are run with 'bash <entry>' when they are readable regular files, with or
+#   without the executable bit. A missing entrypoint is a blocking failure (exit 2).
 #   Output is teed to reports/<gate>/report.txt; the exit code is the gate's.
 set -u -o pipefail
 
@@ -33,8 +34,9 @@ if [ "$gate" = "cleanlab" ]; then
   fi
 else
   entry="${security_dir}/${gate}.sh"
-  if [ -f "$entry" ] && [ -x "$entry" ]; then
-    runner=("$entry")
+  # Run with bash even without the executable bit (Windows checkouts cannot record file modes).
+  if [ -f "$entry" ] && [ -r "$entry" ]; then
+    runner=(bash "$entry")
   else
     runner=()
   fi

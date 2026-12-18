@@ -1,6 +1,6 @@
 # Semgrep baseline
 
-Local, offline Semgrep rules for ChronosML (T-052). The rules are in [chronosml.yml](chronosml.yml) and their tests in [chronosml.py](chronosml.py). The CI gate that runs them is `bash infrastructure/ci/run-gate.sh semgrep` (planned T-060). No rule is downloaded from the registry and metrics are off. The scan covers only the language of the rules (Python).
+Local, offline Semgrep rules for ChronosML (T-052). The rules are in [chronosml.yml](chronosml.yml) and their tests in [chronosml.py](chronosml.py). The CI gate that runs them is `bash infrastructure/ci/run-gate.sh semgrep` (T-060, [../ci/semgrep.sh](../ci/semgrep.sh)); triage, severity mapping and exceptions are in [TRIAGE.md](TRIAGE.md). No rule is downloaded from the registry and metrics are off. The scan covers only the language of the rules (Python).
 
 ## Critical (blocking) finding
 
@@ -55,8 +55,8 @@ Add `--json` for a machine-readable report. Every command runs with metrics off 
 
 ## Exceptions
 
-A finding is suppressed only with a comment `# nosemgrep: <rule-id>` on the line, and only together with an entry in `security/exceptions.json` (introduced by T-060) that records the rule id, the file, the owner, the justification and the expiry date. A `nosemgrep` comment without an entry, or with an expired entry, fails the gate. Exceptions are reviewed by the security owner (Engineer 3).
+A finding is suppressed only with a comment `# nosemgrep: <rule-id>` on the line, and only together with an entry in `security/exceptions.json` that records the rule id, the file, the owner, the justification and the expiry date (schema in [TRIAGE.md](TRIAGE.md)). A `nosemgrep` comment without an entry, or with an expired entry, fails the gate (the gate scans with `--disable-nosem`). Exceptions are reviewed by the security owner (Engineer 3).
 
 ## Triage for T-060
 
-Result of the baseline scan of the files that exist at T-052 (`application/`, `models/`, `data/`, `infrastructure/`, `gitops/`, `security/` without the rule tests; `tests/` excluded): No ERROR finding, so there is no false positive to refine and no true finding for T-060 to fix. The test `test_repository_scan_has_no_error_result` fails when a later change adds one. A true finding is then listed here as `path:rule-id` for T-060 to fix, and recorded in `KNOWN_TRUE_FINDINGS` in the test.
+Result of the gate run on the repository (`bash infrastructure/ci/run-gate.sh semgrep` in the pinned image, `tests/` and the rule tests excluded by `.semgrepignore`): No ERROR finding, so there is no false positive to refine, no true finding to fix in `application/` and no exception to record; `security/exceptions.json` is `{"exceptions": []}`. The live test `test_gate_passes_on_the_repository` fails when a later change adds an ERROR result. A true finding is then listed here as `path:rule-id`, fixed in the owning folder, and recorded in `KNOWN_TRUE_FINDINGS` in `tests/security/test_t052_semgrep_rules.py` until fixed.

@@ -26,7 +26,7 @@ The workflow is `.github/workflows/ci.yml`. The 9 jobs of CONTRACT section 9 run
 
 ### Fail-closed gates (ADR-0013)
 
-Jobs 2, 4, 5, 6, 7 and 8 call a gate through `infrastructure/ci/run-gate.sh`. The script resolves `security/ci/<job-name>.sh` (for `cleanlab`, `security/cleanlab_check.py`). A missing or non-executable entrypoint exits with code 2 and the message `BLOCKED`. A gate that is not delivered therefore blocks the release and is never skipped. The `build` job also fails when a service `Dockerfile` is missing. Each gate uploads its report as a CI artifact named `report-<gate>`.
+Jobs 2, 4, 5, 6, 7 and 8 call a gate through `infrastructure/ci/run-gate.sh`. The script resolves `security/ci/<job-name>.sh` (for `cleanlab`, `security/cleanlab_check.py`). A missing entrypoint exits with code 2 and the message `BLOCKED`. An entrypoint that is a readable regular file runs with `bash <entry>`, with or without the executable bit (Windows checkouts cannot record file modes). A gate that is not delivered therefore blocks the release and is never skipped. The `build` job also fails when a service `Dockerfile` is missing. Each gate uploads its report as a CI artifact named `report-<gate>`.
 
 ### Conditional jobs 5 and 6
 
