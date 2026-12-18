@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /predict 200 response body (CONTRACT section 2).",
+  "properties": {
+    "transaction_id": {
+      "title": "Transaction Id",
+      "type": "string"
+    },
+    "fraud_score": {
+      "title": "Fraud Score",
+      "type": "number"
+    },
+    "decision": {
+      "enum": [
+        "fraud",
+        "legit"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "threshold": {
+      "title": "Threshold",
+      "type": "number"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "scored_at": {
+      "title": "Scored At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "transaction_id",
+    "fraud_score",
+    "decision",
+    "threshold",
+    "model_version",
+    "scored_at"
+  ],
+  "title": "PredictResponse",
+  "type": "object"
+}
