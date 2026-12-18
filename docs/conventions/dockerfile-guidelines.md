@@ -17,6 +17,19 @@ These rules apply to every service image (CONTRACT.md section 8). They are enfor
 | 9 | Logs go to stdout/stderr (`PYTHONUNBUFFERED=1`), never to files. | review |
 | 10 | Build context is the service folder, or the repository root when the image needs shared files. State which one in a comment and in the folder README. | review |
 
+## Enforcement (blocking)
+
+Rules 1 to 6 are blocking for every Dockerfile under `infrastructure/`, `application/`, `models/`, `mlops/` and `security/`, present and future. `tests/static/test_t015_dockerfile_policy.py::test_e2_e3_dockerfiles_pass` applies `tests/_lib/dockerfile_policy.check` to each of them and fails on any violation. Files whose name ends in `.dockerignore` (for example `models/training/Dockerfile.dockerignore`) are ignore files, not Dockerfiles, and are skipped.
+
+Runtime hardening of the `producer` and `inference-api` images is checked live by `tests/app/test_t059_image_hardening.py`. For each image the test verifies that:
+
+- `docker inspect` reports `Config.User` `10001`;
+- no `ENV` whose name contains `PASSWORD`, `SECRET`, `TOKEN` or `KEY` has a value;
+- the container runs with `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true`;
+- the exact healthcheck command of `docker-compose.yml` succeeds inside the running container;
+- logs are one line per record on stdout and respect `LOG_LEVEL`;
+- the image size is printed (information only, no threshold).
+
 ## Reference skeleton
 
 ```dockerfile

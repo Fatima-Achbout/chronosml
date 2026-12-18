@@ -5,7 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    TMPDIR=/tmp
+    TMPDIR=/tmp 
+
+# The python base image sets GPG_KEY (a public fingerprint). Clear it: no secret-looking ENV may have a value.
+ENV GPG_KEY=
 
 WORKDIR /app
 COPY requirements.txt .

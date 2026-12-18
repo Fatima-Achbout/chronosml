@@ -151,11 +151,20 @@ def check(dockerfile_path):
 
 
 def find_dockerfiles(root):
-    """Return all files named Dockerfile (or Dockerfile.*) under root."""
+    """Return all files named Dockerfile (or Dockerfile.*) under root.
+
+    Files ending in '.dockerignore' (for example Dockerfile.dockerignore, a per-Dockerfile
+    ignore file) are not Dockerfiles and are skipped.
+    """
     root = Path(root)
     if root.is_file():
         return [root]
-    return sorted(p for p in root.rglob("*") if p.is_file() and (p.name == "Dockerfile" or p.name.startswith("Dockerfile.")))
+    return sorted(
+        p for p in root.rglob("*")
+        if p.is_file()
+        and not p.name.endswith(".dockerignore")
+        and (p.name == "Dockerfile" or p.name.startswith("Dockerfile."))
+    )
 
 
 def main(argv=None):
