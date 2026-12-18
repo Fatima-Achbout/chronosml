@@ -926,7 +926,7 @@ $deps
 ## Rules
 1. project.txt (repository root) is the single source of truth; docs/CONTRACT.md defines the interfaces. Read the sections relevant to this task before coding. Do not redefine architecture, acceptance criteria or scope.
 2. Edit only the allowed paths. The orchestrator compares every changed path with the list; changes outside it are reverted and the round fails. If the task really needs another path, do not touch it: explain it under BLOCKERS.
-3. Never edit application/, data/, models/, mlops/ or security/ (owned by Engineers 2 and 3).
+3. Folder ownership (project.txt section 7, 13, 16) is respected through allowed_paths only: this task's allowed_paths already say which Engineer 1, 2 or 3 folders may be edited. Do not touch anything else.
 4. Implement completely. No placeholders or TODO stubs (except evidence placeholders the specification explicitly requires), no fake results, no fabricated measurements.
 5. Add or update the tests required by the specification. Tests must genuinely verify the requirement and must not be skipped or trivially passable.
 6. Follow the conventions of the existing files. Avoid new dependencies unless the specification requires them.

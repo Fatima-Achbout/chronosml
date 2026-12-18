@@ -475,5 +475,265 @@ Sprint exit milestones (for reference):
   S6 three scenarios demonstrated; handover complete
 
 =====================================================================
+PART C - ENGINEER 2 ASSIGNMENT (ML / MLOPS / AIOPS)
+=====================================================================
+
+13. ROLE AND OWNERSHIP OF ENGINEER 2
+------------------------------------
+Mission: own the fraud application and the whole model lifecycle.
+Technologies: Python, Pandas, scikit-learn, XGBoost, FastAPI, Redpanda
+(client side: producer/consumer), PostgreSQL (schema and persistence
+logic), DVC, MinIO, MLflow, EvidentlyAI, Prefect, Prophet or ARIMA.
+Primary deliverable: working fraud pipeline, versioned models,
+drift/retraining workflow and workload forecast signal.
+
+Main owner of:
+  - Transaction producer, inference API, model training.
+  - MLflow, DVC/MinIO, drift detection and retraining.
+  - Transaction event schema and producer contract.
+  - Inference API and model artifact contract (endpoint,
+    request/response, model format/version, loading behavior, errors).
+  - Drift/retraining workflow contract (reference window, drift
+    threshold, trigger, evaluation criteria, promotion approval).
+  - Forecast signal (produces it; Engineer 1 integrates it in KEDA).
+
+Collaboration:
+  - Engineer 1 supports runtime/deployment and platform integration.
+  - Engineer 3 defines validation and security gates (Cleanlab,
+    ModelScan, Cosign) and validates data/model promotion controls;
+    Engineer 2 supplies datasets and model artifacts to them.
+
+Repository folders owned: application/ (producer, inference, training,
+forecasting), data/ (schemas, sample data, preparation), models/
+(training code and model metadata), mlops/ (DVC, MLflow, drift,
+retraining).
+
+14. SPRINT-BY-SPRINT TASKS FOR ENGINEER 2
+-----------------------------------------
+SPRINT 1 - Foundation and contracts
+  1. Inspect and prepare the public/synthetic transaction dataset;
+     document features, labels and class imbalance.
+  2. Train a baseline XGBoost classifier; record precision, recall,
+     F1 and PR-AUC where applicable.
+  3. Define the versioned transaction event schema and inference
+     request/response examples.
+  4. Define the model artifact format and a reproducible training
+     entry point.
+  Output: prepared dataset, baseline XGBoost model and metrics.
+  Done when: training is reproducible, metrics recorded, contracts
+  approved by all engineers. With Engineer 3, agree on the
+  data/model validation points that can block promotion.
+
+SPRINT 2 - End-to-end local MVP
+  1. Implement the transaction producer for normal and
+     fraudulent/synthetic events.
+  2. Publish events to Redpanda using the agreed schema.
+  3. Implement the FastAPI inference service that loads the approved
+     XGBoost model.
+  4. Persist transaction, prediction, score and decision metadata in
+     PostgreSQL.
+  5. Add unit and integration tests for event-to-decision processing.
+  Output: producer, inference API, Redpanda and PostgreSQL path.
+  Done when: a transaction is generated, published, scored and stored;
+  the API validates requests and handles invalid payloads safely.
+
+SPRINT 3 - Artifact workflow
+  1. Add DVC and MinIO for dataset/model artifact versioning and
+     storage.
+  2. Integrate MLflow tracking for parameters, metrics and model
+     versions.
+  3. Package the model consistently for inference loading.
+  4. Document the promotion path from training output to candidate
+     model.
+  Output: DVC/MinIO/MLflow artifact workflow.
+  Done when: MLflow records parameters and metrics; dataset/model
+  artifacts are versioned or stored in the agreed repository.
+
+SPRINT 4 - Drift and retraining
+  1. Use EvidentlyAI to compare recent transactions with a reference
+     baseline.
+  2. Define drift checks and thresholds; distinguish data-quality
+     alerts from model-performance degradation.
+  3. Build a Prefect workflow: clean-data preparation, retraining,
+     evaluation, candidate registration.
+  4. Compare candidate performance with the active baseline before
+     promotion.
+  5. Record dataset/model lineage and evaluation results per run.
+  Output: drift detection and Prefect retraining workflow.
+  Done when: drift reports are generated from monitored data;
+  retraining is repeatable with lineage; promotion requires configured
+  quality/performance criteria. Also expose metrics agreed with
+  Engineer 1 for dashboards.
+
+SPRINT 5 - Forecast and performance
+  1. Build a workload forecast with Prophet or ARIMA (use a simple
+     baseline if data is insufficient).
+  2. Generate the 5-minute forecast horizon for the demonstration.
+  3. Expose the forecast as a metric/API signal for Engineer 1
+     (agree name, units, horizon, refresh rate, stale fallback,
+     scaling bounds).
+  4. Measure inference latency and throughput under normal and spike
+     load.
+  Output: workload forecast signal and measured inference performance.
+
+SPRINT 6 - Evaluation and demo scripts
+  1. Evaluate model quality on the agreed test set and report suitable
+     classification metrics.
+  2. Measure end-to-end latency and throughput under baseline and
+     spike traffic.
+  3. Validate drift detection, retraining, candidate evaluation and
+     promotion.
+  4. Prepare repeatable data, scripts and expected outputs for all
+     demo scenarios.
+  Output: model evaluation, performance report and demo scripts.
+
+15. QUALITY BAR FOR ENGINEER 2
+------------------------------
+  - Use public or synthetic data only; document dataset limits and the
+    simulated nature of the scenarios.
+  - Define quality, drift and promotion thresholds BEFORE automating
+    promotion.
+  - Never promote a model that has not passed Engineer 3's data/model
+    checks and signing.
+  - Report honest, measured metrics (class imbalance means accuracy
+    alone is not enough).
+
+=====================================================================
+PART D - ENGINEER 3 ASSIGNMENT (DEVSECOPS / SECMLOPS)
+=====================================================================
+
+16. ROLE AND OWNERSHIP OF ENGINEER 3
+------------------------------------
+Mission: secure code, images, secrets, data, models and releases.
+Technologies: Semgrep, Trivy, Sealed Secrets or Vault, Cleanlab,
+ModelScan, Cosign, CI security gates and release policy.
+Primary deliverable: automated security gates, signed artifacts,
+rejection/rollback evidence and a security report.
+
+Main owner of:
+  - Cleanlab, ModelScan, Cosign and the security policy.
+  - Dataset/model quality gates (checks, thresholds, reports,
+    blocking conditions, approved exceptions).
+  - Security policy enforced by the CI/CD pipeline (Engineer 1 owns
+    the pipeline structure and enforces deployment-side checks).
+
+Collaboration:
+  - Engineer 2 supplies datasets and model artifacts to be checked.
+  - Engineer 1 enforces checks on the deployment side and contributes
+    pipeline structure.
+  - Forecast-to-KEDA: Engineer 3 verifies safe fallback and release
+    security.
+
+Repository folder owned: security/ (Semgrep, Trivy, Cleanlab,
+ModelScan, Cosign). Also contributes security jobs to
+.github/workflows/ (structure owned by Engineer 1).
+
+17. SPRINT-BY-SPRINT TASKS FOR ENGINEER 3
+-----------------------------------------
+SPRINT 1 - Foundation
+  1. Write a threat model covering poisoned data, vulnerable
+     dependencies, exposed secrets and tampered model artifacts.
+  2. Define minimum branch, secret, image and model-release security
+     rules.
+  3. Add the initial Semgrep configuration and agree on what counts
+     as a critical finding.
+  4. Agree with Engineer 2 on data/model validation points that can
+     block promotion.
+  Output: threat model, Semgrep baseline and security checklist.
+
+SPRINT 2 - MVP security baseline
+  1. Add Semgrep scanning to the repository workflow and triage
+     high-priority findings.
+  2. Add Trivy image/filesystem scanning and define blocking severity
+     thresholds.
+  3. Keep credentials and keys out of source code and images.
+  4. Document scan review and exception handling.
+  Output: Semgrep/Trivy checks and baseline secret handling.
+  Done when: Semgrep and Trivy run and produce reviewable reports.
+
+SPRINT 3 - Secure delivery
+  1. Add CI security gates for Semgrep and Trivy; fail on the agreed
+     critical findings.
+  2. Configure Sealed Secrets or Vault for the chosen environment.
+  3. Integrate Cosign to sign container images and/or model
+     artifacts.
+  4. Verify signatures before deployment or model promotion.
+  Output: CI security gates, secrets handling, Cosign verification.
+  Done when: mandatory failed checks block release and signatures
+  can be verified; document precisely which artifacts are signed.
+
+SPRINT 4 - Data and model controls
+  1. Integrate Cleanlab (or agreed checks) for suspicious/noisy
+     training records.
+  2. Integrate ModelScan to inspect model artifacts.
+  3. Define the policy preventing suspicious data or unsafe artifacts
+     from candidate promotion.
+  4. Test with deliberately corrupted sample data and a rejected
+     candidate.
+  Output: data/model scanning controls and rejection evidence.
+  Done when: failed data-quality or model-security checks block
+  promotion and the previous trusted model stays active.
+
+SPRINT 5 - Security under load
+  1. Run security checks against load-test and deployment
+     configuration.
+  2. Verify secrets and signing controls during redeployment and
+     scale-out.
+  3. Test the safe fallback when the forecast signal is missing,
+     stale or invalid.
+  4. Ensure an untrusted model candidate cannot be promoted during a
+     traffic incident.
+  Output: security and fail-safe evidence under load.
+
+SPRINT 6 - Final audit
+  1. Final code, container, dependency, secret and signature review.
+  2. Run the poisoning scenario: suspicious data is detected,
+     promotion is blocked, the trusted model remains active.
+  3. Verify model artifact and deployment provenance evidence.
+  4. Prepare the security report: findings, mitigations, residual
+     risks.
+  Output: final security report, poisoning test, signature evidence.
+
+18. QUALITY BAR FOR ENGINEER 3
+------------------------------
+  - Thresholds and severities are defined before gates are enforced;
+    test on controlled cases to limit false positives/negatives and
+    keep decisions explainable.
+  - A critical failure must stop deployment and keep the last
+    validated version.
+  - Security is continuous: Engineer 3 maintains the controls, but
+    each engineer fixes findings in the code/configuration they own.
+
+=====================================================================
+PART E - SHARED CONTRACTS AND FINAL ACCEPTANCE
+=====================================================================
+
+19. CROSS-TEAM CONTRACTS (OWNER)
+--------------------------------
+  Transaction event schema and producer     : Engineer 2
+  Inference API and model artifact          : Engineer 2
+  Runtime/deployment configuration          : Engineer 1
+  CI/CD and GitOps release                  : Engineer 1 (E3 sets
+                                              security policy)
+  Dataset/model quality gates               : Engineer 3
+  Drift/retraining workflow                 : Engineer 2
+  Forecast-to-scaling signal                : E2 produces, E1 integrates
+  Monitoring and demo evidence              : Engineer 1
+
+20. FINAL ACCEPTANCE CHECKLIST
+------------------------------
+  Scenario 1 (poisoning): inject suspicious/corrupted training data;
+    controls flag it; candidate blocked; verified model keeps serving.
+  Scenario 2 (drift): change legitimate patterns; drift detected;
+    retraining and evaluation run; promotion only after policy checks.
+  Scenario 3 (spike): controlled spike and/or latency disturbance;
+    forecast and scaling visible; throughput, pod count and latency
+    measured.
+  Operational handover: a reviewer can deploy the system, run
+    tests/demos, inspect dashboards, verify artifacts and roll back
+    using the documentation.
+
+=====================================================================
 END OF DOCUMENT
 =====================================================================
+
