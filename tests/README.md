@@ -28,6 +28,31 @@ External tools (terraform, helm, kubeconform, actionlint, k6, promtool, Victoria
 run in pinned Docker images defined in `tests/_lib/tools.py`. Tests marked `live` start
 containers, and all tools need Docker, so Docker must be running.
 
+## Long-running live tests
+
+Live tests start Docker containers (Compose stacks, pinned tool images, local images built from the Dockerfiles of `application/`, `models/`, `mlops/` and `security/`). They are grouped by marker (`live`) and by folder:
+
+| Group | Folder | Content |
+|---|---|---|
+| Platform | `tests/static`, `tests/stubs`, `tests/e2e` | Pinned tool images (terraform, helm, promtool and others), stub stack, real MVP stack |
+| Application | `tests/app` | Producer, inference API, forecaster images and performance scripts |
+| ML | `tests/ml` | Training, DVC, MLflow, drift, Prefect and scenario 2 and 3 scripts |
+| Security | `tests/security` | Semgrep, Trivy, Cleanlab, ModelScan, Cosign gates, scenario 1 and the audit |
+
+With a warm Docker build cache the full suite should take about 15 minutes or less. The first run builds the local images and is slower.
+
+Run a subset (Docker must be running for all of them):
+
+    python -m pytest tests -m "not live"                  # no long-running container tests
+    python -m pytest tests -m live                        # only the live tests
+    python -m pytest tests/security                       # one group
+    python -m pytest tests/ml tests/app                   # several groups
+    python -m pytest tests/e2e -m live                    # live tests of one folder
+    python -m pytest tests -k t093                        # one task by its test file name
+    python -m pytest tests/repo/test_t096_final.py        # final repository acceptance checks
+
+`tests/repo/test_t096_final.py` checks the final state: a test file per task T-046 to T-095, no `docs/evidence/runs` or tracked `reports/` file, `data/creditcard.csv` untracked and ignored, no tracked pickle-like file, Dockerfile policy for the E2 and E3 folders, `docs/CONTRACT.md` unchanged since the T-045 merge and every Proposed ADR listed in `docs/handover.md`. It needs the git history, so run it from a checkout and not from an archive.
+
 ## Host versus Docker
 
 Host tests may import only the Python standard library, pytest, PyYAML and the host-installed fastapi, uvicorn, pydantic, httpx, numpy, psycopg and scikit-learn. Install them with `pip install -r tests/requirements-app.txt` (versions pinned with `==`). Everything else (xgboost, pandas, prophet, statsmodels, evidently, prefect, mlflow, dvc, cleanlab, modelscan, semgrep, trivy, cosign, Kafka clients) runs only inside Docker:
