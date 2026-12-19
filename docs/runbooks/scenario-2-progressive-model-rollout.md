@@ -6,7 +6,7 @@ Show, from the platform side, that a new model version is rolled out progressive
 
 Dependencies on other engineers:
 
-- E2 deliverable: drift injection (a new legitimate profile in the stream), EvidentlyAI drift report, Prefect run (data, checks, training, evaluation), MLflow model version, new image or model artifact. This runbook references them and does not create them.
+- E2 deliverable: drift injection (a new legitimate profile), EvidentlyAI drift report, Prefect run (data, checks, training, evaluation), MLflow model version, new model artifact. The demo script `mlops/demo/scenario2.py` runs them and writes the evidence bundle (see Trigger). This runbook adds the platform side: the rollout of the new champion.
 - E3 deliverable: `cleanlab`, `modelscan`, `cosign-sign` and `verify` gates for the new artifact (see [gitops-release.md](gitops-release.md)).
 
 This is a demonstration on simulated data. Every step that needs a live cluster, a GitHub Actions run, ArgoCD or a Prefect run is manual. The result fields are filled only after a real run.
@@ -17,7 +17,7 @@ This is a demonstration on simulated data. Every step that needs a live cluster,
 - The `inference-api` runs as a Rollout (`rollout.enabled=true`) in `chronosml-app`. The Helm chart `infrastructure/helm/chronosml-service` creates the `Rollout` and the `AnalysisTemplate` named `chronosml-canary-health` (value `rollout.analysis.templateName`).
 - Grafana reachable (`kubectl port-forward -n chronosml-obs svc/grafana 3000:3000`), dashboard uid `chronosml-ml-lifecycle` (panel "Predictions by model_version (canary transitions)").
 - The producer sends a continuous stream during the whole run, so that the traffic exists before, during and after the change.
-- Tools: `kubectl`, the Argo Rollouts kubectl plugin, `argocd`, `curl`, `git`.
+- Tools: `kubectl`, the Argo Rollouts kubectl plugin, `argocd`, `curl`, `git`. For the trigger: Docker and Python 3 (standard library only) on the machine that runs `mlops/demo/scenario2.py`.
 - Canary rules: [gitops-release.md](gitops-release.md) and ADR-0015 (25, 50 then 100 percent, pauses of 60 s, abort when the 5xx ratio is not below 1 percent, p99 reported only).
 
 ## Steps
@@ -49,7 +49,56 @@ This is a demonstration on simulated data. Every step that needs a live cluster,
 
 ### Trigger: drift injection and Prefect run (E2 deliverable)
 
-Engineer 2 injects the new legitimate profile into the stream and runs the Prefect flow that detects drift, checks the data, trains, evaluates and registers a new model version. Use exactly the procedure E2 documents. The result handed to the platform is a new image tag or model version committed to `gitops/`.
+Engineer 2 owns the drift detection and the retraining. The script `mlops/demo/scenario2.py` (wrapper `mlops/demo/scenario2.ps1`, Windows PowerShell 5.1 compatible) runs the whole E2 part from one command and writes the evidence bundle. All data is SYNTHETIC and every number is computed during the run.
+
+What it does, in order:
+
+1. Starts one runner container (image `mlops/runner/Dockerfile`).
+2. Generates the reference dataset, a recent normal window, a seasonal window (the new legitimate profile, ADR-0017) and the retraining data (recent plus seasonal, disjoint from the reference).
+3. Ensures a champion exists: when the registry has none, the retraining flow runs on the reference data (bootstrap run) and its candidate becomes the champion version.
+4. Runs the drift flow `chronosml-drift-check` (EvidentlyAI report, reference versus the seasonal window). On drift without a data-quality alert it runs the retraining flow `chronosml-retrain`: the candidate and the champion are scored on the same test set, then data check, ModelScan, signing, verification and the approval run.
+5. The alias `champion` moves only when the evaluation criteria (`mlops/promotion/criteria.yaml`) and the approval pass. Otherwise the previous champion keeps serving.
+6. Writes the model evaluation report (`models/evaluation/report.py`, champion versus candidate) and checks the evidence with `mlops/demo/check_expected.py`.
+
+Print the commands first (nothing runs):
+
+```powershell
+.\mlops\demo\scenario2.ps1 -Mode local -DryRun
+```
+
+Local mode (SQLite MLflow, ephemeral Prefect, a pinned VictoriaMetrics container whose URL is passed to the approval as `VM_URL`; Docker only, no stack needed):
+
+```powershell
+.\mlops\demo\scenario2.ps1 -Mode local
+```
+
+```bash
+python mlops/demo/scenario2.py --mode local
+```
+
+Stack mode (MLflow, Prefect and VictoriaMetrics of the Compose stack, profile `ui`; the runner container joins the network `chronosml`):
+
+```powershell
+docker compose --profile ui up -d --wait mlflow prefect victoriametrics
+.\mlops\demo\scenario2.ps1 -Mode stack
+```
+
+Options: `-Image <tag>` reuses a built runner image, `-Id SC2-YYYYMMDD-NN` sets the test ID, `-OutputDir` changes the output folder, `-Params repo` trains with `models/training/params.yaml` instead of the small demo parameters, `-KeepWork` keeps the temporary folder (it holds a throw-away signing key, never commit it). Exit code 0: the expected-output check passed. 1: it failed (the bundle is still written). 2: tooling or usage error. In stack mode the script only uses MLflow, Prefect and VictoriaMetrics, it starts and stops no other service.
+
+The script reads its data from the files it generates. To show the new profile on the dashboards as well, run the producer with `PRODUCER_PROFILE=drift-injection` (ADR-0017, `application/producer/README.md`) while the platform steps below run.
+
+The decision is `promoted` or `rejected_by_criteria`, both are valid outcomes. The evidence goes to `reports/scenarios/SC2-YYYYMMDD-NN/` (gitignored). Check a bundle again at any time:
+
+```bash
+python mlops/demo/check_expected.py reports/scenarios/SC2-YYYYMMDD-NN
+```
+
+The expected qualitative outcomes are in `mlops/demo/expected/scenario2.expected.json`. Details of the script: [mlops/demo/README.md](../../mlops/demo/README.md).
+
+When the decision is `promoted`, the inference API must load the new champion. The file `rollout-command.txt` of the bundle repeats these commands:
+
+- Compose: `docker compose up -d --force-recreate inference-api` (the service reads `MODEL_URI=models:/chronosml-fraud@champion` at start; set `MODEL_URI` in `.env` first).
+- Kubernetes: the Platform steps below (Argo Rollouts canary).
 
 ### Expected platform behaviour
 
@@ -100,6 +149,7 @@ The new version reaches 100 percent through the canary steps, the analysis `chro
 | 4 | Analysis passed | `kubectl get analysisrun -n chronosml-app` | phase `Successful` for the AnalysisTemplate `chronosml-canary-health` |
 | 5 | Version change visible | dashboard uid `chronosml-ml-lifecycle`, `/ready` | `model_version` moved from `V_old` to the new version |
 | 6 | Zero 5xx | query of step 6 and `availability.log` | 5xx count is 0 or no data, no non-200 line while rollout runs |
+| 7 | Drift, evaluation and promotion evidence | `python mlops/demo/check_expected.py reports/scenarios/SC2-YYYYMMDD-NN` | exit code 0: drift detected, no data-quality alert, decision `promoted` or `rejected_by_criteria` with reasons, alias moved only on `promoted` |
 
 If the analysis fails, the canary is aborted and the stable revision keeps serving. Report that as the result and follow "Abort or rollback".
 
@@ -115,10 +165,10 @@ Create `docs/evidence/runs/<test-id>/` and copy the template [scenario-2-drift-r
 
 | Evidence item (template) | Owner | Source in this runbook | File in runs/<test-id>/ |
 |---|---|---|---|
-| drift report | E2 | EvidentlyAI report (Trigger, E2 deliverable) | logs/drift-report.html |
-| Prefect run | E2 | Prefect run view (Trigger, E2 deliverable) | screenshots/prefect-run.png |
-| metric comparison | E2 | old versus new model metrics (E2 deliverable) | csv/metric-comparison.csv |
-| MLflow version | E2 | MLflow registry view (E2 deliverable) | screenshots/mlflow-version.png |
+| drift report | E2 | `drift/report.html` and `drift/summary.json` of the script bundle (Trigger, E2 deliverable) | logs/drift-report.html |
+| Prefect run | E2 | `prefect.json` of the bundle (flow run ids and states), Prefect UI screenshot in stack mode | screenshots/prefect-run.png |
+| metric comparison | E2 | `metric-comparison.csv` and `evaluation.json` of the bundle (candidate and champion on the same test set) | csv/metric-comparison.csv |
+| MLflow version | E2 | `mlflow.json` of the bundle (alias and versions before and after), MLflow UI screenshot in stack mode | screenshots/mlflow-version.png |
 | deployment history | E1 | Verification 2 to 4 (ArgoCD history, rollout status, AnalysisRun), dashboard screenshot of predictions by `model_version`, 5xx query and `availability.log` | logs/deployment-history.txt |
 | artifact signature verification | E3 | log of the `verify` job (E3 deliverable) | logs/cosign-verify.txt |
 

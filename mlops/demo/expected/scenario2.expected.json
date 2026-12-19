@@ -1,0 +1,51 @@
+{
+  "schema": "chronosml-scenario2-expected/1",
+  "description": "Expected qualitative outcome of mlops/demo/scenario2.py. The data is SYNTHETIC. The file lists structure and rules only; it holds no measured value (no metric, no drift score, no version number).",
+  "synthetic_data": true,
+  "registered_model": "chronosml-fraud",
+  "alias": "champion",
+  "drift": {
+    "drift_detected": true,
+    "data_quality_alerts": 0
+  },
+  "candidate": {
+    "trained_and_evaluated": true,
+    "registered_unless_rejected_by_criteria": true,
+    "note": "The retraining pipeline evaluates the candidate before it registers it (mlops/pipeline/steps.py), so a candidate rejected by the criteria has no MLflow version. A promoted candidate is always a registered version."
+  },
+  "decision": {
+    "allowed": ["promoted", "rejected_by_criteria"],
+    "reasons_required": true,
+    "note": "promoted: the evaluation criteria and the approval passed and the alias moved. rejected_by_criteria: the candidate did not satisfy mlops/promotion/criteria.yaml and the alias stayed. blocked_by_gate (a data, model, signature or approval gate said no) and no_retraining are not expected in this demo."
+  },
+  "champion": {
+    "changes_only_when_promoted": true,
+    "promotion_requires_passed_criteria_and_approval": true
+  },
+  "comparison": {
+    "same_test_set": true,
+    "metrics": ["pr_auc", "recall", "precision"]
+  },
+  "prefect": {
+    "flow_runs_state_type": "COMPLETED"
+  },
+  "evidence_files": [
+    "scenario2.json",
+    "scenario2.md",
+    "drift/summary.json",
+    "drift/report.html",
+    "drift/report.json",
+    "drift/flow_run.json",
+    "prefect.json",
+    "metric-comparison.csv",
+    "mlflow.json",
+    "lineage.json",
+    "evaluation.json",
+    "model-evaluation/report.json",
+    "model-evaluation/report.md",
+    "rollout-command.txt"
+  ],
+  "evidence_files_when_promoted": [
+    "approval.json"
+  ]
+}

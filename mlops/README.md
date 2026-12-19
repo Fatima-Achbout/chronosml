@@ -16,7 +16,7 @@ The model lifecycle: data and model versioning, tracking, drift detection, retra
 - `pipeline`: retraining steps (prepare, check, train, evaluate, register).
 - `flows`: Prefect flows (`chronosml-retrain`, `chronosml-drift-check`) and their deployments (`prefect.yaml`).
 - `runner`: the MLOps runner image that runs the flows.
-- `demo`: scripts and data for the demo scenarios.
+- `demo`: scripts and expected outputs for the demo scenarios: scenario 2 (`scenario2.py`, drift, retraining and gated promotion, [demo/README.md](demo/README.md)) and scenario 3 (forecast lead time).
 
 The platform side (MLflow and Prefect Helm chart) is owned by Engineer 1 in `infrastructure/`.
 
@@ -105,6 +105,18 @@ docker run -d --name chronosml-worker --network chronosml -e PREFECT_API_URL=htt
 
 Activate the drift schedule in the Prefect UI (deployment `chronosml-drift-check`) once a current window is available. The default parameters of the deployments point to `/app/data/creditcard.csv` (pull it with `mlops/dvc` first) and to a window file; set the real values in the run parameters.
 
+## Scenario 2 demo script
+
+`mlops/demo/scenario2.py` (wrapper `mlops/demo/scenario2.ps1`) runs the scenario 2 cycle end to end in the runner image: bootstrap champion when the registry has none, SYNTHETIC reference and seasonal data, the drift flow, the retraining flow (candidate versus champion on the same test set, gates, approval), promotion only when criteria and approval pass, the model evaluation report, and an evidence bundle `reports/scenarios/SC2-YYYYMMDD-NN/`. `mlops/demo/check_expected.py` compares the bundle with `mlops/demo/expected/scenario2.expected.json` (exit 0 or 1).
+
+```bash
+python mlops/demo/scenario2.py --mode local --dry-run   # print the commands
+python mlops/demo/scenario2.py --mode local             # SQLite MLflow, ephemeral Prefect, pinned VictoriaMetrics
+python mlops/demo/scenario2.py --mode stack             # Compose MLflow, Prefect, VictoriaMetrics (profile ui)
+```
+
+Details, bundle layout and decisions: [demo/README.md](demo/README.md). Runbooks: [scenario 2](../docs/runbooks/scenario-2-progressive-model-rollout.md) and [demo](../docs/runbooks/demo.md).
+
 ## Evidence produced by a run
 
 For each run the operator keeps (all generated, none committed):
@@ -119,7 +131,7 @@ Fill [docs/evidence/scenario-2-drift-retraining.md](../docs/evidence/scenario-2-
 
 ## Status
 
-Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)), `mlflow/` (tracking and registration from `models/training/train.py --mlflow`: experiment `chronosml-fraud`, model `chronosml-fraud`, no alias set; see [mlflow/README.md](mlflow/README.md)), `drift/` (EvidentlyAI drift and data-quality monitor with thresholds and pushed metrics; see [drift/README.md](drift/README.md), ADR-0007 and ADR-0018), `promotion/` (criteria and evaluation), `pipeline/` (steps, registry, lineage; see [pipeline/README.md](pipeline/README.md)), `flows/` and `runner/` (the Prefect flows and the runner image, described above). The `monitoring` and `demo` folders of the layout are added by later tasks, each updating this README.
+Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)), `mlflow/` (tracking and registration from `models/training/train.py --mlflow`: experiment `chronosml-fraud`, model `chronosml-fraud`, no alias set; see [mlflow/README.md](mlflow/README.md)), `drift/` (EvidentlyAI drift and data-quality monitor with thresholds and pushed metrics; see [drift/README.md](drift/README.md), ADR-0007 and ADR-0018), `promotion/` (criteria and evaluation), `pipeline/` (steps, registry, lineage; see [pipeline/README.md](pipeline/README.md)), `flows/` and `runner/` (the Prefect flows and the runner image, described above), `demo/` (scenario 2 and scenario 3 demo scripts with expected outputs). The `monitoring` folder of the layout is described in its own README.
 
 ## Tests
 

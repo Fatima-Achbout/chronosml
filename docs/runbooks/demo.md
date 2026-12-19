@@ -12,7 +12,7 @@ Bring the ChronosML demonstration environment back to a known clean state, then 
 - Kind target: the SealedSecrets under `gitops/secrets/` are committed and pushed ([secrets.md](secrets.md)), and the repository URL in `gitops/argocd/` is set (ADR-0008).
 - Scenario prerequisites:
   - Scenario 1 needs the Engineer 3 gates (`security/` is an E3 deliverable: data and model checks, signing) and the Engineer 2 retraining pipeline (Prefect flow, MLflow, `mlops/` E2 deliverable).
-  - Scenario 2 needs the Engineer 2 drift detection and retraining (`mlops/` E2 deliverable).
+  - Scenario 2 needs Docker and Python 3 (standard library) for `mlops/demo/scenario2.ps1` (drift detection, retraining, gated promotion: Engineer 2 code in `mlops/`, runner image `mlops/runner/Dockerfile`). Its stack mode needs the Compose services of the profile `ui`. The progressive rollout of the new champion needs the Kind target.
   - Scenario 3 uses the tooling of this repository: KEDA, k6 and the capture script. It needs the Kind target.
 - Resources: 16 GB RAM recommended. Run the Compose and the Kind targets one at a time.
 
@@ -59,10 +59,26 @@ Reset before each scenario so the runs do not influence each other. For each run
 | Order | Scenario | Needs | Runbook | Evidence template |
 |---|---|---|---|---|
 | 1 | Scenario 1: block a model built from poisoned data | Healthy model serving, E3 gates, E2 pipeline | No dedicated E1 runbook: follow the steps in the evidence template, using [inspect.md](inspect.md) to check the active model | [scenario-1-poisoned-data.md](../evidence/scenario-1-poisoned-data.md) |
-| 2 | Scenario 2: drift detection and retraining | Simulated stream, E2 drift and retraining | No dedicated E1 runbook: follow the steps in the evidence template, using [upgrade-rollback.md](upgrade-rollback.md) for the progressive rollout | [scenario-2-drift-retraining.md](../evidence/scenario-2-drift-retraining.md) |
+| 2 | Scenario 2: drift detection and retraining | Docker (local mode) or the Compose stack with profile `ui` (stack mode); Kind target for the canary rollout | [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md), script `mlops/demo/scenario2.ps1`; rollback with [upgrade-rollback.md](upgrade-rollback.md) | [scenario-2-drift-retraining.md](../evidence/scenario-2-drift-retraining.md) |
 | 3 | Scenario 3: overload forecast and proactive autoscaling | Kind target, KEDA, forecaster, k6 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md), with [load-tests.md](load-tests.md) | [scenario-3-predictive-scaling.md](../evidence/scenario-3-predictive-scaling.md) |
 
 Optional resilience run after scenario 3: [chaos.md](chaos.md), test namespace only.
+
+Scenario 2 commands (SYNTHETIC data, every number computed during the run, evidence in `reports/scenarios/SC2-YYYYMMDD-NN/`):
+
+```powershell
+# print the commands, run nothing
+.\mlops\demo\scenario2.ps1 -Mode local -DryRun
+# local mode: SQLite MLflow, ephemeral Prefect, a pinned VictoriaMetrics container (Docker only)
+.\mlops\demo\scenario2.ps1 -Mode local
+# stack mode: MLflow, Prefect and VictoriaMetrics of the Compose stack (profile ui)
+docker compose --profile ui up -d --wait mlflow prefect victoriametrics
+.\mlops\demo\scenario2.ps1 -Mode stack
+# check the evidence of a run again
+python mlops/demo/check_expected.py reports/scenarios/SC2-YYYYMMDD-NN
+```
+
+The exit code is 0 when the evidence matches `mlops/demo/expected/scenario2.expected.json`. When the decision is `promoted`, roll the inference API onto the new champion with `docker compose up -d --force-recreate inference-api` (Compose) or the Argo Rollouts procedure of [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md) (Kind).
 
 ### 4. Time budget
 
