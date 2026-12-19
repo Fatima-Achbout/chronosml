@@ -556,7 +556,9 @@ def test_live_promtool_checks_and_unit_tests_pass_in_the_pinned_image():
     res = docker_run("promtool", ["check", "rules", "/repo/observability/alerts/chronosml-rules.yml"],
                      entrypoint="promtool", timeout=300)
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "12 rules found" in res.stdout + res.stderr
+    expected = sum(len(g["rules"]) for g in yaml.safe_load(RULES.read_text(encoding="utf-8"))["groups"])
+    assert expected > 0
+    assert "%d rules found" % expected in res.stdout + res.stderr
     res = docker_run("promtool", ["test", "rules", "/repo/observability/alerts/tests/chronosml-rules.test.yml"],
                      entrypoint="promtool", timeout=300)
     assert res.returncode == 0, res.stdout + res.stderr

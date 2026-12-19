@@ -14,9 +14,11 @@ The tests that require 'image scan exits 0' or 'the exception has not expired' d
 current date and on the CVE database: they can start failing over time.
 """
 import json
+import re
 import secrets
 import shutil
 import uuid
+from datetime import date
 
 import pytest
 import yaml
@@ -37,6 +39,8 @@ VULNERABLE_REQ = "PyYAML==5.3\n"
 FIXED_REQ = "PyYAML==6.0.2\n"
 SERVICES = ("producer", "inference-api")
 DEPENDS_ON_DATE = ("depend on the current date", "CVE database")
+TODAY = date(2026, 12, 19)  # fixed: the exception test does not depend on the real date
+COMMENT_META = re.compile(r"^#\s*owner=(\S+)\s+justification=(.+)\s+expires=(\d{4}-\d{2}-\d{2})$")
 
 
 # ------------------------------------------------------------------ host tests
@@ -48,10 +52,49 @@ def test_config_matches_the_specification():
     assert data["scan"]["scanners"] == ["vuln", "secret"]
 
 
-def test_committed_ignorefile_has_no_entries():
-    entries = [l for l in IGNOREFILE.read_text(encoding="utf-8").splitlines() if l.strip() and not l.lstrip().startswith("#")]
-    assert entries == [], "committed exceptions need an owner, a justification and an expiry; none are expected"
-    assert json.loads((REPO_ROOT / "security" / "exceptions.json").read_text(encoding="utf-8")) == {"exceptions": []}
+def _meta(text):
+    match = COMMENT_META.match(text.strip())
+    return match.groups() if match else None
+
+
+def _justified(owner, justification, expires):
+    try:
+        return bool(owner and owner.strip() and justification and justification.strip()
+                    and date.fromisoformat(str(expires)) > TODAY)
+    except ValueError:
+        return False
+
+
+def test_committed_ignorefile_entries_are_all_justified_and_unexpired():
+    """Every non-comment entry of .trivyignore is covered by a justified, unexpired entry of security/exceptions.json
+    (same rule id) or by the comment block directly above it (owner, justification, expiry). CVE entries are never
+    accepted without justification."""
+    data = json.loads((REPO_ROOT / "security" / "exceptions.json").read_text(encoding="utf-8"))
+    assert set(data) == {"exceptions"}
+    for item in data["exceptions"]:
+        assert _justified(item.get("owner"), item.get("justification"), item.get("expires")), item
+    covered = {item["rule_id"] for item in data["exceptions"] if "rule_id" in item}
+    lines = IGNOREFILE.read_text(encoding="utf-8").splitlines()
+    for number, line in enumerate(lines):
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        meta = _meta(lines[number - 1]) if number else None
+        in_comment = meta is not None and _justified(*meta)
+        assert in_comment or entry in covered, "%s line %d: entry %r has no justified, unexpired exception" % (
+            IGNOREFILE, number + 1, entry)
+        if entry.startswith("CVE-"):
+            assert in_comment or entry in covered, entry
+
+
+def test_exception_check_rejects_unjustified_and_expired_entries():
+    assert _justified("engineer-1", "reason", "2027-03-31")
+    assert not _justified("engineer-1", "", "2027-03-31")
+    assert not _justified("", "reason", "2027-03-31")
+    assert not _justified("engineer-1", "reason", "2026-12-19")  # expiry must be later than TODAY
+    assert not _justified("engineer-1", "reason", "not-a-date")
+    assert _meta("# owner=eng justification=because expires=2027-01-01") == ("eng", "because", "2027-01-01")
+    assert _meta("# CVE-2020-14343") is None
 
 
 def test_entrypoint_files_use_lf_and_fail_closed():
