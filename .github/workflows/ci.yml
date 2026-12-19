@@ -28,15 +28,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install test dependencies
-        run: pip install -r tests/requirements-dev.txt
-      - name: Repository, static and stub tests
-        run: python -m pytest tests/repo tests/static tests/stubs
       - name: Install Engineer 2 and 3 host test dependencies
         run: pip install -r tests/requirements-app.txt
+      - name: Repository, static and stub tests
+        run: python -m pytest tests/repo tests/static tests/stubs
       - name: Engineer 2 and 3 host tests (not live)
         run: python -m pytest tests/app tests/ml tests/security -m "not live"
       - name: Engineer 2 tests (only if application/ has tests)
