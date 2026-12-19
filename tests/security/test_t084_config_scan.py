@@ -518,9 +518,11 @@ def _trivy_report(path, root):
     return path
 
 
-def test_trivy_high_and_critical_block_and_can_be_excepted(tmp_path, capsys):
+@pytest.mark.parametrize("secret_id", ["DS031", "DS-0031"])
+def test_trivy_high_and_critical_block_and_can_be_excepted(tmp_path, capsys, secret_id):
     root = make_config(tmp_path)
     report = _trivy_report(tmp_path / "trivy.json", str(root / "stage").replace("\\", "/"))
+    report.write_text(report.read_text(encoding="utf-8").replace("DS031", secret_id), encoding="utf-8")
     code, out = scan(root, capsys, trivy=[report])
     assert code == 1, out
     assert "[KSV999]" in out and "[KSV997]" in out and "[DS031]" in out

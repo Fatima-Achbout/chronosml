@@ -575,6 +575,11 @@ def trivy_findings(report_file, root):
             severity = str(item.get("Severity", "")).upper()
             if severity not in BLOCKING_SEVERITIES or item.get("Status", "FAIL") != "FAIL":
                 continue
+            # Trivy 0.77 changed the spelling of these two existing policy IDs.
+            # Preserve the same resource, expiry and empty-value checks.
+            aliases = {"KSV-0014": "KSV014", "DS-0031": "DS031"}
+            if item.get("ID") in aliases:
+                item = dict(item, ID=aliases[item["ID"]])
             meta = item.get("CauseMetadata") or {}
             message = " ".join(str(item.get("Message") or item.get("Title", "")).split())
             line = meta.get("StartLine")
