@@ -160,6 +160,8 @@ def test_detect_changes_script_is_lf_and_uses_git_diff():
     text = data.decode("utf-8")
     assert "git diff --name-only" in text
     assert "(data|models|mlops)/" in text
+    for trigger in ("cleanlab_check", "cleanlab/", "modelscan/", "policy/"):
+        assert trigger in text, trigger
 
 
 # ------------------------------------------------------- update_image_tag.py
