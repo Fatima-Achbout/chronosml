@@ -15,6 +15,7 @@ COPY training/requirements.txt .
 RUN pip install -r requirements.txt
 COPY artifact/chronosml_artifact.py ./
 COPY training/train.py training/tracking.py training/metrics.py training/evaluate.py training/params.yaml training/params.fixture.yaml ./
+COPY evaluation/report.py ./
 
 USER 10001
 ENTRYPOINT ["python", "/app/train.py"]

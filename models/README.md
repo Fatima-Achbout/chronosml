@@ -16,6 +16,15 @@ Model code and metadata for the XGBoost fraud classifier. Training and evaluatio
   - `metrics.py`: pure numpy / scikit-learn metric functions (precision, recall, F1 at threshold 0.5, PR-AUC, ROC-AUC, confusion matrix).
   - `params.yaml`: default parameters (`max_depth`, `eta`, `n_estimators`, `scale_pos_weight: auto` = negatives / positives, `eval_metric: aucpr`, `tree_method: hist`, `nthread: 1`). `params.fixture.yaml`: tiny parameters for the test fixture.
 
+- `evaluation/`: model evaluation report on the agreed test set (the held-out split of `data/prepare.py`, seed 42, of the DVC-versioned dataset).
+  - `report.py` (`models/evaluation/report.py`): `python report.py --model <champion dir> [--candidate <candidate dir>] --test test.csv [--threshold 0.5] [--id ID] [--data-version V] [--out-root reports/model-eval]` writes `reports/model-eval/<ID>/report.json` and `report.md`: confusion matrix, precision, recall, F1, PR-AUC, ROC-AUC, Brier score, precision at fixed recall, threshold sweep 0.1 to 0.9, class balance, accuracy next to the majority-class baseline, model version, sha256 and `data_version`, and the champion/candidate comparison when two models are given. The header states that the data is synthetic and that no real-world claim is made. It exits 1 with a reason on missing or invalid input.
+  - `REPORT_TEMPLATE.md`: documents the sections and JSON keys (no measurements).
+  - Run in the training image (it provides numpy, scikit-learn and xgboost; `report.py` is copied to `/app/report.py`):
+
+    ```powershell
+    docker run --rm -v "${PWD}/reports/baseline:/work" --entrypoint python chronosml-trainer:local /app/report.py --model /work/model --test /work/test.csv --id baseline --out-root /work/model-eval
+    ```
+
 Committed smoke-test model: [tests/fixtures/model/](../tests/fixtures/model/) (regeneration in [tests/fixtures/README.md](../tests/fixtures/README.md)). Its metrics are meaningless.
 
 ## train.py options
