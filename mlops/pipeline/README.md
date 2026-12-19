@@ -24,7 +24,7 @@ Owner: Engineer 2. Implements project.txt section 14 Sprint 4 tasks 3 to 5. All 
 | `scan_model` | `run-gate.sh modelscan --model <dir>` |
 | `sign` | `run-gate.sh cosign-sign --model <dir>` |
 | `verify` | `run-gate.sh verify --model <dir>`; exit code and report sha256 recorded; sets `chronosml.gate.signature` |
-| `request_approval` | `python security/policy/approve.py ...` (E3, T-077). Interface only here; exit code 0 approves, anything else blocks |
+| `request_approval` | `python security/policy/approve.py ...` (E3, T-077). Interface only here; exit code 0 approves, anything else blocks. Passes `--vm-url={vm_url}` (env `VM_URL` of the pipeline process) and `--rollback={rollback}` (config key `rollback`, default false) for the incident freeze of [ADR-0019](../../docs/decisions/0019-promotion-freeze-during-incident.md): without `VM_URL`, or while an incident alert fires, a new candidate is denied |
 | `promote` | moves the alias `champion` only when evaluation passed AND approval exited 0; records the previous champion in `chronosml.previous_champion` |
 
 ## Failure rule

@@ -98,6 +98,8 @@ class PipelineRun:
                 "approval_record": str(self.work / "approval.json"), "candidate_version": "",
                 "run_id": run_id, "generated_at": _now(self.clock),
                 "lineage": str(self.work / "lineage.json"), "data_version": str(dataset_version or ""),
+                "vm_url": os.environ.get("VM_URL", "").strip(),
+                "rollback": "true" if config.get("rollback") is True else "false",
             }
             self.ctx = st.Context(root=self.root, config=config, runner=runner, registry=registry, record=record,
                                   values=values, work_dir=self.work, promotion=promotion, criteria=criteria)

@@ -75,12 +75,14 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0016 | [Model promotion tag and alias conventions](decisions/0016-model-promotion-conventions.md) | Proposed |
 | ADR-0017 | [Producer traffic profile and rate schedule variables](decisions/0017-producer-traffic-profile.md) | Proposed |
 | ADR-0018 | [ML lifecycle metrics pushed by the drift monitor](decisions/0018-ml-lifecycle-metrics.md) | Proposed |
+| ADR-0019 | [Promotion freeze during an incident](decisions/0019-promotion-freeze-during-incident.md) | Proposed |
 
 ### Contract pull requests needed
 
 - ADR-0011 (chaos test namespace `chronosml-test`): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
 - ADR-0012 (alert evaluation with vmalert): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
 - ADR-0017 (producer variables `PRODUCER_PROFILE` and `PRODUCER_RATE_SCHEDULE`): needs a pull request to `docs/CONTRACT.md` section 3 approved by all three engineers.
+- ADR-0019 (env variables `VM_URL` and `CHRONOSML_PROMOTION_FREEZE` read by `security/policy/approve.py`): needs a pull request to `docs/CONTRACT.md` section 3 approved by all three engineers.
 - ADR-0018 (drift metrics `chronosml_drift_*` and `chronosml_data_quality_alerts`, pushed by `mlops/drift`): needs a pull request to `docs/CONTRACT.md` section 4 approved by all three engineers; E1 then adds dashboard panels and alert rules.
 
 ### Missing Engineer 2 and Engineer 3 deliverables

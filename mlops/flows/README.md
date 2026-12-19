@@ -13,6 +13,8 @@ Owner: Engineer 2. Prefect flows of the retraining cycle (project.txt section 14
 
 Parameters: `data_path`, `data_version` (label recorded in the lineage until the split exists, for example a DVC revision), `seed`, `tracking_uri` (default: `MLFLOW_TRACKING_URI`), `cosign_mode` (`keyless` or `key`), `cosign_key`, `cosign_public_key`, `params_path`, `output_dir`, `approval_policy`, `artifact_root`, `root`.
 
+The `request_approval` task reads env `VM_URL` (VictoriaMetrics) for the incident freeze of [ADR-0019](../../docs/decisions/0019-promotion-freeze-during-incident.md): set it in the worker environment, otherwise every candidate is denied with `incident check unavailable`. The retraining flow always promotes a new candidate (`rollback` false), so it is frozen while an incident alert fires or `CHRONOSML_PROMOTION_FREEZE=true`.
+
 Task per step, in order: `prepare_clean_data`, `validate_data`, `train`, `evaluate`, `register_candidate`, `scan_model`, `sign`, `verify`, `request_approval`, `promote`.
 
 | Step kind | Retries | Why |
