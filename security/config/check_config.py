@@ -10,7 +10,7 @@ Checks (rule ids in brackets, each violation names rule, file, resource and a sp
     every pod:    [k8s-privileged] [k8s-host-path] [k8s-host-namespace] [k8s-limits] [k8s-image-pin]
     custom pods:  [k8s-non-root] [k8s-read-only-root] [k8s-privilege-escalation] [k8s-capabilities]
                   (custom = producer, inference-api, forecaster, mlflow or an image named chronosml-*)
-    secrets:      [k8s-secret-literal] [k8s-secret-ref] [k8s-secret-object] [k8s-secret-url]
+    secret rules: [k8s-secret-literal] [k8s-secret-ref] [k8s-secret-object] [k8s-secret-url]
   Compose files (--compose; the first file is the base file, the others are overrides)
                   [compose-port-binding] [compose-secret-literal] [compose-secret-url] [compose-privileged]
                   [compose-host-mount] [compose-image-pin] and, base file only, [compose-limits]

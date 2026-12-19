@@ -16,10 +16,12 @@ tmp_path (nothing is committed). The run directory is consistent and local, in t
 Nothing here is a measurement and nothing claims real-world security or performance.
 """
 import hashlib
+import http.server
 import json
 import re
 import secrets
 import shutil
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,6 +48,7 @@ IMAGE_REF = "ghcr.io/example/chronosml-producer@sha256:" + "ab" * 32
 collect = load_module(PROV_DIR / "collect.py", "t092_collect")
 verify = load_module(PROV_DIR / "verify.py", "t092_verify")
 approve = load_module(REPO_ROOT / "security" / "policy" / "approve.py", "t092_approve")
+t077 = load_module(REPO_ROOT / "tests" / "security" / "test_t077_promotion_policy.py", "t092_t077_world")
 
 
 # ================================================================== run directory builders
@@ -81,7 +84,7 @@ def make_inputs(root):
     return {"data_md5": data_md5, "data_sha": data_sha, "model_sha": model_sha}
 
 
-def finish_run(root, tmp, extra_lineage=None):
+def finish_run(root, tmp, extra_lineage=None, vm_url=None):
     """lineage.json from the gate reports on disk, then the real approve.py -> approval.json."""
     reports = root / "reports"
     steps = [{"name": step, "status": "passed", "exit_code": 0,
@@ -97,9 +100,21 @@ def finish_run(root, tmp, extra_lineage=None):
     policy["signature"]["allowed_modes"] = ["key"]  # key mode is the local and test mode (SIGNING.md)
     policy_path = tmp / "policy-key.yaml"
     _write(policy_path, yaml.safe_dump(policy))
-    code = approve.main(["--candidate-dir", str(root / "model"), "--lineage", str(root / "lineage.json"),
-                         "--reports-dir", str(reports), "--policy", str(policy_path),
-                         "--out", str(root / "approval.json")], now=datetime.now(timezone.utc))
+    # T-087 (ADR-0019): the approval needs the incident check. Host tests use a fake VictoriaMetrics with no
+    # firing alert; live tests pass the URL of the pinned victoriametrics image.
+    server = None
+    if vm_url is None:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), t077._NoAlertsHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        vm_url = "http://127.0.0.1:%d" % server.server_address[1]
+    try:
+        code = approve.main(["--candidate-dir", str(root / "model"), "--lineage", str(root / "lineage.json"),
+                             "--reports-dir", str(reports), "--policy", str(policy_path),
+                             "--vm-url", vm_url, "--out", str(root / "approval.json")], now=datetime.now(timezone.utc))
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
     assert code == 0, (root / "approval.txt").read_text(encoding="utf-8")
 
 
@@ -490,7 +505,19 @@ def keys(prov_image, tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def live(prov_image, keys, tmp_path_factory):
+def vm_url():
+    """The pinned VictoriaMetrics image (no firing alert) for the incident check of the approval (ADR-0019)."""
+    require_docker()
+    port = images.free_port()
+    name = "chronosml-test-vm-" + uuid.uuid4().hex[:10]
+    with images.container(PINNED_IMAGES["victoriametrics"], name=name, ports={8428: port}):
+        base = "http://127.0.0.1:%d" % port
+        images.wait_http(base + "/health", timeout=120)
+        yield base
+
+
+@pytest.fixture(scope="module")
+def live(prov_image, keys, vm_url, tmp_path_factory):
     """Consistent run directory: real signing and verification gates, real approval, then collect (exit 0)."""
     base = tmp_path_factory.mktemp("t092live")
     work = base / "work"
@@ -506,7 +533,7 @@ def live(prov_image, keys, tmp_path_factory):
     code, out = _in_container(prov_image, work, ["bash", gate, "verify", "--model", "/work/run/model"],
                               keys["main"], keys["password"], env=env)
     assert code == 0, out
-    finish_run(root, base)
+    finish_run(root, base, vm_url=vm_url)
     _open_tree(work)
     code, out = _in_container(prov_image, work, ["python", "/repo/security/provenance/collect.py", "--root", "/work/run",
                                                   "--dataset", "/work/run/data/dataset.csv"], keys["main"], keys["password"])
