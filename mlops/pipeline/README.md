@@ -10,7 +10,7 @@ Owner: Engineer 2. Implements project.txt section 14 Sprint 4 tasks 3 to 5. All 
 | `steps.py` | The ten steps, the `Context`, the default runner `run_command` (no shell) |
 | `registry.py` | `Registry` interface, `MlflowRegistry` (MLflow client created lazily) and `InMemoryRegistry` (tests). Tags and alias follow [ADR-0016](../../docs/decisions/0016-model-promotion-conventions.md) |
 | `lineage.py` | `LineageRecord`, written as `lineage.json` and as an MLflow artifact |
-| `pipeline.py` | `load_config` and `run_pipeline(root, config, registry, runner=...)`; the Prefect flow of a later task calls it |
+| `pipeline.py` | `load_config` and `run_pipeline(root, config, registry, runner=...)`; the Prefect flows of [../flows](../flows/README.md) call it, one task per step (`PipelineRun`) |
 
 ## Steps (in order)
 

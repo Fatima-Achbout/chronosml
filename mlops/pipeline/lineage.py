@@ -24,6 +24,18 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+def md5_file(path):
+    """md5 hex of a file (the DVC md5 convention, an identifier and not a security check), or None."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    digest = hashlib.md5(usedforsecurity=False)
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def dvc_md5(dvc_file):
     """md5 of the first output of a .dvc file (the DVC data version), or None when unreadable."""
     try:

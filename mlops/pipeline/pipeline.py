@@ -1,7 +1,10 @@
 """Run the retraining pipeline steps in order and write the lineage record.
 
-Usage from Python (the Prefect flow of a later task wraps this function):
-    run_pipeline(root, config, registry, runner=run_command)
+Two ways to run it:
+    run_pipeline(root, config, registry, runner=run_command)      all steps in one call
+    run = PipelineRun(root, config, registry, runner=...)         step by step, used by the Prefect
+    run.run_step(name) / run.execute(name) + run.record_result()   flows (mlops/flows) to wrap each step
+    run.finish()                                                    in a task
 Any failed step stops the later steps (recorded as skipped) and the alias champion is not moved
 (CONTRACT section 7). All data is SYNTHETIC.
 """
@@ -46,74 +49,107 @@ def _now(clock):
     return clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+class PipelineRun:
+    """One pipeline run. Setup problems are recorded and make every step fail closed (skipped)."""
+
+    def __init__(self, root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None):
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.root = Path(root)
+        self.registry = registry
+        run_id = run_id or uuid.uuid4().hex
+        paths = config["paths"]
+        self.work = self.root / paths["work_dir"] / run_id
+        dataset = self.root / paths["dataset"]
+        record = LineageRecord(run_id=run_id, started_at=_now(self.clock))
+        record.git_sha = git_sha or os.environ.get("GIT_SHA", "").strip() or None
+        record.data_path = str(paths["dataset"])
+        # Until the split exists the data version is the one of the dataset (DVC md5 or the label given
+        # by the caller); prepare_clean_data then replaces it by the hashes of the training split.
+        dataset_version = config.get("dataset_version") or dvc_md5(self.root / paths["dvc_file"])
+        record.data_version = dataset_version
+        record.data_sha256 = sha256_file(dataset)
+        record.params = load_params(self.root / paths["params"])
+        record.params["seed"] = config.get("seed", 42)
+        record.params["dataset_path"] = str(paths["dataset"])
+        record.params["dataset_version"] = dataset_version
+        record.params["dataset_sha256"] = record.data_sha256
+        self.record = record
+        self.reasons = []
+        self.ctx = None
+        self.failed = False
+        try:
+            promotion = st.load_promotion_evaluate(self.root)
+            criteria = promotion.load_criteria(self.root / paths["criteria"])
+            values = {
+                "dataset": str(dataset), "split_dir": str(self.work / "data"),
+                "train_csv": str(self.work / "data" / "train.csv"), "test_csv": str(self.work / "data" / "test.csv"),
+                "model_dir": str(self.work / "model"), "champion_dir": str(self.work / "champion"),
+                "params": str(self.root / paths["params"]), "seed": str(config.get("seed", 42)),
+                "threshold": str(criteria["threshold"]), "evaluation_report": str(self.work / "evaluation.json"),
+                "approval_record": str(self.work / "approval.json"), "candidate_version": "",
+                "run_id": run_id, "generated_at": _now(self.clock),
+                "lineage": str(self.work / "lineage.json"), "data_version": str(dataset_version or ""),
+            }
+            self.ctx = st.Context(root=self.root, config=config, runner=runner, registry=registry, record=record,
+                                  values=values, work_dir=self.work, promotion=promotion, criteria=criteria)
+        except Exception as exc:  # unreadable criteria: nothing can be evaluated, fail closed
+            self.reasons.append("pipeline setup failed: %s" % exc)
+        try:
+            record.champion_before = registry.champion_version()
+        except Exception as exc:  # the evaluate step reads it again and fails closed
+            self.reasons.append("cannot read the champion before the run: %s" % exc)
+        self.failed = self.ctx is None
+
+    def execute(self, name):
+        """Run one step and return its StepResult without recording it (fail closed on any error)."""
+        try:
+            return st.STEP_FUNCTIONS[name](self.ctx)
+        except Exception as exc:  # fail closed: any unexpected error stops the pipeline
+            return st.StepResult(name, st.FAILED, None, None, "%s: %s" % (type(exc).__name__, exc))
+
+    def record_result(self, name, result):
+        """Record a step result; a failure stops the later steps and rejects the candidate."""
+        self.record.add_step(name, result.status, result.exit_code, result.report_sha256, result.reason)
+        if not result.ok:
+            self.failed = True
+            self.reasons.append("%s: %s" % (name, result.reason))
+            _reject(self.ctx, self.record, self.reasons)
+
+    def skip(self, name):
+        self.record.add_step(name, st.SKIPPED, reason="an earlier step failed")
+
+    def run_step(self, name):
+        if self.failed:
+            self.skip(name)
+            return None
+        result = self.execute(name)
+        self.record_result(name, result)
+        return result
+
+    def finish(self):
+        """Decide, store lineage.json (and the MLflow artifact) and return the LineageRecord."""
+        record = self.record
+        promoted = not self.failed
+        try:
+            record.champion_after = self.registry.champion_version()
+        except Exception as exc:
+            record.champion_after = None
+            self.reasons.append("cannot read the champion after the run: %s" % exc)
+            promoted = False
+        record.status = "promoted" if promoted else "failed"
+        record.decision = "promote" if promoted else "keep_champion"
+        record.reasons = self.reasons if not promoted else ["all steps passed"]
+        record.finished_at = _now(self.clock)
+        _store(record, self.work, self.registry)
+        return record
+
+
 def run_pipeline(root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None):
     """Run every step; return the LineageRecord (also written to <work_dir>/<run_id>/lineage.json)."""
-    clock = clock or (lambda: datetime.now(timezone.utc))
-    root = Path(root)
-    run_id = run_id or uuid.uuid4().hex
-    paths = config["paths"]
-    work = root / paths["work_dir"] / run_id
-    dataset = root / paths["dataset"]
-    record = LineageRecord(run_id=run_id, started_at=_now(clock))
-    record.git_sha = git_sha or os.environ.get("GIT_SHA", "").strip() or None
-    record.data_path = str(paths["dataset"])
-    record.data_version = dvc_md5(root / paths["dvc_file"])
-    record.data_sha256 = sha256_file(dataset)
-    record.params = load_params(root / paths["params"])
-    record.params["seed"] = config.get("seed", 42)
-
-    reasons = []
-    ctx = None
-    try:
-        promotion = st.load_promotion_evaluate(root)
-        criteria = promotion.load_criteria(root / paths["criteria"])
-        values = {
-            "dataset": str(dataset), "split_dir": str(work / "data"),
-            "train_csv": str(work / "data" / "train.csv"), "test_csv": str(work / "data" / "test.csv"),
-            "model_dir": str(work / "model"), "champion_dir": str(work / "champion"),
-            "params": str(root / paths["params"]), "seed": str(config.get("seed", 42)),
-            "threshold": str(criteria["threshold"]), "evaluation_report": str(work / "evaluation.json"),
-            "approval_record": str(work / "approval.json"), "candidate_version": "",
-            "run_id": run_id, "generated_at": _now(clock),
-        }
-        ctx = st.Context(root=root, config=config, runner=runner, registry=registry, record=record,
-                         values=values, work_dir=work, promotion=promotion, criteria=criteria)
-    except Exception as exc:  # unreadable criteria: nothing can be evaluated, fail closed
-        reasons.append("pipeline setup failed: %s" % exc)
-
-    try:
-        record.champion_before = registry.champion_version()
-    except Exception as exc:  # the evaluate step reads it again and fails closed
-        reasons.append("cannot read the champion before the run: %s" % exc)
-
-    failed = ctx is None
+    run = PipelineRun(root, config, registry, runner=runner, clock=clock, run_id=run_id, git_sha=git_sha)
     for name in st.STEP_NAMES:
-        if failed:
-            record.add_step(name, st.SKIPPED, reason="an earlier step failed")
-            continue
-        try:
-            result = st.STEP_FUNCTIONS[name](ctx)
-        except Exception as exc:  # fail closed: any unexpected error stops the pipeline
-            result = st.StepResult(name, st.FAILED, None, None, "%s: %s" % (type(exc).__name__, exc))
-        record.add_step(name, result.status, result.exit_code, result.report_sha256, result.reason)
-        if not result.ok:
-            failed = True
-            reasons.append("%s: %s" % (name, result.reason))
-            _reject(ctx, record, reasons)
-
-    promoted = not failed
-    try:
-        record.champion_after = registry.champion_version()
-    except Exception as exc:
-        record.champion_after = None
-        reasons.append("cannot read the champion after the run: %s" % exc)
-        promoted = False
-    record.status = "promoted" if promoted else "failed"
-    record.decision = "promote" if promoted else "keep_champion"
-    record.reasons = reasons if not promoted else ["all steps passed"]
-    record.finished_at = _now(clock)
-    _store(record, work, registry)
-    return record
+        run.run_step(name)
+    return run.finish()
 
 
 def _reject(ctx, record, reasons):

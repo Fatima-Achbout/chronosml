@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import registry as reg
-from .lineage import sha256_file
+from .lineage import md5_file, sha256_file
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 STEP_NAMES = ("prepare_clean_data", "validate_data", "train", "evaluate", "register_candidate",
@@ -29,12 +29,12 @@ class CommandResult:
     stderr: str = ""
 
 
-def run_command(argv, cwd=None, timeout=None):
-    """Default runner: run an argv list without a shell."""
+def run_command(argv, cwd=None, timeout=None, env=None):
+    """Default runner: run an argv list without a shell. `env` (a full environment) is optional."""
     check_argv(argv)
     try:
         done = subprocess.run(argv, cwd=cwd, shell=False, capture_output=True, text=True,
-                              timeout=timeout, check=False)
+                              timeout=timeout, check=False, env=env)
     except OSError as exc:
         return CommandResult(127, "", "command not found or not executable: %s" % exc)
     except subprocess.TimeoutExpired:
@@ -112,8 +112,8 @@ def _gate_tags(name, status, sha):
     return tags
 
 
-def _fail(name, reason, exit_code=None, sha=None):
-    return StepResult(name, FAILED, exit_code, sha, reason)
+def _fail(name, reason, exit_code=None, sha=None, transient=False):
+    return StepResult(name, FAILED, exit_code, sha, reason, transient)
 
 
 @dataclass
@@ -123,6 +123,9 @@ class StepResult:
     exit_code: int = None
     report_sha256: str = None
     reason: str = None
+    # True when the failure came from the registry (infrastructure), not from a gate or a rule.
+    # Only such failures may be retried by the Prefect flow (mlops/flows/retrain_flow.py).
+    transient: bool = False
 
     @property
     def ok(self):
@@ -162,9 +165,21 @@ def _gate_step(ctx, name, report_key):
 
 
 def prepare_clean_data(ctx):
-    """Validate and split the dataset with data/prepare.py."""
-    return _command_step(ctx, "prepare_clean_data", "prepare",
-                         [ctx.values["train_csv"], ctx.values["test_csv"]])
+    """Validate and split the dataset with data/prepare.py.
+
+    The training split is the data the model learns from, so after a successful split the lineage
+    identifies it: data_version = md5 and data_sha256 = sha256 of train.csv. These are the hashes the
+    cleanlab gate reports for the same file (security/policy/approve.py compares them) and the value
+    passed to train.py --data-version. The dataset itself stays in params (dataset_*).
+    """
+    result = _command_step(ctx, "prepare_clean_data", "prepare",
+                           [ctx.values["train_csv"], ctx.values["test_csv"]])
+    if result.ok:
+        train_csv = ctx.values["train_csv"]
+        ctx.record.data_version = md5_file(train_csv)
+        ctx.record.data_sha256 = sha256_file(train_csv)
+        ctx.values["data_version"] = ctx.record.data_version
+    return result
 
 
 def validate_data(ctx):
@@ -215,7 +230,7 @@ def evaluate(ctx):
     except (StepError, reg.RegistryError) as exc:
         ctx.evaluation_passed = False
         ctx.tag_gate("evaluation", FAILED, None)
-        return _fail(name, str(exc))
+        return _fail(name, str(exc), transient=isinstance(exc, reg.RegistryError))
     sha = sha256_file(report)
     ctx.evaluation_passed = outcome.passed
     ctx.tag_gate("evaluation", PASSED if outcome.passed else FAILED, sha)
@@ -228,13 +243,16 @@ def register_candidate(ctx):
     """Register the artifact as a candidate version (tag chronosml.stage=candidate, no alias)."""
     name = "register_candidate"
     try:
-        version = ctx.registry.register(ctx.values["model_dir"], {"run_id": ctx.record.run_id})
-        ctx.record.candidate_version = str(version)
-        ctx.values["candidate_version"] = str(version)
+        # A retry after a partial failure reuses the version already created (no duplicate version).
+        version = ctx.record.candidate_version
+        if version is None:
+            version = ctx.registry.register(ctx.values["model_dir"], {"run_id": ctx.record.run_id})
+            ctx.record.candidate_version = str(version)
+            ctx.values["candidate_version"] = str(version)
         for gate, (status, sha) in ctx.gates.items():
             ctx.registry.set_tags(str(version), _gate_tags(gate, status, sha))
     except reg.RegistryError as exc:
-        return _fail(name, str(exc))
+        return _fail(name, str(exc), transient=True)
     return StepResult(name, PASSED)
 
 
@@ -261,7 +279,14 @@ def verify(ctx):
 
 
 def request_approval(ctx):
-    """Ask the E3 policy command for approval. Its exit code decides (0 approves)."""
+    """Ask the E3 policy command for approval. Its exit code decides (0 approves).
+
+    The policy reads lineage.json, so the record is written (with the steps so far) before the call.
+    """
+    try:
+        ctx.record.write(ctx.values["lineage"])
+    except (OSError, KeyError) as exc:
+        return _fail("request_approval", "cannot write the lineage the approval reads: %s" % exc)
     result = _gate_approval(ctx)
     ctx.approval_exit = result.exit_code
     return result
@@ -289,14 +314,16 @@ def promote(ctx):
                      % (ctx.evaluation_passed, ctx.approval_exit, version))
     try:
         previous = ctx.registry.champion_version()
+        if previous == version:  # a retry after the alias already moved: keep the recorded previous champion
+            previous = ctx.record.champion_before
         ctx.record.champion_before = previous
-        if previous is not None:
+        if previous is not None and previous != version:
             ctx.registry.set_tags(version, {reg.TAG_PREVIOUS: previous})
         ctx.registry.set_champion(version)
         if ctx.registry.champion_version() != version:
             return _fail(name, "alias champion does not point to version %s after the move" % version)
     except reg.RegistryError as exc:
-        return _fail(name, str(exc))
+        return _fail(name, str(exc), transient=True)
     return StepResult(name, PASSED)
 
 

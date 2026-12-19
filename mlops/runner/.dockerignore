@@ -1,0 +1,14 @@
+# Allow-list for 'docker build -f mlops/runner/Dockerfile .' (context: repository root).
+# BuildKit reads Dockerfile.dockerignore (same content) when it exists; this file is the one the
+# Dockerfile policy check looks for.
+*
+!mlops/runner/requirements.txt
+!data/
+!models/
+!mlops/
+!security/
+!infrastructure/ci/run-gate.sh
+data/*.csv
+data/**/*.csv
+**/__pycache__
+**/*.pyc

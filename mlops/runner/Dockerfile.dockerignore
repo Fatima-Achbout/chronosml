@@ -1,0 +1,13 @@
+# Allow-list for 'docker build -f mlops/runner/Dockerfile .' (context: repository root).
+# Same content as .dockerignore next to the Dockerfile (read by the Dockerfile policy check).
+*
+!mlops/runner/requirements.txt
+!data/
+!models/
+!mlops/
+!security/
+!infrastructure/ci/run-gate.sh
+data/*.csv
+data/**/*.csv
+**/__pycache__
+**/*.pyc
