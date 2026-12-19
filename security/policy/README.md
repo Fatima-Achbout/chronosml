@@ -35,6 +35,19 @@ Outputs: `approval.json` with `approved`, `candidate_version`, `model_sha256`, `
 
 Interface note: the command in `pipeline.yaml` today passes `--model`, `--candidate-version`, `--evaluation` and `--out`. `approve.py` accepts these (`--model` is an alias of `--candidate-dir`, `--evaluation` is ignored) but also requires `--lineage`; without it the command exits 2 and blocks the promotion (fail closed). Engineer 2 must add `--lineage <lineage.json>` (written before the step runs) and, if the reports are not in `reports/`, `--reports-dir`.
 
+## Rejection evidence (T-080)
+
+`python -m pytest tests/security/test_t080_rejected_candidate.py -m live` (Docker needed) runs the pipeline in the runner image with a sqlite MLflow store, an `mlflow server --serve-artifacts` on it and cosign in key mode (keys generated at test time). Champion v1 comes from clean SYNTHETIC data. Each case produces this evidence in `pytest`'s temporary directory (the `reports/` tree of the container); nothing is committed and nothing is written in the repository:
+
+| Case | Gate output | Lineage (`lineage.json`) | Registry |
+|---|---|---|---|
+| Poisoned data (5 percent flipped labels) | `reports/cleanlab/summary.json` with `decision: block`, `exit_code: 1` | `validate_data` failed with exit code 1, later steps skipped, a reason naming cleanlab, no candidate version | No new version, alias `champion` = 1 |
+| Inert malicious pickle in the artifact directory (added by a step hook, never unpickled) | `reports/modelscan/summary.json` with `result: BLOCKED`, `exit_code: 1` | `scan_model` failed with exit code 1, `sign` to `promote` skipped | New version tagged `chronosml.gate.modelscan=failed`, `chronosml.stage=rejected`, alias = 1 |
+| `model.json` modified after signing | `verify` report `BLOCKED: signature of .../model.json is invalid` | `verify` failed with exit code 1, `request_approval` skipped. `approve.py` called directly on the tampered candidate exits 1 (denied) | New version tagged `chronosml.gate.signature=failed`, `chronosml.stage=rejected`, alias = 1 |
+| Approval command cannot read its reports (nonexistent `--reports-dir`) | `approve.py` exit 2 | `request_approval` failed with exit code 2, `promote` skipped | New version tagged `chronosml.stage=rejected`, alias = 1 |
+
+After every case the test loads the resolver of the inference API (`application/inference-api/chronos_inference/registry.py`) and resolves `models:/chronosml-fraud@champion` against the MLflow server: it still returns version 1 and the sha256 of the v1 `model.json`. A blocked run has `status: failed` and `decision: keep_champion` in the lineage (the value `blocked` is not used: T-074 and T-079 fix the two decision values).
+
 ## Tests
 
 `python -m pytest tests/security/test_t077_promotion_policy.py` (host, fake reports generated in a temporary directory, no Docker, nothing written in the repository).

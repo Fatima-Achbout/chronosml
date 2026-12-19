@@ -52,7 +52,16 @@ def _now(clock):
 class PipelineRun:
     """One pipeline run. Setup problems are recorded and make every step fail closed (skipped)."""
 
-    def __init__(self, root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None):
+    def __init__(self, root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None,
+                 hooks=None):
+        # hooks: {step name: callable(ctx)} run right after that step passed, before the next step. They
+        # let a test change the candidate between two steps (for example add a file to the artifact
+        # directory, or edit model.json after signing). A hook that raises fails the step (fail closed).
+        # Nothing in production passes hooks.
+        unknown = sorted(set(hooks or {}) - set(st.STEP_NAMES))
+        if unknown:
+            raise ConfigError("unknown step hook(s): %s" % ", ".join(unknown))
+        self.hooks = dict(hooks or {})
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.root = Path(root)
         self.registry = registry
@@ -103,7 +112,11 @@ class PipelineRun:
     def execute(self, name):
         """Run one step and return its StepResult without recording it (fail closed on any error)."""
         try:
-            return st.STEP_FUNCTIONS[name](self.ctx)
+            result = st.STEP_FUNCTIONS[name](self.ctx)
+            hook = self.hooks.get(name)
+            if hook is not None and result.ok:
+                hook(self.ctx)
+            return result
         except Exception as exc:  # fail closed: any unexpected error stops the pipeline
             return st.StepResult(name, st.FAILED, None, None, "%s: %s" % (type(exc).__name__, exc))
 
@@ -144,9 +157,11 @@ class PipelineRun:
         return record
 
 
-def run_pipeline(root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None):
+def run_pipeline(root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None,
+                 hooks=None):
     """Run every step; return the LineageRecord (also written to <work_dir>/<run_id>/lineage.json)."""
-    run = PipelineRun(root, config, registry, runner=runner, clock=clock, run_id=run_id, git_sha=git_sha)
+    run = PipelineRun(root, config, registry, runner=runner, clock=clock, run_id=run_id, git_sha=git_sha,
+                      hooks=hooks)
     for name in st.STEP_NAMES:
         run.run_step(name)
     return run.finish()

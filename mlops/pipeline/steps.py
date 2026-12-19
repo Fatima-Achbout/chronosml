@@ -16,6 +16,8 @@ PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 STEP_NAMES = ("prepare_clean_data", "validate_data", "train", "evaluate", "register_candidate",
               "scan_model", "sign", "verify", "request_approval", "promote")
 METRIC_KEYS = ("pr_auc", "recall", "precision")
+# Gate command (run-gate.sh argument) of each gate step, named in the failure reason of the lineage.
+GATE_NAMES = {"validate_data": "cleanlab", "scan_model": "modelscan", "sign": "cosign-sign", "verify": "verify"}
 
 
 class StepError(Exception):
@@ -157,7 +159,8 @@ def _gate_step(ctx, name, report_key):
         return _fail(name, str(exc))
     sha = sha256_file(report) if report is not None else None
     if result.returncode != 0:
-        return _fail(name, "gate exited with %s" % result.returncode, result.returncode, sha)
+        return _fail(name, "%s gate exited with %s" % (GATE_NAMES.get(name, name), result.returncode),
+                     result.returncode, sha)
     if sha is None:
         return _fail(name, "gate exited 0 but its report is missing (fail closed)", result.returncode)
     return StepResult(name, PASSED, result.returncode, sha)
