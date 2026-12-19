@@ -2,7 +2,8 @@
 # Decide whether the ML gates (cleanlab, modelscan) must run (CONTRACT.md section 9).
 # Inputs (environment): EVENT_NAME, BASE_SHA, HEAD_SHA, RETRAINING.
 # Output: 'run=true' or 'run=false' appended to $GITHUB_OUTPUT (stdout when unset).
-# Rule: run when data/, models/ or mlops/ changed (git diff --name-only), or when a
+# Rule: run when data/, models/, mlops/, security/cleanlab_check.py, security/cleanlab/,
+# security/modelscan/ or security/policy/ changed (git diff --name-only), or when a
 # workflow_dispatch has retraining=true. When the diff cannot be computed, run (fail closed).
 set -u
 
@@ -34,8 +35,8 @@ if ! changed="$(git diff --name-only "$base" "$head" 2>/dev/null)"; then
   exit 0
 fi
 
-if printf '%s\n' "$changed" | grep -Eq '^(data|models|mlops)/'; then
-  emit true "data/, models/ or mlops/ changed"
+if printf '%s\n' "$changed" | grep -Eq '^(data|models|mlops)/|^security/(cleanlab_check\.py$|cleanlab/|modelscan/|policy/)'; then
+  emit true "data/, models/, mlops/ or the ML gate files (security/cleanlab*, modelscan, policy) changed"
 else
-  emit false "no change in data/, models/ or mlops/"
+  emit false "no change in data/, models/, mlops/ or the ML gate files"
 fi

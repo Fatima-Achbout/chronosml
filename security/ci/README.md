@@ -32,6 +32,25 @@ docker build -t chronosml-trivy-gate security/ci/images/trivy
 docker run --rm -v "$PWD:/work" -w /work --entrypoint bash chronosml-trivy-gate infrastructure/ci/run-gate.sh trivy --fs application
 ```
 
+## config-scan (T-084)
+
+- `config-scan.sh` (no argument): renders every chart of `infrastructure/helm` with every `gitops/envs/*/values-*.yaml` into a temporary directory (`helm template`; no `helm` gives exit 2), runs `trivy config` (HIGH and CRITICAL) on the rendered manifests, `docker-compose.yml`, the Compose stub override and the Dockerfiles, then `../config/check_config.py` (standard library and PyYAML) with the ChronosML rules: custom service pods non-root (uid 10001), read-only root filesystem, no privilege escalation, all capabilities dropped, no privileged, `hostPath`, `hostNetwork` or `hostPID`, CPU and memory limits, pinned images, secrets only through `secretKeyRef` or `envFrom` of the Secrets inventoried in `../SECRETS.md`, Compose host ports on `127.0.0.1`, k6 scripts that take the target from an environment variable with a local default and hold no credentials, Chaos Mesh manifests limited to `chronosml-test` (ADR-0011) with a bounded duration. Rules, exception format and limits: [../config/README.md](../config/README.md).
+- Exceptions only through `../exceptions.json` (entries with `"tool": "config-scan"`, each with owner, justification and expiry). A covered finding is printed with its owner, expiry and justification; an invalid or expired entry blocks.
+- Reports under `reports/config-scan/`: `result.txt` (ends with `RESULT: PASSED` or `RESULT: BLOCKED`), `findings.json`, `trivy-config.json`.
+- Exit codes: 0 pass, 1 blocked, 2 the gate cannot run or decide (no `helm`, no `trivy`, no python or PyYAML, a missing input, a failed render, no Trivy report): fail closed.
+- `images/config-scan/Dockerfile`: the pinned Trivy image (`PINNED_IMAGES['trivy']`) with the pinned helm binary (`PINNED_IMAGES['helm']`) and pinned bash, python3 and PyYAML, used by `tests/security/test_t084_config_scan.py`. The tests run the gate offline with `TRIVY_SKIP_CHECK_UPDATE=true` (the checks bundled in the Trivy binary).
+
+The tests that require 'the exception has not expired' (the three `KSV014` entries of `../exceptions.json` expire on 2027-03-31) and any scan result tied to the current vulnerability database or to downloaded Trivy checks depend on the current date. They will start failing over time: renew or remove the exception after review, and re-triage new findings.
+
+Run the gate locally with the pinned image from the repository root:
+
+```bash
+docker build -t chronosml-config-scan security/ci/images/config-scan
+docker run --rm -v "$PWD:/work" -w /work -e TRIVY_SKIP_CHECK_UPDATE=true --entrypoint bash chronosml-config-scan infrastructure/ci/run-gate.sh config-scan
+```
+
+The container writes `reports/` into the mounted repository (gitignored).
+
 ## secrets (T-062)
 
 - `secrets.sh`: gate entrypoint. `secrets.sh` scans the git-tracked files of the current directory, `secrets.sh --image <ref>` inspects a local image (`Config.Env` and `docker history --no-trunc`). It runs `security/secrets/check_secrets.py` (standard library only). Exit 0 clean, 1 finding, 2 the gate cannot run (no python or no scanner: fail closed).
@@ -49,6 +68,20 @@ With the pinned python image (no git inside, the files are walked):
 
 ```bash
 docker run --rm -v "$PWD:/work" -w /work --entrypoint bash python:3.12-slim-bookworm infrastructure/ci/run-gate.sh secrets
+```
+
+## modelscan (T-076)
+
+- `modelscan.sh [--model] [<model_dir> ...]`: model directories from the arguments, else the environment variable `MODEL_DIR`, else `tests/fixtures/model` (when CI has no candidate model it checks the committed fixture and says so). For each directory it runs the format allow-list and sha256/metadata verification with `../modelscan/chronosml_artifact.py` (vendored copy of `models/artifact/chronosml_artifact.py`) and `modelscan -p <dir> -r json`. A CRITICAL, HIGH or MEDIUM issue, any modelscan error, a forbidden or unexpected file or a tampered sha256 blocks; "no supported files" passes only for a valid XGBoost JSON artifact.
+- Exit codes: 0 pass, 1 blocked, 2 the gate cannot run or decide (no `modelscan` binary, no python, missing directory or report): fail closed.
+- Reports under `reports/modelscan/`: `result.txt` (ends with `RESULT: PASSED` or `RESULT: BLOCKED (<reason>)`) and `summary.json` with `result` and `model_sha256` (read by T-077), plus the raw modelscan output.
+- The image is built from `../modelscan/Dockerfile` (pinned modelscan); the tests run the gate in it, and once in the pinned `bash` image without modelscan (exit 2).
+
+Policy, severities and the verified exit-code mapping of modelscan: [../modelscan/README.md](../modelscan/README.md).
+
+```bash
+docker build -t chronosml-modelscan security/modelscan
+docker run --rm -v "$PWD:/work" -w /work --entrypoint bash chronosml-modelscan infrastructure/ci/run-gate.sh modelscan --model <dir>
 ```
 
 ## cosign-sign and verify (T-067)

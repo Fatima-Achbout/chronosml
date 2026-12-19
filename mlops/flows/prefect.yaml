@@ -1,0 +1,58 @@
+# Prefect deployments of ChronosML (T-079). Register them from this directory inside the runner image:
+#   prefect work-pool create chronosml-process --type process
+#   prefect deploy --all
+# (mlops/README.md describes the whole procedure against the Compose prefect server, profile ui.)
+# The work pool is a process pool: a worker started in the runner image runs the flows in that image,
+# which holds the code under /app. Parameters are the defaults of the flows; the data paths, the MLflow
+# tracking URI and the cosign mode are set when a run is created. All data is SYNTHETIC.
+name: chronosml
+prefect-version: 3.1.5
+
+build: null
+push: null
+
+# The worker runs the flow files from the code baked into the runner image.
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: /app/mlops/flows
+
+deployments:
+  - name: chronosml-retrain
+    description: >-
+      Retraining pipeline: clean data preparation, data gate, training, evaluation against the
+      champion, candidate registration, modelscan, signing, verification, approval, gated promotion.
+      Returns the lineage. SYNTHETIC data.
+    entrypoint: retrain_flow.py:retrain_flow
+    tags: [chronosml, mlops, retrain, synthetic]
+    parameters:
+      data_path: /app/data/creditcard.csv
+      seed: 42
+      cosign_mode: keyless
+    work_pool:
+      name: chronosml-process
+      work_queue_name: null
+      job_variables: {}
+    schedules: []
+
+  - name: chronosml-drift-check
+    description: >-
+      Drift and data-quality check with EvidentlyAI; calls the retraining flow only when drift is
+      detected and the current window has no data-quality alert. The schedule exists but is paused:
+      activate it in the Prefect UI or with 'prefect deployment schedule resume' once the
+      current window is available. SYNTHETIC data.
+    entrypoint: drift_flow.py:drift_check_flow
+    tags: [chronosml, mlops, drift, synthetic]
+    parameters:
+      reference_path: /app/data/creditcard.csv
+      current_path: /app/reports/drift/current.jsonl
+      retrain_data_path: /app/data/creditcard.csv
+      seed: 42
+      cosign_mode: keyless
+    work_pool:
+      name: chronosml-process
+      work_queue_name: null
+      job_variables: {}
+    schedules:
+      - cron: "0 * * * *"
+        timezone: UTC
+        active: false

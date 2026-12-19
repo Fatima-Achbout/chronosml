@@ -1,3 +1,31 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "tool": "config-scan",
+      "rule_id": "KSV014",
+      "path": "gitops/envs/local/values-data.rendered.yaml",
+      "resource": "StatefulSet/minio container minio",
+      "owner": "engineer-1",
+      "justification": "Third-party MinIO container of the chronosml-data chart keeps a writable root filesystem (documented in infrastructure/helm/chronosml-data/README.md, hardening table). It already runs non-root with allowPrivilegeEscalation false and all capabilities dropped. Fix is a chart change outside T-084: mount writable emptyDirs and set readOnlyRootFilesystem, then remove this entry.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "config-scan",
+      "rule_id": "KSV014",
+      "path": "gitops/envs/local/values-data.rendered.yaml",
+      "resource": "StatefulSet/postgres container postgres",
+      "owner": "engineer-1",
+      "justification": "Third-party PostgreSQL container of the chronosml-data chart keeps a writable root filesystem for its socket and run directories (documented in infrastructure/helm/chronosml-data/README.md, hardening table). It already runs as uid 70 with allowPrivilegeEscalation false and all capabilities dropped. Fix is a chart change outside T-084: mount writable emptyDirs and set readOnlyRootFilesystem, then remove this entry.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "config-scan",
+      "rule_id": "KSV014",
+      "path": "gitops/envs/local/values-data.rendered.yaml",
+      "resource": "StatefulSet/redpanda container redpanda",
+      "owner": "engineer-1",
+      "justification": "Third-party Redpanda container of the chronosml-data chart keeps a writable root filesystem because rpk writes its configuration at start (documented in infrastructure/helm/chronosml-data/README.md, hardening table). It already runs as uid 101 with allowPrivilegeEscalation false and all capabilities dropped. Fix is a chart change outside T-084: mount writable emptyDirs and set readOnlyRootFilesystem, then remove this entry.",
+      "expires": "2027-03-31"
+    }
+  ]
 }

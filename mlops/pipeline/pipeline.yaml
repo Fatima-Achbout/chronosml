@@ -1,0 +1,46 @@
+# Retraining pipeline configuration (T-074). Every command is an argv list, never a shell string.
+# Placeholders in {braces} are filled per element by mlops/pipeline/pipeline.py:
+#   {dataset} {split_dir} {train_csv} {test_csv} {model_dir} {champion_dir} {params} {seed}
+#   {threshold} {evaluation_report} {approval_record} {candidate_version} {run_id}
+#   {lineage} (lineage.json of the run) {data_version} (md5 of the training split, set by prepare_clean_data)
+# Commands run from the repository root. Gate commands go through infrastructure/ci/run-gate.sh
+# (ADR-0013) and fail closed. All data is SYNTHETIC.
+version: 1
+
+paths:
+  dataset: data/creditcard.csv
+  dvc_file: data/creditcard.csv.dvc
+  params: models/training/params.yaml
+  criteria: mlops/promotion/criteria.yaml
+  work_dir: reports/pipeline        # a run writes to <work_dir>/<run_id>/ (reports/ is gitignored)
+
+seed: 42
+
+commands:
+  prepare: [python, data/prepare.py, --input, "{dataset}", --out-dir, "{split_dir}", --seed, "{seed}"]
+  validate_data: [bash, infrastructure/ci/run-gate.sh, cleanlab, --data, "{train_csv}"]
+  train: [python, models/training/train.py, --train, "{train_csv}", --test, "{test_csv}",
+          --out, "{model_dir}", --params, "{params}", --seed, "{seed}", --threshold, "{threshold}",
+          --data-version, "{data_version}"]
+  evaluate_candidate: [python, models/training/evaluate.py, metrics, --model, "{model_dir}",
+                       --data, "{test_csv}", --threshold, "{threshold}"]
+  evaluate_champion: [python, models/training/evaluate.py, metrics, --model, "{champion_dir}",
+                      --data, "{test_csv}", --threshold, "{threshold}"]
+  scan_model: [bash, infrastructure/ci/run-gate.sh, modelscan, --model, "{model_dir}"]
+  sign: [bash, infrastructure/ci/run-gate.sh, cosign-sign, --model, "{model_dir}"]
+  verify: [bash, infrastructure/ci/run-gate.sh, verify, --model, "{model_dir}"]
+  # E3 policy command (security/policy/approve.py, T-077). Exit code 0 approves, anything else (1 denied,
+  # 2 cannot decide, command missing) blocks the promotion. It reads the lineage written just before
+  # (steps so far, report sha256) and the gate reports under reports/<gate>/ (cwd = repository root).
+  approve: [python, security/policy/approve.py, --model, "{model_dir}", --lineage, "{lineage}",
+            --reports-dir, reports, --candidate-version, "{candidate_version}",
+            --evaluation, "{evaluation_report}", --out, "{approval_record}"]
+
+# Report written by each gate command (run-gate.sh tees to reports/<gate>/report.txt). The sha256 of
+# the file is recorded in the lineage. A gate that exits 0 without a report is treated as failed.
+reports:
+  validate_data: reports/cleanlab/report.txt
+  scan_model: reports/modelscan/report.txt
+  sign: reports/cosign-sign/report.txt
+  verify: reports/verify/report.txt
+  approve: "{approval_record}"

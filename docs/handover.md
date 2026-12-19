@@ -61,7 +61,7 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 |---|---|---|
 | ADR-0001 | [Local cluster: Kind vs K3s](decisions/0001-local-cluster-kind-vs-k3s.md) | Proposed |
 | ADR-0003 | [ML orchestration: Prefect vs Argo Workflows](decisions/0003-ml-orchestration-prefect-vs-argo-workflows.md) | Proposed |
-| ADR-0004 | [Forecast model: Prophet vs ARIMA](decisions/0004-forecast-model-prophet-vs-arima.md) | Proposed |
+| ADR-0004 | [Forecast model: ARIMA with baseline fallback (Prophet vs ARIMA)](decisions/0004-forecast-model-prophet-vs-arima.md) | Proposed |
 | ADR-0005 | [Load generator: k6 vs Locust and traffic profile](decisions/0005-load-generator-k6-vs-locust.md) | Proposed |
 | ADR-0006 | [Decision table retention](decisions/0006-decision-table-retention.md) | Proposed |
 | ADR-0007 | [Fraud and drift thresholds](decisions/0007-fraud-and-drift-thresholds.md) | Proposed |

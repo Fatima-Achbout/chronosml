@@ -20,6 +20,20 @@ VP-1, VP-3 and VP-2 check the data before training. VP-4 and VP-5 check the cand
 
 ## Implementing tasks
 
+## Proof by test (T-080)
+
+`tests/security/test_t080_rejected_candidate.py` runs the retraining pipeline in the MLOps runner image (`mlops/runner`) against a champion v1 trained from clean SYNTHETIC data. After each rejected candidate it checks the lineage, the registry alias `champion` (still 1) and that the resolver of the inference API still resolves `models:/chronosml-fraud@champion` to version 1 and the sha256 of its `model.json`. These tests are marked `live` (Docker needed).
+
+| VP | Test | Rejected candidate | What blocks it |
+|---|---|---|---|
+| VP-1, VP-2 | `test_live_poisoned_data_is_blocked_by_cleanlab_and_champion_stays` | Retraining data with 5 percent flipped labels | `validate_data` exits 1 (cleanlab `decision: block`), no model is trained or registered |
+| VP-4 | `test_live_unsafe_pickle_in_the_artifact_is_blocked_by_modelscan` | An inert malicious pickle added to the candidate artifact directory by a step hook (never unpickled) | `scan_model` exits 1 (modelscan `BLOCKED`), candidate tagged `chronosml.gate.modelscan=failed` and `chronosml.stage=rejected` |
+| VP-6 | `test_live_model_modified_after_signing_fails_verify_and_approval_is_denied` | `model.json` modified after signing | `verify` exits 1, the approval command exits 1 (denied), candidate tagged `chronosml.gate.signature=failed` |
+| policy (all VPs the approval rechecks) | `test_live_approval_exit_2_for_missing_reports_denies_promotion` | Approval command cannot read its reports (exit 2) | `request_approval` fails, `promote` is skipped |
+
+VP-3, VP-5 and VP-7 have no rejection test here (VP-7 arrives with T-087). Host tests in the same file cover the step hooks and the inert payload. In the lineage, a block shows as `status: failed`, `decision: keep_champion`, a failed gate step and a reason naming the gate (for example `validate_data: cleanlab gate exited with 1`).
+
+
 VP-1 and VP-3 are delivered with T-075 and T-092, VP-2 with T-075 and T-078, VP-4 with T-076 and T-078, VP-5 with T-073, VP-6 with T-067, VP-7 with T-087. Task numbers come from `scripts/tasks.json`.
 
 ## Agreement

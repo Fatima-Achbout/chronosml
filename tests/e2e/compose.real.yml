@@ -4,7 +4,7 @@
 # - The producer reads the committed sample dataset instead of data/creditcard.csv (synthetic data).
 # - model-seed copies the committed fixture model (tests/fixtures/model/*) into the 'models' volume,
 #   and inference-api waits for it (the real API fails fast without a valid artifact at MODEL_PATH).
-# - The real forecaster arrives in T-082: until then the forecaster stub is built instead.
+# - The forecaster is the real one too (application/forecaster, T-082): there is no override for it here.
 services:
   producer:
     volumes:
@@ -47,14 +47,7 @@ services:
       minio-init:
         condition: service_completed_successfully
 
-  forecaster:
-    image: chronosml/forecaster-stub:dev
-    build: !override
-      context: ./infrastructure/stubs/forecaster
-    environment:
-      STUB_FORECAST_MODE: ${STUB_FORECAST_MODE:-constant}
-      STUB_FORECAST_VALUE: ${STUB_FORECAST_VALUE:-50}
-
 networks:
   chronosml:
-    name: chronosml-t058
+    # Overridable so that another test (T-089, CHRONOS_E2E_NETWORK=chronosml-t089) can use its own network.
+    name: ${CHRONOS_E2E_NETWORK:-chronosml-t058}
