@@ -92,6 +92,10 @@ Firing alerts as a query (Grafana Explore or `http://localhost:8428/vmui`): `ALE
 | `DeadLetterEventsIncreasing` | DLQ inspection in [recover.md](recover.md) |
 | `ForecastStale` | forecaster logs; scaling falls back to lag ([scale.md](scale.md)) |
 | `ForecastInvalid` | forecaster logs; the value is ignored by KEDA |
+| `DriftDetected` | last drift report of `mlops/drift`; a retraining candidate, see [../observability/alerts.md](../observability/alerts.md) |
+| `DataQualityAlert` | last drift report; broken input must not trigger retraining, see [../observability/alerts.md](../observability/alerts.md) |
+| `ModelPerformanceDegraded` | summary of `mlops/monitoring/performance.py` for the `model_version` label; see [../observability/alerts.md](../observability/alerts.md) |
+| `DriftMonitorStale` | the drift run is not scheduled or failing (Prefect); see [../observability/alerts.md](../observability/alerts.md) |
 
 Each rule has a section in [../observability/alerts.md](../observability/alerts.md) with thresholds and tuning. Every threshold there is an initial assumption.
 

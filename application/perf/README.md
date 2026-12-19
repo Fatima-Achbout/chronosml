@@ -29,3 +29,16 @@ Verdict: `objective met` when the client-side p99 is below 20 ms and the error r
 Exit codes: 0 report written, 2 invalid arguments, 3 report written but no request succeeded.
 
 Runbook: [docs/runbooks/load-tests.md](../../docs/runbooks/load-tests.md). Test: `tests/app/test_t083_perf_measure.py`.
+
+## measure_e2e.py (end-to-end, Kafka path)
+
+`measure_e2e.py` drives the Compose stack with a one-off producer container (`PRODUCER_RATE_EPS` for `--profile baseline`, a `PRODUCER_RATE_SCHEDULE` CSV for `--profile spike`, ADR-0017) and computes, from the database and the broker, the end-to-end latency `decisions.created_at - decisions.event_timestamp` per decision (parameterised SQL over the run window), the decision throughput per second, the maximum consumer lag (VictoriaMetrics, else `/metrics` samples) and the DLQ count. Output: `reports/perf/E2E-YYYYMMDD-NN/result.json` and `result.md` with the environment. Python standard library only; rpk and psql run inside the stack through `docker compose`.
+
+```bash
+python application/perf/measure_e2e.py --profile baseline --rate 50 --duration 60s
+python application/perf/measure_e2e.py --profile spike --rate 50 --peak-factor 10
+```
+
+Options: `--events N` (stop after N events), `--project`, `--compose-file` (repeatable), `--env-file`, `--drain-timeout`, `--output-dir`, `--id`. Exit codes: 0 complete, 1 stack error, 2 invalid arguments, 3 report written but the decisions do not match the published events.
+
+Clock caveat: both timestamps come from one host clock under Compose (producer container and PostgreSQL); `event_timestamp` has millisecond precision. Across hosts the difference includes the clock offset. Data is SYNTHETIC. Runbook: [docs/runbooks/load-tests.md](../../docs/runbooks/load-tests.md). Test: `tests/app/test_t089_e2e_perf.py`.

@@ -1,7 +1,7 @@
 {
   "uid": "chronosml-ml-lifecycle",
   "title": "ChronosML - ML lifecycle",
-  "description": "Predictions, fraud ratio, model versions and validation errors.",
+  "description": "Predictions, fraud ratio, model versions, validation errors, drift, data quality and labelled model performance. SYNTHETIC data only.",
   "schemaVersion": 39,
   "version": 1,
   "editable": false,
@@ -202,17 +202,383 @@
     },
     {
       "id": 6,
-      "type": "text",
-      "title": "Drift metrics",
+      "type": "stat",
+      "title": "Drift share (drifted columns)",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 6
+      },
+      "description": "Pushed once per run (ADR-0018), so the last run is shown (last_over_time over 1 day).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_drift_share_drifted_columns[1d])",
+          "legendFormat": "drift share"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Drift detected (1 = yes)",
+      "gridPos": {
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 6
+      },
+      "description": "Pushed once per run (ADR-0018), so the last run is shown (last_over_time over 1 day).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_drift_detected[1d])",
+          "legendFormat": "drift detected"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Data-quality alerts (last run)",
       "gridPos": {
         "x": 12,
         "y": 16,
+        "w": 6,
+        "h": 6
+      },
+      "description": "Pushed once per run (ADR-0018), so the last run is shown (last_over_time over 1 day). Above 0 the input is broken: do not retrain.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_data_quality_alerts[1d])",
+          "legendFormat": "quality alerts"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Age of the last drift run",
+      "gridPos": {
+        "x": 18,
+        "y": 16,
+        "w": 6,
+        "h": 6
+      },
+      "description": "Time since the drift monitor last pushed. The DriftMonitorStale alert fires above 1 hour (initial assumption).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "time() - last_over_time(chronosml_drift_last_run_timestamp_seconds[1d])",
+          "legendFormat": "age"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 3600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Drift share and data-quality alerts over time",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Pushed once per run (ADR-0018), so the last run is shown (last_over_time over 1 day).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_drift_share_drifted_columns[1d])",
+          "legendFormat": "drift share"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_data_quality_alerts[1d])",
+          "legendFormat": "data-quality alerts"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Window precision per model_version (labelled decisions, SYNTHETIC)",
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Precision of the labelled decisions of the monitored window, per model version. Computed by mlops/monitoring/performance.py from SYNTHETIC data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_model_window_precision[1d])",
+          "legendFormat": "{{model_version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Window recall per model_version (labelled decisions, SYNTHETIC)",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Recall of the labelled decisions of the monitored window, per model version. Computed by mlops/monitoring/performance.py from SYNTHETIC data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_model_window_recall[1d])",
+          "legendFormat": "{{model_version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Labelled decisions in the window per model_version",
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Number of labelled decisions behind the precision and recall values. With too few labelled positives the monitor reports insufficient labels and raises no alert.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_model_window_labelled[1d])",
+          "legendFormat": "{{model_version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Model performance alert per model_version (1 = degraded)",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 8
+      },
+      "description": "1 when recall or precision dropped below the champion baseline by more than the limit (mlops/monitoring/thresholds.yaml). Distinct from drift and data quality.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(chronosml_model_performance_alert[1d])",
+          "legendFormat": "{{model_version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "text",
+      "title": "About these panels",
+      "gridPos": {
+        "x": 12,
+        "y": 38,
         "w": 12,
         "h": 8
       },
       "options": {
         "mode": "markdown",
-        "content": "**Drift metrics are pending an Engineer 2 contract addition.**\n\nNo drift metric is defined in docs/CONTRACT.md section 4 yet, so none is shown here. Panels will be added once the metric names are agreed."
+        "content": "**All values come from SYNTHETIC data.** They make no claim about real fraud or real-world performance.\n\nDrift, data-quality and window-performance metrics are defined in ADR-0018 (status Proposed, not yet in CONTRACT section 4). Drift and data quality are produced by `mlops/drift`; precision and recall of labelled decisions by `mlops/monitoring`. A gap means the monitor has not run or no labelled decisions exist. Drift, data-quality alerts and performance degradation are three separate signals."
       }
     }
   ]

@@ -85,6 +85,28 @@ It exits non-zero when VictoriaMetrics is unreachable or a query returns an erro
 
 Fields the script cannot measure (hardware, load profile, forecaster used, executor, throughput) stay `TODO(measure)` in `summary.md`. Fill them by hand from the run notes. A series without data in the window is reported as "no data in window"; check the scrape targets before drawing conclusions.
 
+## Forecast lead time (E2 script)
+
+`capture_scaling_evidence.py` shows what the cluster did. `mlops/demo/scenario3_forecast.py` (Engineer 2) answers a different question on the same synthetic profile: how many seconds before the actual load crosses each replica threshold does the forecaster's 5-minute forecast cross it. The two outputs are combined in the comparison below. The profile follows `tests/load/k6/spike.js` (BASE_RPS 50, 2 min base, ramp to x10 within 30 s, 3 min hold, 1 min down; ADR-0005), preceded by a warm-up so the ARIMA model has enough points.
+
+Run it from the repository root (Docker required, standard library only on the host):
+
+```bash
+python mlops/demo/scenario3_forecast.py --live
+```
+
+- It builds the forecaster image from `application/forecaster` (or uses `--image`), replays the series with a rolling origin inside that image (no network, read-only root, driver `mlops/demo/replay_in_image.py`), so the numbers come from the same `chronos_forecaster` code as the service.
+- For each replica threshold (100 events/s per replica, max 4 replicas, CONTRACT section 4: 100, 200, 300, 400 events/s) it prints the time the actual load first reaches it, the time the forecast first reaches it, and the lead time in seconds (actual minus forecast; negative when the forecast is late). The resolution is one grid step (30 s).
+- With `--live` it also backfills the pinned VictoriaMetrics image with the same profile, starts the real forecaster image against it and reads `chronosml_forecast_requests_per_second{horizon="5m"}` and `chronosml_forecast_timestamp_seconds`. Containers and network are removed at the end.
+- It writes `reports/scenarios/SC3-YYYYMMDD-NN/forecast-lead.json` and `forecast-lead.md` (gitignored). The JSON keeps the series, every forecast and the lead times, so any value can be recomputed.
+- It checks the result against `mlops/demo/expected/scenario3.expected.json`: forecast present, finite, non-negative, label `5m`, timestamp age at most 120 s, and a computed lead time for every threshold. Exit code 0 means the check passed, 1 that it failed (the files are still written), 2 a tooling problem.
+
+The script does not touch the cluster. It tests the forecaster on a synthetic series, not on the traffic of Run A or B. To tie the two together:
+
+1. Run the script before the runs and note its scenario id (`SC3-YYYYMMDD-NN`) in the run notes.
+2. In Run B use the real forecaster (not the stub schedule) so that the signal KEDA reads comes from the model the script replayed. State the forecaster in the evidence.
+3. Compare the lead times of the script with the cluster side of the capture: the time of first replica increase and the time lag first exceeded its threshold in `summary.md`. The lead time is a property of the forecast on the synthetic series. Replica changes also depend on KEDA polling, the cooldown and `keda.maxReplicas`, so the two numbers are not expected to match.
+
 ## Compare
 
 Use the two `summary.md` files and the CSVs. Quote the numbers as captured:
@@ -93,6 +115,7 @@ Use the two `summary.md` files and the CSVs. Quote the numbers as captured:
 - Computed max and min replicas, and whether `keda.maxReplicas` was reached.
 - p50, p95, p99 and the time p99 first exceeded 20 ms. Compare also with the k6 summary (p50, p95, p99, error rate, dropped iterations).
 - Maximum 5xx ratio and the forecast age (stale periods mean the lag trigger took over).
+- The lead times of `forecast-lead.md` per threshold next to the cluster timings above. A negative lead time means the forecast crossed the threshold after the actual load did; report it as it is.
 - The `forecast` series against `consumed_rate`: only the real forecaster allows a statement about forecast quality. With the stub in schedule mode the comparison covers the scaling mechanism only; write that in the verdict.
 
 One run per mode is a single sample. Do not generalise from it, and repeat the runs when the result is close.
@@ -109,6 +132,7 @@ Create `docs/evidence/runs/<test-id>/` (docs/evidence/README.md) for each run an
 | pod count | `ready_pods.csv` | csv/pod-count.csv |
 | latency measurements | `latency_p50.csv`, `latency_p95.csv`, `latency_p99.csv`, k6 JSON summary | csv/latency.csv |
 | capture summary | `summary.md` | summary.md |
+| forecast lead times | `forecast-lead.json`, `forecast-lead.md` of `reports/scenarios/SC3-YYYYMMDD-NN/` | forecast-lead.json, forecast-lead.md |
 | reproduction commands | exact commands and Helm values used, forecaster used (real or stub schedule file) | in the template |
 
 Replace every `TODO(measure)` of the template only with measured values; keep it where nothing was measured. Set the verdict to PASS or FAIL against the pass criteria written before the run, or leave NOT RUN. Never fabricate or adjust results.

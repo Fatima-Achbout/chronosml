@@ -49,4 +49,5 @@ services:
 
 networks:
   chronosml:
-    name: chronosml-t058
+    # Overridable so that another test (T-089, CHRONOS_E2E_NETWORK=chronosml-t089) can use its own network.
+    name: ${CHRONOS_E2E_NETWORK:-chronosml-t058}

@@ -445,7 +445,14 @@ def scenario(runner_image, tmp_path_factory):
     env = {"COSIGN_PASSWORD": uuid.uuid4().hex, "PREFECT_HOME": "/tmp/prefect",
            "MLFLOW_TRACKING_URI": "sqlite:////tmp/mlflow.db", "MLFLOW_ARTIFACT_ROOT": "/tmp/mlartifacts"}
     mounts = [_mount(data, "/data", "ro"), _mount(reports, "/app/reports", "rw"), _mount(keys, "/keys", "rw")]
-    with images.container(runner_image, args=["sleep", "3000"], env=env, mounts=mounts) as handle:
+    # T-087: the approval step queries VictoriaMetrics (VM_URL) for firing incident alerts. This one has no
+    # ALERTS series, so no incident is firing and the promotion decisions are unchanged.
+    vm_name, vm_port = "chronosml-test-vm-" + uuid.uuid4().hex[:10], images.free_port()
+    env["VM_URL"] = "http://%s:8428" % vm_name
+    with images.network() as net, \
+            images.container(PINNED_IMAGES["victoriametrics"], network=net, name=vm_name, ports={8428: vm_port}), \
+            images.container(runner_image, args=["sleep", "3000"], env=env, mounts=mounts, network=net) as handle:
+        images.wait_http("http://127.0.0.1:%d/health" % vm_port, timeout=120)
         gen_keys = handle.exec(["sh", "-c", "cd /keys && cosign generate-key-pair"], timeout=120)
         assert gen_keys.returncode == 0 and (keys / "cosign.key").is_file(), gen_keys.stdout + gen_keys.stderr
         yield {"handle": handle, "data": data, "reports": reports, "keys": keys, "base": base}

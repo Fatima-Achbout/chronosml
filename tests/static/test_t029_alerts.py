@@ -4,7 +4,7 @@ import re
 import pytest
 import yaml
 
-from tests._lib import compose, contract, platform, promql, tools
+from tests._lib import adr_metrics, compose, contract, platform, promql, tools
 from tests._lib.paths import REPO_ROOT
 
 ALERTS_DIR = REPO_ROOT / "observability" / "alerts"
@@ -23,6 +23,10 @@ EXPECTED_ALERTS = {
     "ForecastStale": "warning",
     "ForecastInvalid": "warning",
     "ModelInfoMissing": "critical",
+    "DriftDetected": "warning",
+    "DataQualityAlert": "warning",
+    "ModelPerformanceDegraded": "warning",
+    "DriftMonitorStale": "warning",
 }
 HISTOGRAM_SUFFIXES = ("_bucket", "_sum", "_count")
 
@@ -75,7 +79,7 @@ def test_promtool_check_rules():
     res = _run("promtool", ["check", "rules", "/repo/observability/alerts/chronosml-rules.yml"],
                entrypoint="promtool")
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "8 rules found" in res.stdout + res.stderr
+    assert "12 rules found" in res.stdout + res.stderr
 
 
 def test_promtool_test_rules():
@@ -152,16 +156,33 @@ def test_runbook_anchor_exists_in_alerts_doc():
         assert anchor == rule["alert"].lower(), (rule["alert"], anchor)
 
 
-def test_metrics_are_contract_metrics_or_up():
-    allowed = set(contract.metrics()) | {"up"}
+def test_metrics_are_contract_adr_0018_metrics_or_up():
+    known = dict(contract.metrics())
+    known.update(adr_metrics.metrics())
+    allowed = set(known) | {"up"}
     for rule in _rules():
         for name in promql.metric_names(str(rule["expr"])):
             base = name
             for suffix in HISTOGRAM_SUFFIXES:
-                if name.endswith(suffix) and contract.metrics().get(name[: -len(suffix)], {}).get("type") == "histogram":
+                if name.endswith(suffix) and known.get(name[: -len(suffix)], {}).get("type") == "histogram":
                     base = name[: -len(suffix)]
             assert base in allowed, (rule["alert"], name)
         assert promql.metric_names(str(rule["expr"])), rule["alert"]
+
+
+def test_ml_lifecycle_rules_use_adr_0018_metrics_and_last_over_time():
+    by_name = {r["alert"]: " ".join(str(r["expr"]).split()) for r in _rules()}
+    assert "chronosml_drift_detected" in by_name["DriftDetected"]
+    assert "chronosml_data_quality_alerts" in by_name["DriftDetected"]  # blocked by a quality alert
+    assert "chronosml_data_quality_alerts" in by_name["DataQualityAlert"]
+    assert "chronosml_model_performance_alert" in by_name["ModelPerformanceDegraded"]
+    assert "> 3600" in by_name["DriftMonitorStale"]
+    assert "chronosml_drift_last_run_timestamp_seconds" in by_name["DriftMonitorStale"]
+    for name in ("DriftDetected", "DataQualityAlert", "ModelPerformanceDegraded", "DriftMonitorStale"):
+        assert "last_over_time(" in by_name[name], name  # pushed samples are single points
+    adr = adr_metrics.metrics()
+    assert adr["chronosml_model_performance_alert"]["labels"] == ["model_version"]
+    assert not set(adr) & set(contract.metrics())  # ADR-0018 names are not (yet) contract names
 
 
 def test_forecast_rules_match_contract_stale_rule():

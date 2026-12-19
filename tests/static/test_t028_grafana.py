@@ -9,7 +9,7 @@ import uuid
 import pytest
 import yaml
 
-from tests._lib import contract, tools
+from tests._lib import adr_metrics, contract, tools
 from tests._lib.paths import REPO_ROOT
 from tests._lib.promql import metric_names
 
@@ -48,7 +48,8 @@ def _used_metrics(dash):
 
 
 def _allowed_metric(name):
-    known = contract.metrics()
+    known = dict(contract.metrics())
+    known.update(adr_metrics.metrics())
     if name == "up" or name in known:
         return True
     for suffix in HISTOGRAM_SUFFIXES:
@@ -111,19 +112,42 @@ def test_every_datasource_is_victoriametrics(uid):
 
 
 @pytest.mark.parametrize("uid", sorted(FILES))
-def test_only_contract_metrics_used(uid):
+def test_only_contract_and_adr_0018_metrics_used(uid):
     used = _used_metrics(_load(uid))
     assert used
     for name in used:
-        assert _allowed_metric(name), "not a contract metric: %s" % name
+        assert _allowed_metric(name), "neither a contract nor an ADR-0018 metric: %s" % name
 
 
-def test_no_drift_metric_invented():
-    for uid in FILES:
-        assert not [m for m in _used_metrics(_load(uid)) if "drift" in m]
-    text = [p for p in _panels(_load("chronosml-ml-lifecycle")) if p["type"] == "text"]
-    assert text and "pending" in text[0]["options"]["content"].lower()
-    assert "Engineer 2" in text[0]["options"]["content"]
+def test_allow_rule_is_contract_plus_adr_0018_and_nothing_else():
+    assert _allowed_metric("chronosml_drift_detected")
+    assert _allowed_metric("chronosml_model_window_recall")
+    assert not _allowed_metric("chronosml_drift_invented")
+    assert not _allowed_metric("chronosml_model_window_f1")
+    assert not _allowed_metric("chronosml_drift_detected_bucket")
+    # contract metric names and histogram suffixes stay allowed
+    assert _allowed_metric("chronosml_predictions_total")
+    assert _allowed_metric("chronosml_http_request_duration_seconds_bucket")
+
+
+def test_ml_lifecycle_drift_and_performance_panels():
+    used = _used_metrics(_load("chronosml-ml-lifecycle"))
+    assert {
+        "chronosml_drift_share_drifted_columns", "chronosml_drift_detected",
+        "chronosml_data_quality_alerts", "chronosml_drift_last_run_timestamp_seconds",
+        "chronosml_model_window_precision", "chronosml_model_window_recall",
+        "chronosml_model_window_labelled", "chronosml_model_performance_alert",
+    } <= used
+    dash = _load("chronosml-ml-lifecycle")
+    exprs = [e for _, e in _exprs(dash)]
+    assert any("time() - " in e and "chronosml_drift_last_run_timestamp_seconds" in e for e in exprs)
+    # one series per model version, so the legend names it
+    for metric in ("chronosml_model_window_precision", "chronosml_model_window_recall"):
+        targets = [t for p in _panels(dash) for t in p.get("targets", []) if metric in t["expr"]]
+        assert targets and all("{{model_version}}" in t["legendFormat"] for t in targets), metric
+    text = [p for p in _panels(dash) if p["type"] == "text"]
+    assert text and "SYNTHETIC" in text[0]["options"]["content"]
+    assert "ADR-0018" in text[0]["options"]["content"]
 
 
 def test_platform_signal_groups():
