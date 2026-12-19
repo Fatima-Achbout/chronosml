@@ -2,6 +2,8 @@
 
 Tags and the single alias `champion` follow ADR-0016. Only the pipeline moves the alias.
 """
+import os
+import re
 import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -113,12 +115,16 @@ class InMemoryRegistry(Registry):
 class MlflowRegistry(Registry):
     """MLflow model registry. The MLflow client is imported and created lazily."""
 
-    def __init__(self, tracking_uri, client=None, model_name=MODEL_NAME, experiment=EXPERIMENT):
+    def __init__(self, tracking_uri, client=None, model_name=MODEL_NAME, experiment=EXPERIMENT,
+                 artifact_location=None):
         if not tracking_uri and client is None:
             raise RegistryError("MlflowRegistry needs a tracking URI (MLFLOW_TRACKING_URI)")
         self.tracking_uri = tracking_uri
         self.model_name = model_name
         self.experiment = experiment
+        # Artifact root of a newly created experiment (env MLFLOW_ARTIFACT_ROOT). Needed with a sqlite
+        # backend, whose default root is ./mlruns in the current directory.
+        self.artifact_location = artifact_location or os.environ.get("MLFLOW_ARTIFACT_ROOT") or None
         self._client = client
         self.run_id = None
 
@@ -142,25 +148,58 @@ class MlflowRegistry(Registry):
         try:
             return str(self.client.get_model_version_by_alias(self.model_name, ALIAS).version)
         except Exception as exc:
-            if getattr(exc, "error_code", None) == "RESOURCE_DOES_NOT_EXIST":
+            # No alias yet: RESOURCE_DOES_NOT_EXIST on a tracking server, INVALID_PARAMETER_VALUE
+            # ("Registered model alias champion not found.") with a database backend.
+            text = str(exc).lower()
+            if getattr(exc, "error_code", None) == "RESOURCE_DOES_NOT_EXIST" or (
+                    "alias" in text and "not found" in text):
                 return None
             raise RegistryError("MLflow champion lookup failed: %s" % exc) from exc
 
+    def _download(self, uri, staging):
+        """Download `uri` into `staging` with this registry's own tracking store (not the global one)."""
+        match = re.match(r"^runs:/([^/]+)/(.+)$", uri)
+        if match:
+            return self.client.download_artifacts(match.group(1), match.group(2), str(staging))
+        from mlflow.artifacts import download_artifacts
+
+        return download_artifacts(artifact_uri=uri, dst_path=str(staging), tracking_uri=self.tracking_uri or None)
+
     def download_model(self, version, dest):
         def fetch():
-            from mlflow.artifacts import download_artifacts
-
             uri = self.client.get_model_version_download_uri(self.model_name, str(version))
-            Path(dest).mkdir(parents=True, exist_ok=True)
-            return Path(download_artifacts(artifact_uri=uri, dst_path=str(dest)))
+            dest_path = Path(dest)
+            if dest_path.exists():
+                shutil.rmtree(dest_path)
+            staging = dest_path.with_name(dest_path.name + ".download")
+            if staging.exists():
+                shutil.rmtree(staging)
+            staging.mkdir(parents=True)
+            try:
+                downloaded = Path(self._download(uri, staging))
+                # The artifact is stored under 'model/'; the directory holding model.json is the model.
+                source = next((p.parent for p in [downloaded / "model.json", downloaded / ARTIFACT_PATH / "model.json",
+                                                  staging / "model.json", staging / ARTIFACT_PATH / "model.json"]
+                               if p.is_file()), None)
+                if source is None:
+                    raise RegistryError("version %s holds no model.json" % version)
+                shutil.copytree(source, dest_path)
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+            return dest_path
 
         return self._call("model download", fetch)
 
     def _run_id(self):
         if self.run_id is None:
             experiment = self._call("experiment lookup", self.client.get_experiment_by_name, self.experiment)
-            exp_id = (experiment.experiment_id if experiment is not None
-                      else self._call("experiment creation", self.client.create_experiment, self.experiment))
+            if experiment is not None:
+                exp_id = experiment.experiment_id
+            elif self.artifact_location:
+                exp_id = self._call("experiment creation", self.client.create_experiment, self.experiment,
+                                    self.artifact_location)
+            else:
+                exp_id = self._call("experiment creation", self.client.create_experiment, self.experiment)
             self.run_id = self._call("run creation", self.client.create_run, exp_id).info.run_id
         return self.run_id
 
