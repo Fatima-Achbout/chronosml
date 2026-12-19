@@ -120,6 +120,10 @@ The code of Engineer 2 (`application/`, `data/`, `models/`, `mlops/`) and Engine
 - Engineer 3: a real run of the final audit (`security/audit/run_audit.ps1`) and of the scenario 1 script (`security/scenarios/scenario1.ps1`). The Cosign mode is decided (ADR-0010, Accepted) and `security/ci/cosign-sign.sh` and `verify.sh` exist (what is signed: [security/cosign/SIGNING.md](../security/cosign/SIGNING.md)); they have not run against real GitHub OIDC, and the `cosign-sign` and `verify` jobs of `ci.yml` still need `PUSH_IMAGE` in their environment (E1). The CI entrypoint convention is ADR-0013 (still Proposed).
 - Engineers 2 and 3 review the Proposed ADRs 0016 to 0019 listed above.
 
+### Final acceptance checks
+
+`tests/repo/test_t096_final.py` checks the repository state for the final acceptance: a test file for every task T-046 to T-095, no `docs/evidence/runs` directory and no tracked `reports/` file, `data/creditcard.csv` untracked and ignored, no tracked pickle-like file, the Dockerfile policy for `application/`, `models/`, `mlops/` and `security/`, `docs/CONTRACT.md` unchanged since the T-045 merge, and every Proposed ADR listed on this page. The full suite is `python -m pytest tests` (Docker required). With a warm Docker build cache it should take about 15 minutes or less; the first run builds the local images and takes longer. [tests/README.md](../tests/README.md) explains how the long-running live tests are grouped and how to run subsets. A passing suite validates files, scripts and Docker-based checks on SYNTHETIC data. It does not replace the manual runs listed below.
+
 ### Live evidence not yet captured
 
 - No scenario, load test or chaos run has been executed on a real environment. All evidence templates in [evidence/README.md](evidence/README.md) are empty and measurement fields stay `TODO(measure)`.
