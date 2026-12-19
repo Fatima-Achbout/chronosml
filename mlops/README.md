@@ -26,4 +26,4 @@ The platform side (MLflow and Prefect Helm chart) is owned by Engineer 1 in `inf
 
 ## Status
 
-Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)) and `mlflow/` (tracking and registration from `models/training/train.py --mlflow`: experiment `chronosml-fraud`, model `chronosml-fraud`, no alias set; see [mlflow/README.md](mlflow/README.md)). The other folders of the layout are added by later tasks, each updating this README.
+Delivered: `dvc/` (DVC dataset versioning against MinIO, image `mlops/dvc/Dockerfile`, script `version_dataset.sh`; see [dvc/README.md](dvc/README.md)), `mlflow/` (tracking and registration from `models/training/train.py --mlflow`: experiment `chronosml-fraud`, model `chronosml-fraud`, no alias set; see [mlflow/README.md](mlflow/README.md)) and `drift/` (EvidentlyAI drift and data-quality monitor with thresholds and pushed metrics; see [drift/README.md](drift/README.md), ADR-0007 and ADR-0018). The other folders of the layout are added by later tasks, each updating this README.

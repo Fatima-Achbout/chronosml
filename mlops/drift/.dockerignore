@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!requirements.txt
+!thresholds.yaml
+!drift.py
+!policy.py
+!windows.py
+!evidently_runner.py
