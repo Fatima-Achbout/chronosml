@@ -1,0 +1,19 @@
+# Promotion evaluation criteria: candidate versus champion (VP-5, ADR-0016). All data is SYNTHETIC.
+# Read by mlops/promotion/evaluate.py (load_criteria). Defined before any promotion automation.
+# Values are conservative demo thresholds, not performance claims. Rationale: mlops/promotion/README.md.
+version: 1
+
+# Decision threshold used to compute recall and precision on the held-out test split.
+threshold: 0.5
+
+# Absolute minimums the candidate must reach on the held-out test split (always applied).
+absolute:
+  min_pr_auc: 0.5
+  min_recall: 0.5
+  min_precision: 0.5
+
+# Relative rules, applied only when a champion exists. Both models are re-scored on the same
+# test split by the pipeline. candidate >= champion - tolerance.
+relative:
+  pr_auc_tolerance: 0.02
+  recall_tolerance: 0.02
