@@ -2,9 +2,10 @@
 from dataclasses import dataclass
 from typing import Mapping
 
-from .series import DEFAULT_QUERY, DEFAULT_VM_URL
+from .series import DEFAULT_QUERY, DEFAULT_VM_URL, SeriesError, validate_vm_url
 
 DEFAULT_REFRESH_SECONDS = 30.0
+DEFAULT_VM_TIMEOUT_SECONDS = 10.0
 DEFAULT_MAX_DATA_AGE_SECONDS = 300.0
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -20,6 +21,14 @@ class Config:
     query: str
     max_data_age_seconds: float
     log_level: str
+    vm_timeout_seconds: float = DEFAULT_VM_TIMEOUT_SECONDS
+
+
+def _vm_url(environ):
+    try:
+        return validate_vm_url(environ.get("VM_URL") or DEFAULT_VM_URL)
+    except SeriesError as exc:
+        raise ConfigError(str(exc)) from None
 
 
 def _positive(environ, name, default):
@@ -45,9 +54,10 @@ def load_config(environ: Mapping[str, str]) -> Config:
     if level not in LOG_LEVELS:
         raise ConfigError("LOG_LEVEL must be one of %s, got %r" % (", ".join(LOG_LEVELS), level))
     return Config(
-        vm_url=(environ.get("VM_URL") or DEFAULT_VM_URL).strip().rstrip("/"),
+        vm_url=_vm_url(environ),
         refresh_seconds=_positive(environ, "FORECAST_REFRESH_SECONDS", DEFAULT_REFRESH_SECONDS),
         query=(environ.get("FORECAST_QUERY") or DEFAULT_QUERY).strip(),
         max_data_age_seconds=_positive(environ, "FORECAST_MAX_DATA_AGE_SECONDS", DEFAULT_MAX_DATA_AGE_SECONDS),
         log_level=level,
+        vm_timeout_seconds=_positive(environ, "FORECAST_VM_TIMEOUT_SECONDS", DEFAULT_VM_TIMEOUT_SECONDS),
     )

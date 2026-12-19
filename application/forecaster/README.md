@@ -30,7 +30,10 @@ Every `FORECAST_REFRESH_SECONDS`: fetch the series from VictoriaMetrics, forecas
 | `FORECAST_REFRESH_SECONDS` | `30` | Refresh period (CONTRACT section 3). |
 | `FORECAST_QUERY` | `sum(rate(chronosml_events_published_total[1m]))` | PromQL of the demand series (optional). |
 | `FORECAST_MAX_DATA_AGE_SECONDS` | `300` | Newest sample older than this is not forecast (optional). |
+| `FORECAST_VM_TIMEOUT_SECONDS` | `10` | HTTP timeout of one VictoriaMetrics request (optional). A slow or silent VictoriaMetrics counts as a failed refresh. |
 | `LOG_LEVEL` | `INFO` | Log level. |
+
+`VM_URL` accepts only `http` or `https` URLs with a host and no user information, query string or fragment. The forecaster sends no credentials (no auth header, no proxy or netrc lookup). A newest sample more than 60 s in the future is refused like a stale one. Fail-safe cases and evidence: [security/FAILSAFE.md](../../security/FAILSAFE.md).
 
 An invalid value stops the process with exit code 2 and a readable message.
 

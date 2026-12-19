@@ -96,6 +96,30 @@ def test_config_defaults_and_validation():
         fconfig.load_config({"LOG_LEVEL": "LOUD"})
 
 
+@pytest.mark.parametrize("url", [
+    "file:///etc/passwd", "ftp://vm:8428", "gopher://vm", "vm:8428", "victoriametrics", "http://", "https:///x",
+    "http://user:pw@vm:8428", "http://user@vm:8428", "http://vm:8428?x=1", "http://vm:8428#f", "http://vm:99999",
+])
+def test_vm_url_accepts_only_plain_http_and_https(url):
+    with pytest.raises(fconfig.ConfigError):
+        fconfig.load_config({"VM_URL": url})
+
+
+def test_vm_url_accepts_http_and_https():
+    assert fconfig.load_config({"VM_URL": "https://vm.example:8428/"}).vm_url == "https://vm.example:8428"
+    assert fconfig.load_config({"VM_URL": "http://10.0.0.1:8428"}).vm_url == "http://10.0.0.1:8428"
+    assert fconfig.load_config({}).vm_timeout_seconds == 10.0
+    assert fconfig.load_config({"FORECAST_VM_TIMEOUT_SECONDS": "2"}).vm_timeout_seconds == 2.0
+    with pytest.raises(fconfig.ConfigError):
+        fconfig.load_config({"FORECAST_VM_TIMEOUT_SECONDS": "0"})
+
+
+def test_newest_sample_in_the_future_is_not_published():
+    state, clock, refresher = _refresher(lambda: ([1.0] * 80, clock.now + 3600), _ok_forecast)
+    assert refresher.run_once() is False
+    assert state.timestamp is None and state.errors("internal") == 1
+
+
 def test_gauge_is_absent_before_the_first_success():
     state = fmetrics.ForecastState()
     text = state.render()
