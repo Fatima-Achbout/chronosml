@@ -11,7 +11,7 @@ Bring the ChronosML demonstration environment back to a known clean state, then 
 - Kind target: `kind`, `kubectl`, the `argocd` CLI, and Terraform when `-UseTerraform` is used. `infrastructure/scripts/kind.ps1` only creates the cluster and namespaces. ArgoCD, Argo Rollouts and KEDA come from Terraform (`-UseTerraform`), see [deploy.md](deploy.md) and [kind-cluster.md](kind-cluster.md).
 - Kind target: the SealedSecrets under `gitops/secrets/` are committed and pushed ([secrets.md](secrets.md)), and the repository URL in `gitops/argocd/` is set (ADR-0008).
 - Scenario prerequisites:
-  - Scenario 1 needs the Engineer 3 gates (`security/` is an E3 deliverable: data and model checks, signing) and the Engineer 2 retraining pipeline (Prefect flow, MLflow, `mlops/` E2 deliverable).
+  - Scenario 1 needs Docker and Python 3 (standard library) for `security/scenarios/scenario1.ps1` (Engineer 3 code in `security/scenarios/`; the retraining flow of the Engineer 2 code in `mlops/` runs in the runner image `mlops/runner/Dockerfile`). Its stack mode needs the Compose services of the profile `ui` and a registry without a champion (reset first). The manual CI and GitOps variant needs the Kind target.
   - Scenario 2 needs Docker and Python 3 (standard library) for `mlops/demo/scenario2.ps1` (drift detection, retraining, gated promotion: Engineer 2 code in `mlops/`, runner image `mlops/runner/Dockerfile`). Its stack mode needs the Compose services of the profile `ui`. The progressive rollout of the new champion needs the Kind target.
   - Scenario 3 uses the tooling of this repository: KEDA, k6 and the capture script. It needs the Kind target.
 - Resources: 16 GB RAM recommended. Run the Compose and the Kind targets one at a time.
@@ -58,11 +58,27 @@ Reset before each scenario so the runs do not influence each other. For each run
 
 | Order | Scenario | Needs | Runbook | Evidence template |
 |---|---|---|---|---|
-| 1 | Scenario 1: block a model built from poisoned data | Healthy model serving, E3 gates, E2 pipeline | No dedicated E1 runbook: follow the steps in the evidence template, using [inspect.md](inspect.md) to check the active model | [scenario-1-poisoned-data.md](../evidence/scenario-1-poisoned-data.md) |
+| 1 | Scenario 1: block a model built from poisoned data | Docker (local mode) or the Compose stack with profile `ui` and a clean registry (stack mode); Kind target for the manual CI and GitOps variant | [scenario-1-blocked-release.md](scenario-1-blocked-release.md), script `security/scenarios/scenario1.ps1`; check the active model with [inspect.md](inspect.md) | [scenario-1-poisoned-data.md](../evidence/scenario-1-poisoned-data.md) |
 | 2 | Scenario 2: drift detection and retraining | Docker (local mode) or the Compose stack with profile `ui` (stack mode); Kind target for the canary rollout | [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md), script `mlops/demo/scenario2.ps1`; rollback with [upgrade-rollback.md](upgrade-rollback.md) | [scenario-2-drift-retraining.md](../evidence/scenario-2-drift-retraining.md) |
 | 3 | Scenario 3: overload forecast and proactive autoscaling | Kind target, KEDA, forecaster, k6 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md), with [load-tests.md](load-tests.md) | [scenario-3-predictive-scaling.md](../evidence/scenario-3-predictive-scaling.md) |
 
 Optional resilience run after scenario 3: [chaos.md](chaos.md), test namespace only.
+
+Scenario 1 commands (SYNTHETIC data, every number computed during the run, evidence in `reports/scenarios/SC1-YYYYMMDD-NN/`):
+
+```powershell
+# print the commands, run nothing
+.\security\scenarios\scenario1.ps1 -Mode local -DryRun
+# local mode: SQLite MLflow served by 'mlflow server' in the runner image, ephemeral Prefect, a pinned VictoriaMetrics container (Docker only)
+.\security\scenarios\scenario1.ps1 -Mode local
+# stack mode: MLflow, Prefect, VictoriaMetrics, vmalert and inference-api of the Compose stack (profile ui), registry without a champion
+docker compose --profile ui up -d --wait mlflow prefect victoriametrics
+.\security\scenarios\scenario1.ps1 -Mode stack
+# check the evidence of a run again
+python security/scenarios/check_expected.py reports/scenarios/SC1-YYYYMMDD-NN
+```
+
+The exit code is 0 when the evidence matches `security/scenarios/expected/scenario1.expected.json`: the cleanlab gate blocked the poisoned data, the decision is `blocked`, the champion alias and the active model version are unchanged, the provenance of the active model verifies, and `chronosml_promotion_blocked_total{gate="cleanlab"}` reached VictoriaMetrics (alert `PromotionBlocked`, see [alerts.md](../observability/alerts.md#promotionblocked)). The manual CI and GitOps variant is described in [scenario-1-blocked-release.md](scenario-1-blocked-release.md).
 
 Scenario 2 commands (SYNTHETIC data, every number computed during the run, evidence in `reports/scenarios/SC2-YYYYMMDD-NN/`):
 

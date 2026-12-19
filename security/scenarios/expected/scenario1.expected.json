@@ -1,0 +1,61 @@
+{
+  "schema": "chronosml-scenario1-expected/1",
+  "description": "Expected qualitative outcome of security/scenarios/scenario1_poisoning.py. The data is SYNTHETIC. The file lists structure and rules and the parameters of the trigger; it holds no measured value (no metric, no score, no version number, no hash).",
+  "synthetic_data": true,
+  "registered_model": "chronosml-fraud",
+  "alias": "champion",
+  "trigger": {
+    "profile": "poisoned",
+    "poison_rate": 0.05
+  },
+  "cleanlab": {
+    "decision": "block",
+    "exit_code": 1
+  },
+  "decision": {
+    "value": "blocked",
+    "gate": "cleanlab",
+    "note": "blocked: the pipeline kept the champion and the cleanlab gate (step validate_data) failed; the later steps are skipped and no candidate version is registered. promoted, failed_without_gate and unknown are not expected."
+  },
+  "champion": {
+    "unchanged": true,
+    "note": "The alias champion, the set of registered versions and their tags are the same before and after the blocked run."
+  },
+  "active_model": {
+    "version_equals_precondition": true,
+    "note": "The model that the resolver of the inference API loads for models:/chronosml-fraud@champion (and, in stack mode, model_version of GET /ready) is the precondition version, with the same sha256 before and after."
+  },
+  "provenance": {
+    "verified": true,
+    "note": "security/provenance/verify.py exits 0 (VERIFIED) on the record of the active model before and after the blocked run."
+  },
+  "blocked_metric": {
+    "name": "chronosml_promotion_blocked_total",
+    "gate": "cleanlab",
+    "min_value": 1
+  },
+  "alert": {
+    "rule": "PromotionBlocked",
+    "stack_mode": "ALERTS{alertname=\"PromotionBlocked\",alertstate=\"firing\"} is observed in vmalert",
+    "local_mode": "not checked (no vmalert); the rule is covered by the promtool unit test"
+  },
+  "evidence_files": [
+    "scenario1.json",
+    "scenario1.md",
+    "pipeline.log",
+    "lineage.json",
+    "cleanlab/summary.json",
+    "cleanlab/report.txt",
+    "mlflow.json",
+    "deployment-status.json",
+    "active-model.json",
+    "provenance/provenance.json",
+    "provenance/provenance.json.sig",
+    "provenance/verify-before.txt",
+    "provenance/verify-after.txt",
+    "blocked-metric.json",
+    "bootstrap/lineage.json",
+    "environment.json"
+  ],
+  "evidence_files_stack": []
+}

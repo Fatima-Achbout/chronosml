@@ -122,6 +122,7 @@ def test_only_contract_and_adr_0018_metrics_used(uid):
 def test_allow_rule_is_contract_plus_adr_0018_and_nothing_else():
     assert _allowed_metric("chronosml_drift_detected")
     assert _allowed_metric("chronosml_model_window_recall")
+    assert _allowed_metric("chronosml_promotion_blocked_total")  # T-093, pushed by mlops/pipeline
     assert not _allowed_metric("chronosml_drift_invented")
     assert not _allowed_metric("chronosml_model_window_f1")
     assert not _allowed_metric("chronosml_drift_detected_bucket")

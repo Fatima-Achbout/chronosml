@@ -27,6 +27,7 @@ EXPECTED_ALERTS = {
     "DataQualityAlert": "warning",
     "ModelPerformanceDegraded": "warning",
     "DriftMonitorStale": "warning",
+    "PromotionBlocked": "warning",
 }
 HISTOGRAM_SUFFIXES = ("_bucket", "_sum", "_count")
 
@@ -79,7 +80,8 @@ def test_promtool_check_rules():
     res = _run("promtool", ["check", "rules", "/repo/observability/alerts/chronosml-rules.yml"],
                entrypoint="promtool")
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "12 rules found" in res.stdout + res.stderr
+    assert "12 rules found" not in res.stdout + res.stderr
+    assert "13 rules found" in res.stdout + res.stderr
 
 
 def test_promtool_test_rules():
@@ -183,6 +185,21 @@ def test_ml_lifecycle_rules_use_adr_0018_metrics_and_last_over_time():
     adr = adr_metrics.metrics()
     assert adr["chronosml_model_performance_alert"]["labels"] == ["model_version"]
     assert not set(adr) & set(contract.metrics())  # ADR-0018 names are not (yet) contract names
+
+
+def test_promotion_blocked_rule_reads_the_adr_0018_counter():
+    """T-093: the pipeline pushes the counter; the rule compares the last value with the one an hour earlier."""
+    by_name = {r["alert"]: r for r in _rules()}
+    rule = by_name["PromotionBlocked"]
+    expr = " ".join(str(rule["expr"]).split())
+    assert "chronosml_promotion_blocked_total" in expr and "last_over_time(" in expr
+    assert "offset 1h" in expr and "* 0" in expr  # the first sample of a new series still counts
+    assert "for" not in rule and rule["labels"]["service"] == "promotion-pipeline"
+    assert "{{ $labels.gate }}" in rule["annotations"]["summary"]
+    adr = adr_metrics.metrics()["chronosml_promotion_blocked_total"]
+    assert adr["type"] == "counter" and adr["labels"] == ["gate"]
+    assert "mlops/pipeline" in adr["producer"]
+    assert "chronosml_promotion_blocked_total" not in contract.metrics()
 
 
 def test_forecast_rules_match_contract_stale_rule():
