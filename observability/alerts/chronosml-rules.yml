@@ -110,3 +110,53 @@ groups:
           summary: "Load forecast value is negative or NaN"
           description: "chronosml_forecast_requests_per_second is negative or NaN (CONTRACT section 4 invalid rule). The forecast is ignored."
           runbook_url: "docs/observability/alerts.md#forecastinvalid"
+
+  # ML lifecycle (ADR-0018 metrics, Proposed). The drift monitor and the performance monitor push one
+  # sample per run, so every expression reads the last sample of the last day with last_over_time;
+  # a plain selector would disappear 5 minutes after the run. Drift, data quality and model
+  # performance degradation are three separate alerts. All data is SYNTHETIC.
+  - name: chronosml-ml-lifecycle
+    interval: 15s
+    rules:
+      # A data-quality alert blocks the retraining candidate (ADR-0018), so drift is reported only without one.
+      - alert: DriftDetected
+        expr: |
+          (last_over_time(chronosml_drift_detected[1d]) == 1)
+            and on() (last_over_time(chronosml_data_quality_alerts[1d]) == 0)
+        labels:
+          severity: warning
+          service: drift-monitor
+        annotations:
+          summary: "Data drift detected in the last drift run"
+          description: "The last drift run reported dataset drift and no data-quality alert: the monitored window is a retraining candidate (synthetic data)."
+          runbook_url: "docs/observability/alerts.md#driftdetected"
+
+      - alert: DataQualityAlert
+        expr: last_over_time(chronosml_data_quality_alerts[1d]) > 0
+        labels:
+          severity: warning
+          service: drift-monitor
+        annotations:
+          summary: "Data-quality alerts in the last drift run"
+          description: "The last drift run reported {{ $value }} data-quality alerts: the input is broken and must not trigger retraining."
+          runbook_url: "docs/observability/alerts.md#dataqualityalert"
+
+      - alert: ModelPerformanceDegraded
+        expr: last_over_time(chronosml_model_performance_alert[1d]) == 1
+        labels:
+          severity: warning
+          service: performance-monitor
+        annotations:
+          summary: "Model {{ $labels.model_version }} performance degraded"
+          description: "Recall or precision of model_version {{ $labels.model_version }} on labelled decisions dropped below the champion baseline by more than the limit (synthetic data)."
+          runbook_url: "docs/observability/alerts.md#modelperformancedegraded"
+
+      - alert: DriftMonitorStale
+        expr: time() - last_over_time(chronosml_drift_last_run_timestamp_seconds[1d]) > 3600
+        labels:
+          severity: warning
+          service: drift-monitor
+        annotations:
+          summary: "Drift monitor has not run for more than 1 hour"
+          description: "The last drift run was {{ $value | humanizeDuration }} ago (threshold 1 hour, initial assumption). Drift and data-quality values are out of date."
+          runbook_url: "docs/observability/alerts.md#driftmonitorstale"
