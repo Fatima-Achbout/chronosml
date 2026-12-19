@@ -74,16 +74,18 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0015 | [Kubernetes canary analysis thresholds](decisions/0015-canary-analysis-thresholds.md) | Proposed |
 | ADR-0016 | [Model promotion tag and alias conventions](decisions/0016-model-promotion-conventions.md) | Proposed |
 | ADR-0017 | [Producer traffic profile and rate schedule variables](decisions/0017-producer-traffic-profile.md) | Proposed |
+| ADR-0018 | [ML lifecycle metrics pushed by the drift monitor](decisions/0018-ml-lifecycle-metrics.md) | Proposed |
 
 ### Contract pull requests needed
 
 - ADR-0011 (chaos test namespace `chronosml-test`): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
 - ADR-0012 (alert evaluation with vmalert): needs a pull request to `docs/CONTRACT.md` approved by all three engineers.
 - ADR-0017 (producer variables `PRODUCER_PROFILE` and `PRODUCER_RATE_SCHEDULE`): needs a pull request to `docs/CONTRACT.md` section 3 approved by all three engineers.
+- ADR-0018 (drift metrics `chronosml_drift_*` and `chronosml_data_quality_alerts`, pushed by `mlops/drift`): needs a pull request to `docs/CONTRACT.md` section 4 approved by all three engineers; E1 then adds dashboard panels and alert rules.
 
 ### Missing Engineer 2 and Engineer 3 deliverables
 
-- Engineer 2: `application/producer`, `application/inference-api` (XGBoost), `application/db/init.sql`, `data/` dataset, `models/` artifacts, `mlops/` drift detection, retraining, MLflow and Prefect flows, and the real forecaster. Stubs stand in for the producer, the inference API and the forecaster.
+- Engineer 2: `application/producer`, `application/inference-api` (XGBoost), `application/db/init.sql`, `data/` dataset, `models/` artifacts, `mlops/` retraining, MLflow and Prefect flows (drift detection exists since T-071 in `mlops/drift`), and the real forecaster. Stubs stand in for the producer, the inference API and the forecaster.
 - Engineer 3: `security/` gates (Semgrep, Trivy, Cleanlab, ModelScan), signing policy. The Cosign mode is decided (ADR-0010, Accepted) and `security/ci/cosign-sign.sh` and `verify.sh` exist since T-067 (what is signed: [security/cosign/SIGNING.md](../security/cosign/SIGNING.md)); they have not run against real GitHub OIDC, and the `cosign-sign` and `verify` jobs of `ci.yml` still need `PUSH_IMAGE` in their environment (E1). The CI entrypoint convention is ADR-0013 (still Proposed; `security/ci/semgrep.sh`, `trivy.sh`, `secrets.sh`, `cosign-sign.sh` and `verify.sh` follow it, the Cleanlab and ModelScan gates are not delivered).
 
 ### Live evidence not yet captured
