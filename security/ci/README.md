@@ -51,6 +51,20 @@ With the pinned python image (no git inside, the files are walked):
 docker run --rm -v "$PWD:/work" -w /work --entrypoint bash python:3.12-slim-bookworm infrastructure/ci/run-gate.sh secrets
 ```
 
+## modelscan (T-076)
+
+- `modelscan.sh [--model] [<model_dir> ...]`: model directories from the arguments, else the environment variable `MODEL_DIR`, else `tests/fixtures/model` (when CI has no candidate model it checks the committed fixture and says so). For each directory it runs the format allow-list and sha256/metadata verification with `../modelscan/chronosml_artifact.py` (vendored copy of `models/artifact/chronosml_artifact.py`) and `modelscan -p <dir> -r json`. A CRITICAL, HIGH or MEDIUM issue, any modelscan error, a forbidden or unexpected file or a tampered sha256 blocks; "no supported files" passes only for a valid XGBoost JSON artifact.
+- Exit codes: 0 pass, 1 blocked, 2 the gate cannot run or decide (no `modelscan` binary, no python, missing directory or report): fail closed.
+- Reports under `reports/modelscan/`: `result.txt` (ends with `RESULT: PASSED` or `RESULT: BLOCKED (<reason>)`) and `summary.json` with `result` and `model_sha256` (read by T-077), plus the raw modelscan output.
+- The image is built from `../modelscan/Dockerfile` (pinned modelscan); the tests run the gate in it, and once in the pinned `bash` image without modelscan (exit 2).
+
+Policy, severities and the verified exit-code mapping of modelscan: [../modelscan/README.md](../modelscan/README.md).
+
+```bash
+docker build -t chronosml-modelscan security/modelscan
+docker run --rm -v "$PWD:/work" -w /work --entrypoint bash chronosml-modelscan infrastructure/ci/run-gate.sh modelscan --model <dir>
+```
+
 ## cosign-sign and verify (T-067)
 
 - `cosign-sign.sh` (CI job 7) and `verify.sh` (CI job 8): arguments are image references by digest (`repo@sha256:<64 hex>`; tag-only references are rejected with exit 2) and `--model <dir>` (signs or verifies `<dir>/model.json`; signature `model.json.sig`, plus `model.json.bundle` and `model.json.pem` in keyless mode).
