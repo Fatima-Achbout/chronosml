@@ -84,6 +84,33 @@ docker compose up -d --force-recreate producer
 
 Record the value used. `BASE_RPS` (HTTP) and `PRODUCER_RATE_EPS` (stream) are independent.
 
+## Python measurement script (client-side and server-side percentiles)
+
+`application/perf/measure_inference.py` complements k6. It sends open-loop load to `POST /predict`, records latency and status of every request, scrapes `/metrics` before and after, and captures the environment. It needs Python 3.12 and `httpx` (`pip install -r tests/requirements-app.txt`). The payloads are SYNTHETIC.
+
+1. Start the real Compose stack (the stubs also work but their numbers say nothing about the real model). The inference API listens on `127.0.0.1:8000`:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+2. Run a profile from the repository root. `--container` names the container whose limits are recorded (check with `docker ps`):
+
+   ```bash
+   python application/perf/measure_inference.py --profile baseline --rate 50 --duration 5m --container inference-api
+   python application/perf/measure_inference.py --profile spike --rate 50 --peak-factor 10 --container inference-api
+   ```
+
+   Defaults match ADR-0005 and `tests/load/k6`: 50 req/s, spike x10 over 6m30s. Rates and durations are options; see `application/perf/README.md`.
+
+3. Read the output in `reports/perf/LOAD-YYYYMMDD-NN/result.md` and `result.json`. The folder is gitignored and the script refuses to write into `docs/evidence`. The id is the next free `LOAD-YYYYMMDD-NN` of the UTC day.
+
+The report ends with `objective met` or `objective not met` for the experimental objective (client-side p99 below 20 ms and error rate below 0.01). Either is a result to report. The server-side percentiles are estimates interpolated from histogram buckets. A large generator send lag in the report means the load generator was the limit, so the numbers say nothing about the target. Run the script on the same host as the target, or state otherwise in the report.
+
+### Copy the numbers into the evidence report by hand
+
+The committed `docs/evidence/load-test-report.md` keeps `TODO(measure)` and `Verdict NOT RUN`. Do not edit it in place. Copy it to `docs/evidence/runs/<test-id>/summary.md` (see [docs/evidence/README.md](../evidence/README.md)) and replace each `TODO(measure)` with the matching value of `result.md`, typed by hand: test id, UTC start and end, CPU, RAM, OS, Docker resources (container limits), tool (`measure_inference.py` and the git SHA), profile, rate, peak factor, duration, throughput, p50, p95, p99, error rate. Copy `result.json` and `result.md` into the `logs/` folder of the run. Write the pass criteria before the run and set the verdict from the observed result. Never edit numbers and never copy numbers from a smoke run.
+
 ## What to record
 
 Copy into `docs/evidence/load-test-report.md` (replace every TODO from real values only):
