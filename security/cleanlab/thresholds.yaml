@@ -1,0 +1,15 @@
+# Cleanlab gate thresholds (SYNTHETIC data only). Set BEFORE the gate was enforced, from real runs:
+#   python security/cleanlab/calibrate.py --seeds 1 2 3 4 5 6 --rows 20000
+#   (and again with --fraud-rate 0.01, and with other seeds; see security/cleanlab/README.md).
+# Rule: each limit lies above everything measured on clean 'normal' data and below everything
+# measured on 'poisoned' data (5 percent label flips). The calibration does not transfer to real data.
+version: 1
+max_rows: 20000                 # above this a seeded stratified subsample is checked
+n_splits: 5                     # StratifiedKFold k
+seed: 42
+filter_by: prune_by_noise_rate  # cleanlab find_label_issues default
+max_issue_fraction: 0.004       # block when issues / rows checked is above this
+per_class_max_issue_fraction:   # block when issues / rows of the given label class is above this
+  "0": 0.002
+  "1": 0.01
+top_suspicious: 20              # row indices listed in report.txt
