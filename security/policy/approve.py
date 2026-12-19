@@ -12,6 +12,12 @@ Reports read under --reports-dir (the layout written by infrastructure/ci/run-ga
   cleanlab/report.txt + summary.json, modelscan/report.txt + summary.json,
   cosign-sign/report.txt, verify/report.txt.
 
+Incident freeze (ADR-0019): while an alert of promotion.yaml incident_alerts fires in VictoriaMetrics
+(--vm-url or env VM_URL) or env CHRONOSML_PROMOTION_FREEZE=true, a new candidate is denied ('incident').
+A missing VM_URL or an unreachable VictoriaMetrics is denied ('incident check unavailable'). --rollback
+is exempt only when the candidate equals the recorded previous champion (--previous-champion-version /
+--previous-champion-sha256); it still passes every other check, including the signature verification.
+
 Exit codes: 0 approved, 1 denied (reasons in approval.json), 2 missing or invalid input (fail closed).
 Outputs: approval.json {approved, candidate_version, model_sha256, checks, reasons, policy_sha256,
 decided_at} and approval.txt (readable). Only the standard library and PyYAML are used.
@@ -19,8 +25,12 @@ decided_at} and approval.txt (readable). Only the standard library and PyYAML ar
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,7 +42,12 @@ DEFAULT_POLICY = Path(__file__).resolve().with_name("promotion.yaml")
 DEFAULT_OUT = "reports/policy/approval.json"
 MANDATORY_GATES = ("cleanlab", "modelscan", "cosign-sign", "verify")
 POLICY_KEYS = {"version", "required_gates", "max_report_age_seconds", "max_clock_skew_seconds",
-               "allow_exceptions_for_model_gates", "data_provenance", "signature"}
+               "allow_exceptions_for_model_gates", "data_provenance", "signature", "incident_alerts"}
+ALERT_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+FREEZE_ENV = "CHRONOSML_PROMOTION_FREEZE"
+VM_URL_ENV = "VM_URL"
+VM_TIMEOUT_SECONDS = 5
+TRUE_VALUES = ("1", "true", "yes", "on")
 SIGNATURE_KEYS = {"allowed_modes", "oidc_issuer", "identity_regexp"}
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SYNTHETIC_NOTE = "SYNTHETIC data only: no real-world performance or security claim."
@@ -134,6 +149,10 @@ def validate_policy(data, label="policy"):
         re.compile(signature["identity_regexp"])
     except re.error as exc:
         bad("signature.identity_regexp is not a valid regular expression: %s" % exc)
+    alerts = data["incident_alerts"]
+    if (not isinstance(alerts, list) or not alerts or len(set(alerts)) != len(alerts)
+            or any(not isinstance(a, str) or not ALERT_NAME.match(a) for a in alerts)):
+        bad("incident_alerts must be a non-empty list of distinct alert names (letters, digits, underscore)")
     return data
 
 
@@ -351,7 +370,96 @@ def _check_provenance(lineage, metadata, cleanlab_summary, decision):
                            "data_version mismatch: lineage data_sha256 %r differs from cleanlab %r" % (own, hashes[1]))
 
 
-def evaluate(policy, candidate_dir, lineage, reports_dir, now, candidate_version=None):
+# ----------------------------------------------------------------------------- incident freeze (ADR-0019)
+class IncidentCheckError(Exception):
+    """The incident state cannot be read (fail closed: promotion denied)."""
+
+
+def _http_get(url):
+    with urllib.request.urlopen(url, timeout=VM_TIMEOUT_SECONDS) as response:  # scheme checked by the caller
+        return response.read().decode("utf-8")
+
+
+def query_firing_alerts(vm_url, names, fetch=None):
+    """Return the sorted names of the firing incident alerts, read from VictoriaMetrics (/api/v1/query)."""
+    parsed = urllib.parse.urlparse(vm_url or "")
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise IncidentCheckError("VM_URL %r is not an http(s) URL" % (vm_url,))
+    query = 'ALERTS{alertstate="firing",alertname=~"%s"}' % "|".join(names)
+    url = vm_url.rstrip("/") + "/api/v1/query?" + urllib.parse.urlencode({"query": query})
+    try:
+        data = json.loads((fetch or _http_get)(url))
+    except (OSError, ValueError) as exc:  # URLError and timeouts are OSError
+        raise IncidentCheckError("cannot query VictoriaMetrics at %s: %s" % (vm_url, exc)) from exc
+    if (not isinstance(data, dict) or data.get("status") != "success" or not isinstance(data.get("data"), dict)
+            or not isinstance(data["data"].get("result"), list)):
+        raise IncidentCheckError("unexpected VictoriaMetrics answer from %s" % vm_url)
+    firing = set()
+    for series in data["data"]["result"]:
+        metric = series.get("metric") if isinstance(series, dict) else None
+        name = metric.get("alertname") if isinstance(metric, dict) else None
+        if name in names:
+            firing.add(name)
+    return sorted(firing)
+
+
+def rollback_target_matches(previous, version, model_sha):
+    """True when the candidate is the recorded previous champion: every given identity field equals it."""
+    prev_version = (previous or {}).get("version") or ""
+    prev_sha = (previous or {}).get("sha256") or ""
+    if not prev_version and not prev_sha:
+        return False
+    if prev_version and str(version) != prev_version:
+        return False
+    return not prev_sha or model_sha == prev_sha
+
+
+def check_incident(decision, policy, vm_url, environ, rollback, fetch=None, previous=None, version=None,
+                   model_sha=None):
+    """Deny every promotion of a new candidate during an incident (manual freeze or firing alert).
+
+    Only a rollback to the recorded previous champion is exempt: --rollback counts only when the candidate
+    version / model sha256 equals the given previous champion identity. The other checks still apply (its
+    signature is verified again). A verified rollback is also allowed when the incident state is unreadable;
+    any other candidate is denied then (fail closed).
+    """
+    is_rollback = bool(rollback) and rollback_target_matches(previous, version, model_sha)
+    identity = "candidate version %r sha256 %s; recorded previous champion %r" % (
+        version, model_sha, {k: v for k, v in (previous or {}).items() if v})
+    manual = str(environ.get(FREEZE_ENV, "")).strip().lower() in TRUE_VALUES
+    if manual:
+        detail = "manual freeze (%s=true)" % FREEZE_ENV
+        reason = "incident: manual promotion freeze (%s=true)" % FREEZE_ENV
+    else:
+        try:
+            if not vm_url:
+                raise IncidentCheckError("VM_URL is not set")
+            firing = query_firing_alerts(vm_url, policy["incident_alerts"], fetch)
+        except IncidentCheckError as exc:
+            if is_rollback:
+                decision.check("incident freeze", True, "incident state unreadable (%s); verified rollback to the "
+                               "previous champion is not frozen (%s)" % (exc, identity))
+            else:
+                decision.check("incident freeze", False, "incident check unavailable: %s (%s)" % (exc, identity),
+                               "incident check unavailable: %s" % exc)
+            return
+        if not firing:
+            decision.check("incident freeze", True, "no incident alert firing (%s)" % ", ".join(policy["incident_alerts"]))
+            return
+        detail = "firing: %s" % ", ".join(firing)
+        reason = "incident: alert(s) firing: %s" % ", ".join(firing)
+    if is_rollback:
+        decision.check("incident freeze", True,
+                       "%s; allowed: the candidate is the recorded previous champion (%s)" % (detail, identity))
+    elif rollback:
+        decision.check("incident freeze", False, "%s; rollback requested but %s" % (detail, identity),
+                       "incident: rollback target is not the recorded previous champion (%s)" % detail)
+    else:
+        decision.check("incident freeze", False, detail, reason)
+
+
+def evaluate(policy, candidate_dir, lineage, reports_dir, now, candidate_version=None, vm_url=None,
+             environ=None, rollback=False, fetch=None, previous=None):
     """Apply the policy. Returns a Decision plus the candidate model sha256 and version."""
     model_sha, metadata, sidecar, has_signature = load_candidate(candidate_dir)
     reports = Path(reports_dir)
@@ -376,6 +484,8 @@ def evaluate(policy, candidate_dir, lineage, reports_dir, now, candidate_version
         _check_modelscan(reports, model_sha, decision)
     _check_signature(texts.get("cosign-sign"), texts.get("verify"), model_sha, sidecar, has_signature, policy, decision)
     _check_provenance(lineage, metadata, cleanlab_summary, decision)
+    check_incident(decision, policy, vm_url, os.environ if environ is None else environ, rollback, fetch,
+                   previous, None if version is None else str(version), model_sha)
     return decision, model_sha, (None if version is None else str(version))
 
 
@@ -429,6 +539,16 @@ def build_parser():
                         help="approval.json path; approval.txt is written next to it (default: %(default)s)")
     parser.add_argument("--candidate-version", default=None,
                         help="when given, must equal candidate_version of lineage.json")
+    parser.add_argument("--vm-url", default=None,
+                        help="VictoriaMetrics base URL for the incident check (default: env VM_URL)")
+    parser.add_argument("--rollback", nargs="?", const="true", default="false", choices=("true", "false"),
+                        help="the candidate is the recorded previous champion (rollback). The incident freeze "
+                             "exempts it only when --previous-champion-version / --previous-champion-sha256 "
+                             "equal the candidate; every other check applies (default: false)")
+    parser.add_argument("--previous-champion-version", default="",
+                        help="version recorded as previous champion (tag chronosml.previous_champion)")
+    parser.add_argument("--previous-champion-sha256", default="",
+                        help="model sha256 of the recorded previous champion")
     parser.add_argument("--evaluation", default=None, help="accepted for the pipeline command; not used by this policy")
     return parser
 
@@ -442,8 +562,14 @@ def main(argv=None, now=None):
     try:
         policy, policy_sha = load_policy(args.policy)
         lineage = load_lineage(args.lineage)
+        previous = {"version": args.previous_champion_version.strip(),
+                    "sha256": args.previous_champion_sha256.strip().lower()}
+        if previous["sha256"] and not SHA256.match(previous["sha256"]):
+            raise InputError("--previous-champion-sha256 is not a sha256 hex digest")
         decision, model_sha, version = evaluate(policy, args.candidate_dir, lineage, args.reports_dir, moment,
-                                                args.candidate_version)
+                                                args.candidate_version,
+                                                vm_url=args.vm_url or os.environ.get(VM_URL_ENV),
+                                                rollback=args.rollback == "true", previous=previous)
     except InputError as exc:
         sys.stderr.write("approve: invalid input: %s\n" % exc)
         sys.stdout.write("DENIED (exit 2, fail closed): %s\n" % exc)

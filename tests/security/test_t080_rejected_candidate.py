@@ -32,7 +32,7 @@ from mlops.pipeline import steps as st
 from tests._lib import images
 from tests._lib.imports import load_module
 from tests._lib.paths import REPO_ROOT
-from tests._lib.tools import require_docker, run
+from tests._lib.tools import PINNED_IMAGES, require_docker, run
 
 RUNNER = REPO_ROOT / "mlops" / "runner"
 API_DIR = REPO_ROOT / "application" / "inference-api"
@@ -263,8 +263,14 @@ def trusted(runner_image, tmp_path_factory):
     mounts = [_mount(data, "/data", "ro"), _mount(reports, "/app/reports", "rw"), _mount(keys, "/keys", "rw"),
               _mount(scripts, "/scripts", "ro")]
     port = images.free_port()
-    with images.container(runner_image, args=["sleep", "3000"], env=env, mounts=mounts,
-                          ports={SERVER_PORT: port}) as handle:
+    # T-087: VictoriaMetrics without any ALERTS series (no incident) answers the approval's incident check.
+    vm_name, vm_port = "chronosml-test-vm-" + uuid.uuid4().hex[:10], images.free_port()
+    env["VM_URL"] = "http://%s:8428" % vm_name
+    with images.network() as net, \
+            images.container(PINNED_IMAGES["victoriametrics"], network=net, name=vm_name, ports={8428: vm_port}), \
+            images.container(runner_image, args=["sleep", "3000"], env=env, mounts=mounts, network=net,
+                             ports={SERVER_PORT: port}) as handle:
+        images.wait_http("http://127.0.0.1:%d/health" % vm_port, timeout=120)
         gen_keys = handle.exec(["sh", "-c", "cd /keys && cosign generate-key-pair"], timeout=120)
         assert gen_keys.returncode == 0 and (keys / "cosign.key").is_file(), gen_keys.stdout + gen_keys.stderr
         server = run(["docker", "exec", "-d", handle.name, "sh", "-c",

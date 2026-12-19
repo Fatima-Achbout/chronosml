@@ -3,11 +3,13 @@ CONTRACT section 7 failure rule). Host test: stdlib, pytest and PyYAML only; eve
 (fake gate reports, fake candidate model). SYNTHETIC data, no real signature or scan is involved.
 """
 import hashlib
+import http.server
 import importlib.util
 import json
 import os
 import subprocess
 import sys
+import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -33,6 +35,21 @@ ISSUER = "https://token.actions.githubusercontent.com"
 IDENTITY = r"^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$"
 
 STEPS = {"cleanlab": "validate_data", "modelscan": "scan_model", "cosign-sign": "sign", "verify": "verify"}
+
+
+class _NoAlertsHandler(http.server.BaseHTTPRequestHandler):
+    """Fake VictoriaMetrics: /api/v1/query always answers an empty result (no alert firing)."""
+
+    def do_GET(self):
+        body = json.dumps({"status": "success", "data": {"resultType": "vector", "result": []}}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
 
 
 def sha(path):
@@ -106,13 +123,21 @@ class World:
 
 
 @pytest.fixture
-def world(tmp_path):
+def world(tmp_path, monkeypatch):
+    # T-087: the approval queries VictoriaMetrics for firing incident alerts. A fake VM on an ephemeral port
+    # answers with no firing alert, so the 'all gates passed' case still approves.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _NoAlertsHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("VM_URL", "http://127.0.0.1:%d" % server.server_address[1])
+    monkeypatch.delenv("CHRONOSML_PROMOTION_FREEZE", raising=False)
     w = World(tmp_path)
     stamp = (NOW - timedelta(hours=1)).timestamp()
     for path in w.reports.rglob("*"):
         if path.is_file():
             os.utime(path, (stamp, stamp))
-    return w
+    yield w
+    server.shutdown()
+    server.server_close()
 
 
 def reasons_text(record):
@@ -324,6 +349,9 @@ def policy_copy(world, mutate):
     lambda d: d.update(surprise=1),
     lambda d: d["signature"].update(allowed_modes=[]),
     lambda d: d["signature"].update(identity_regexp="("),
+    lambda d: d.pop("incident_alerts"),
+    lambda d: d.update(incident_alerts=[]),
+    lambda d: d.update(incident_alerts=['x"} or vector(1) #']),
 ])
 def test_malformed_policy_exits_2(world, mutate):
     path = policy_copy(world, mutate)

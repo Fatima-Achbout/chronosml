@@ -22,5 +22,6 @@ Open decisions from project.txt section 9 and CONTRACT.md section 11, plus E1 as
 | 0016 | [Model promotion tag and alias conventions](0016-model-promotion-conventions.md) | Proposed | E2 (gate tags with E3) | section 7; project.txt section 14 sprint 3 |
 | 0017 | [Producer traffic profile and rate schedule variables](0017-producer-traffic-profile.md) | Proposed | E2 (contract PR required) | section 3; section 5; project.txt section 5 scenarios 1 and 2 |
 | 0018 | [ML lifecycle metrics pushed by the drift monitor](0018-ml-lifecycle-metrics.md) | Proposed | E2 with E1 (contract PR required) | section 4; project.txt section 14 sprint 4 |
+| 0019 | [Promotion freeze during an incident](0019-promotion-freeze-during-incident.md) | Proposed | E3 with E2 | section 3; section 7; project.txt section 17 sprint 5 |
 
 Each ADR file is named NNNN-<slug>.md and has the headings: Status, Decider, Contract reference, Context, Options considered, Decision, Consequences, How to change.
