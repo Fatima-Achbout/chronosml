@@ -113,8 +113,11 @@ def test_service_ports_match_contract(name):
 def test_probes(name):
     port = contract.services()[name]["ports"][0]
     c = container(name)
+    expected = {"path": PROBES[name], "port": port}
+    if name == "mlflow":
+        expected["httpHeaders"] = [{"name": "Host", "value": f"mlflow:{port}"}]
     for probe in ("livenessProbe", "readinessProbe"):
-        assert c[probe]["httpGet"] == {"path": PROBES[name], "port": port}
+        assert c[probe]["httpGet"] == expected
 
 
 @pytest.mark.parametrize("name", COMPONENTS)
@@ -249,7 +252,7 @@ def test_mlflow_tag_required_and_not_latest(tag):
 
 def test_prefect_image_equals_compose():
     compose = compose_images()["prefect"]
-    assert container("prefect")["image"] == compose == "prefecthq/prefect:3.1.5-python3.12"
+    assert container("prefect")["image"] == compose == "prefecthq/prefect:3.6.25-python3.12"
     with pytest.raises(helm.HelmError) as err:
         helm.template(CHART, "mlops", NAMESPACE, [VALUES], set_values={"prefect.image": "prefecthq/prefect:latest"})
     assert "latest" in str(err.value)

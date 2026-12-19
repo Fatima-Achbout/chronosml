@@ -51,7 +51,7 @@ Rules of the flows ([flows/README.md](flows/README.md) has the details):
 docker build -f mlops/runner/Dockerfile -t chronosml-runner:local .
 ```
 
-It holds Prefect 3.1.5 (the version of the Compose `prefect` image), the full MLflow client, XGBoost, scikit-learn, Evidently, cleanlab, modelscan, the cosign binary and bash, with the code of `data/`, `models/`, `mlops/`, `security/` and `infrastructure/ci/run-gate.sh` under `/app`. It runs as user 10001; only `/app/reports` and `/app/mlruns` are writable. Pins are in `mlops/runner/requirements.txt`; numpy is the version of `mlops/drift` because Evidently 0.4.40 needs numpy below 2.1.
+It holds Prefect 3.6.25 (the version of the Compose `prefect` image), the full MLflow client, XGBoost, scikit-learn, Evidently, cleanlab, modelscan, the cosign binary and bash, with the code of `data/`, `models/`, `mlops/`, `security/` and `infrastructure/ci/run-gate.sh` under `/app`. It runs as user 10001; only `/app/reports` and `/app/mlruns` are writable. Pins are in `mlops/runner/requirements.txt`; numpy is the version of `mlops/drift` because Evidently 0.4.40 needs numpy below 2.1.
 
 ## Running locally (ephemeral Prefect, sqlite MLflow)
 

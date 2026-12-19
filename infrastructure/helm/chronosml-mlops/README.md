@@ -10,7 +10,22 @@ MLOps runtime for namespace `chronosml-mlops` (CONTRACT sections 1, 3, 7, 8). Ow
 ## Images
 
 - `mlflow`: built from `infrastructure/images/mlflow`, `ghcr.io/CHANGE_ME_OWNER/chronosml-mlflow`. `mlflow.image.tag` is required (empty fails the render, `latest` is refused). The CI deploy job writes the Git short SHA.
-- `prefect`: `prefecthq/prefect:3.1.5-python3.12`, the same image as `docker-compose.yml`.
+- `prefect`: `prefecthq/prefect:3.6.25-python3.12`, the same image as `docker-compose.yml`.
+
+## Upgrading existing databases
+
+Before switching from MLflow 2 to 3, stop registry writes and back up the
+`mlflow` and `prefect` PostgreSQL databases. Keep the previous images and
+test the restore in a separate PostgreSQL instance. Use the new MLflow image
+to run `mlflow db upgrade "$MLFLOW_BACKEND_STORE_URI"` against the restored
+MLflow database. Prefect migrates its own database on server startup.
+Verify both probes and the registered champion version before switching
+clients. For rollback, use the previous images with the pre-upgrade databases.
+Preserve the MinIO artifact bucket across both versions.
+
+MLflow uses one worker to stay within 768 MiB. The probes send the service
+Host header so that MLflow can validate it even when the kubelet connects
+to the pod IP. Add any additional trusted service DNS names explicitly.
 
 ## Credentials
 

@@ -232,7 +232,7 @@ def test_prefect_yaml_declares_both_deployments():
 def test_runner_requirements_follow_the_pins_of_the_components():
     runner = _pins(RUNNER / "requirements.txt")
     compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert runner["prefect"] == re.search(r"prefecthq/prefect:(\d+\.\d+\.\d+)", compose).group(1) == "3.1.5"
+    assert runner["prefect"] == re.search(r"prefecthq/prefect:(\d+\.\d+\.\d+)", compose).group(1) == "3.6.25"
     training = _pins(REPO_ROOT / "models" / "training" / "requirements.txt")
     assert "mlflow-skinny" not in runner and "mlflow" in runner  # the full package
     assert runner["mlflow"] == training["mlflow-skinny"]

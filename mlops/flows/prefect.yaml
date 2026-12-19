@@ -6,7 +6,7 @@
 # which holds the code under /app. Parameters are the defaults of the flows; the data paths, the MLflow
 # tracking URI and the cosign mode are set when a run is created. All data is SYNTHETIC.
 name: chronosml
-prefect-version: 3.1.5
+prefect-version: 3.6.25
 
 build: null
 push: null

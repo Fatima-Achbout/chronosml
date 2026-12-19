@@ -294,5 +294,5 @@ def test_mlflow_dockerfile_non_root_and_pinned():
     users = [ln.split()[1] for ln in lines if ln.upper().startswith("USER ")]
     assert users and users[-1] == "10001"
     run = " ".join(ln for ln in lines if "pip install" in ln)
-    assert re.search(r"psycopg2-binary==\d+(\.\d+)+", run)
+    assert re.search(r"psycopg\[binary\]==\d+(\.\d+)+", run)
     assert re.search(r"boto3==\d+(\.\d+)+", run)
