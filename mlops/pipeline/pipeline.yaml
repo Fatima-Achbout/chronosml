@@ -1,0 +1,42 @@
+# Retraining pipeline configuration (T-074). Every command is an argv list, never a shell string.
+# Placeholders in {braces} are filled per element by mlops/pipeline/pipeline.py:
+#   {dataset} {split_dir} {train_csv} {test_csv} {model_dir} {champion_dir} {params} {seed}
+#   {threshold} {evaluation_report} {approval_record} {candidate_version} {run_id}
+# Commands run from the repository root. Gate commands go through infrastructure/ci/run-gate.sh
+# (ADR-0013) and fail closed. All data is SYNTHETIC.
+version: 1
+
+paths:
+  dataset: data/creditcard.csv
+  dvc_file: data/creditcard.csv.dvc
+  params: models/training/params.yaml
+  criteria: mlops/promotion/criteria.yaml
+  work_dir: reports/pipeline        # a run writes to <work_dir>/<run_id>/ (reports/ is gitignored)
+
+seed: 42
+
+commands:
+  prepare: [python, data/prepare.py, --input, "{dataset}", --out-dir, "{split_dir}", --seed, "{seed}"]
+  validate_data: [bash, infrastructure/ci/run-gate.sh, cleanlab, --data, "{train_csv}"]
+  train: [python, models/training/train.py, --train, "{train_csv}", --test, "{test_csv}",
+          --out, "{model_dir}", --params, "{params}", --seed, "{seed}", --threshold, "{threshold}"]
+  evaluate_candidate: [python, models/training/evaluate.py, metrics, --model, "{model_dir}",
+                       --data, "{test_csv}", --threshold, "{threshold}"]
+  evaluate_champion: [python, models/training/evaluate.py, metrics, --model, "{champion_dir}",
+                      --data, "{test_csv}", --threshold, "{threshold}"]
+  scan_model: [bash, infrastructure/ci/run-gate.sh, modelscan, --model, "{model_dir}"]
+  sign: [bash, infrastructure/ci/run-gate.sh, cosign-sign, --model, "{model_dir}"]
+  verify: [bash, infrastructure/ci/run-gate.sh, verify, --model, "{model_dir}"]
+  # E3 policy command (security/policy/approve.py, T-077). Interface only here: exit code 0 approves,
+  # anything else (1 rejected, 2 cannot decide, command missing) blocks the promotion.
+  approve: [python, security/policy/approve.py, --model, "{model_dir}", --candidate-version,
+            "{candidate_version}", --evaluation, "{evaluation_report}", --out, "{approval_record}"]
+
+# Report written by each gate command (run-gate.sh tees to reports/<gate>/report.txt). The sha256 of
+# the file is recorded in the lineage. A gate that exits 0 without a report is treated as failed.
+reports:
+  validate_data: reports/cleanlab/report.txt
+  scan_model: reports/modelscan/report.txt
+  sign: reports/cosign-sign/report.txt
+  verify: reports/verify/report.txt
+  approve: "{approval_record}"
