@@ -1,6 +1,8 @@
 # Used by 'docker build -f models/training/Dockerfile models' (context: models/).
 *
 !artifact/chronosml_artifact.py
+!evaluation/report.py
+
 !training/requirements.txt
 !training/train.py
 !training/tracking.py

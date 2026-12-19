@@ -190,9 +190,8 @@ def test_report_in_image_matches_scikit_learn(tmp_path):
                   (work / "test.csv").read_text(encoding="utf-8").splitlines()[1:] if line])
     assert len(y) == len(preds["champion"])
 
-    # models/training/Dockerfile.dockerignore (outside this task's scope) hides evaluation/ from the
-    # build context, so report.py runs from a read-only mount of models/evaluation.
-    script, extra = "/eval/report.py", ("-v", f"{EVALUATION.as_posix()}:/eval:ro")
+    # report.py is COPYed into the training image (/app/report.py); no bind mount of the sources.
+    script, extra = "/app/report.py", ()
     out_root = open_dir(work / "out")
     docker_py(image, work, [script, "--model", "/work/champion", "--candidate", "/work/candidate",
                             "--test", "/work/test.csv", "--threshold", "0.5", "--id", "T088",

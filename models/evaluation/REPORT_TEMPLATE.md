@@ -35,4 +35,4 @@ python models/evaluation/report.py --model <champion dir> [--candidate <candidat
   --test test.csv --threshold 0.5 --id <ID> --data-version <dvc data_version> --out-root reports/model-eval
 ```
 
-Inside the training image run it from a read-only mount of this folder: `--entrypoint python -v <repo>/models/evaluation:/eval:ro ... /eval/report.py`. It exits 1 with a readable reason on a missing or invalid artifact, test CSV, threshold or ID, and writes nothing in that case.
+Inside the training image it is copied to `/app/report.py`: `docker run --entrypoint python ... <image> /app/report.py ...`. It exits 1 with a readable reason on a missing or invalid artifact, test CSV, threshold or ID, and writes nothing in that case.
