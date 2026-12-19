@@ -11,7 +11,7 @@ port: 8001
 
 image:
   repository: ghcr.io/fatima-achbout/chronosml-producer
-  tag: '8d4bd14'
+  tag: '07a2f93'
 
 env:
   KAFKA_BOOTSTRAP_SERVERS: redpanda.chronosml-data.svc.cluster.local:9092
