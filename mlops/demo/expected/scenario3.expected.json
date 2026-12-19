@@ -1,0 +1,22 @@
+{
+  "schema": "chronosml-scenario3-expected/1",
+  "description": "Expected output of mlops/demo/scenario3_forecast.py. The data is SYNTHETIC. The file lists structure and bounds only; it holds no measured value.",
+  "synthetic_data": true,
+  "forecast_metric": {
+    "name": "chronosml_forecast_requests_per_second",
+    "horizon_label": "5m",
+    "present": true,
+    "finite": true,
+    "non_negative": true
+  },
+  "timestamp_metric": {
+    "name": "chronosml_forecast_timestamp_seconds",
+    "max_age_seconds": 120
+  },
+  "lead_times": {
+    "events_per_replica": 100,
+    "thresholds_events_per_second": [100, 200, 300, 400],
+    "required_status": "computed",
+    "unit": "seconds, actual crossing minus forecast crossing, negative when the forecast is late"
+  }
+}

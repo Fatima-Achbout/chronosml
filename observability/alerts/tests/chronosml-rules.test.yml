@@ -343,3 +343,165 @@ tests:
       - eval_time: 3m
         alertname: ForecastInvalid
         exp_alerts: []
+
+  # ---------------------------------------------------------------- ML lifecycle (ADR-0018 metrics)
+  # The monitors push ONE sample per run (here at t=0, then no more samples). The rules read the last
+  # sample of the last day with last_over_time, so the alert must still fire long after the 5 minute
+  # lookback of a plain selector.
+  - name: DriftDetected fires 30 minutes after the single pushed sample reported drift without quality alert
+    interval: 1m
+    input_series:
+      - series: 'chronosml_drift_detected'
+        values: '1 _x59'
+      - series: 'chronosml_data_quality_alerts'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DriftDetected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: drift-monitor
+            exp_annotations:
+              summary: "Data drift detected in the last drift run"
+              description: "The last drift run reported dataset drift and no data-quality alert: the monitored window is a retraining candidate (synthetic data)."
+              runbook_url: "docs/observability/alerts.md#driftdetected"
+
+  - name: DriftDetected does not fire without drift
+    interval: 1m
+    input_series:
+      - series: 'chronosml_drift_detected'
+        values: '0 _x59'
+      - series: 'chronosml_data_quality_alerts'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DriftDetected
+        exp_alerts: []
+
+  - name: DriftDetected does not fire when a data-quality alert blocks retraining
+    interval: 1m
+    input_series:
+      - series: 'chronosml_drift_detected'
+        values: '1 _x59'
+      - series: 'chronosml_data_quality_alerts'
+        values: '2 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DriftDetected
+        exp_alerts: []
+
+  - name: DriftDetected resolves when a later run reports no drift
+    interval: 1m
+    input_series:
+      - series: 'chronosml_drift_detected'
+        values: '1 _x9 0 _x49'
+      - series: 'chronosml_data_quality_alerts'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DriftDetected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: drift-monitor
+            exp_annotations:
+              summary: "Data drift detected in the last drift run"
+              description: "The last drift run reported dataset drift and no data-quality alert: the monitored window is a retraining candidate (synthetic data)."
+              runbook_url: "docs/observability/alerts.md#driftdetected"
+      - eval_time: 30m
+        alertname: DriftDetected
+        exp_alerts: []
+
+  - name: DataQualityAlert fires when the last run reported data-quality alerts
+    interval: 1m
+    input_series:
+      - series: 'chronosml_data_quality_alerts'
+        values: '3 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DataQualityAlert
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: drift-monitor
+            exp_annotations:
+              summary: "Data-quality alerts in the last drift run"
+              description: "The last drift run reported 3 data-quality alerts: the input is broken and must not trigger retraining."
+              runbook_url: "docs/observability/alerts.md#dataqualityalert"
+
+  - name: DataQualityAlert does not fire when the last run reported none
+    interval: 1m
+    input_series:
+      - series: 'chronosml_data_quality_alerts'
+        values: '2 0 _x58'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DataQualityAlert
+        exp_alerts: []
+
+  - name: ModelPerformanceDegraded fires only for the degraded model version
+    interval: 1m
+    input_series:
+      - series: 'chronosml_model_performance_alert{model_version="2"}'
+        values: '1 _x59'
+      - series: 'chronosml_model_performance_alert{model_version="1"}'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModelPerformanceDegraded
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: performance-monitor
+              model_version: "2"
+            exp_annotations:
+              summary: "Model 2 performance degraded"
+              description: "Recall or precision of model_version 2 on labelled decisions dropped below the champion baseline by more than the limit (synthetic data)."
+              runbook_url: "docs/observability/alerts.md#modelperformancedegraded"
+
+  - name: ModelPerformanceDegraded does not fire when the last run is healthy or labels are insufficient
+    interval: 1m
+    input_series:
+      # Degraded earlier, healthy in the last run.
+      - series: 'chronosml_model_performance_alert{model_version="1"}'
+        values: '1 0 _x58'
+      # Insufficient labels: the gauge stays 0.
+      - series: 'chronosml_model_performance_alert{model_version="2"}'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModelPerformanceDegraded
+        exp_alerts: []
+
+  - name: DriftMonitorStale fires when the last drift run is older than 1 hour
+    interval: 1m
+    input_series:
+      # The value is the run time (Unix seconds): one run at t=0, none after.
+      - series: 'chronosml_drift_last_run_timestamp_seconds'
+        values: '0 _x129'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DriftMonitorStale
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DriftMonitorStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: drift-monitor
+            exp_annotations:
+              summary: "Drift monitor has not run for more than 1 hour"
+              description: "The last drift run was 2h 0m 0s ago (threshold 1 hour, initial assumption). Drift and data-quality values are out of date."
+              runbook_url: "docs/observability/alerts.md#driftmonitorstale"
+
+  - name: DriftMonitorStale does not fire at exactly 1 hour or after a recent run
+    interval: 1m
+    input_series:
+      # Strict comparison: an age of exactly 3600 s is not stale at t=2h.
+      - series: 'chronosml_drift_last_run_timestamp_seconds'
+        values: '3600 _x129'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: DriftMonitorStale
+        exp_alerts: []

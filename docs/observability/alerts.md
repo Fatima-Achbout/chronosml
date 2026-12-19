@@ -22,8 +22,14 @@ Owner: Engineer 1 (Platform / DevOps). Related: [ADR-0012](../decisions/0012-ale
 | `ForecastStale` | `time() - chronosml_forecast_timestamp_seconds > 120` | 1m | warning | forecaster |
 | `ForecastInvalid` | `chronosml_forecast_requests_per_second < 0`, or NaN | none | warning | forecaster |
 | `ModelInfoMissing` | `absent(chronosml_model_info)` | 5m | critical | inference-api |
+| `DriftDetected` | `last_over_time(chronosml_drift_detected[1d]) == 1` and no data-quality alert | none | warning | drift-monitor |
+| `DataQualityAlert` | `last_over_time(chronosml_data_quality_alerts[1d]) > 0` | none | warning | drift-monitor |
+| `ModelPerformanceDegraded` | `last_over_time(chronosml_model_performance_alert[1d]) == 1` per `model_version` | none | warning | performance-monitor |
+| `DriftMonitorStale` | `time() - last_over_time(chronosml_drift_last_run_timestamp_seconds[1d]) > 3600` | none | warning | drift-monitor |
 
-Every rule has the labels `severity` and `service` and the annotations `summary`, `description` and `runbook_url`. All metrics are CONTRACT section 4 metrics, except `up`, which VictoriaMetrics generates for every scrape target.
+Every rule has the labels `severity` and `service` and the annotations `summary`, `description` and `runbook_url`. All metrics are CONTRACT section 4 metrics, except `up`, which VictoriaMetrics generates for every scrape target, and the four ML lifecycle rules, which use the metrics of the table of [ADR-0018](../decisions/0018-ml-lifecycle-metrics.md) (status Proposed, not yet in CONTRACT section 4). Nothing else is allowed (`tests/static/test_t029_alerts.py`).
+
+The drift monitor and the performance monitor push one sample per run (batch jobs, not scraped), so the four ML lifecycle rules read the last sample of the last day with `last_over_time`. A plain selector would disappear 5 minutes after the run and the alert would resolve by itself. An alert resolves when a later run pushes a value that no longer matches, or one day after the last run. All values describe SYNTHETIC data.
 
 Deviation from the plain `up == 0`: the `grafana` target is excluded because Grafana runs only with the Compose profile `ui`, so its target is down by design otherwise and the alert would fire permanently.
 
@@ -41,6 +47,10 @@ All numeric values below are initial assumptions. None is measured. Tune them af
 | `ForecastStale` | `time() - timestamp` > 120 s for 1m | E1, with E2 | CONTRACT section 4 stale rule (refresh every 30 s, stale after 120 s). The 1 minute `for` avoids flapping. | Change only together with the CONTRACT refresh and stale values. |
 | `ForecastInvalid` | value < 0 or NaN | E1, with E2 | CONTRACT section 4 invalid rule. | Not a tunable threshold. |
 | `ModelInfoMissing` | metric absent for 5m | E1, with E2 | No model information means no model is loaded or the service is not scraped. 5 minutes covers a restart. | Set `for` above the measured model load time of `inference-api`. |
+| `DriftDetected` | last run: `chronosml_drift_detected` = 1 and `chronosml_data_quality_alerts` = 0 | E2, with E1 | Dataset drift is decided by the drift monitor (share of drifted columns at least 0.3, [ADR-0007](../decisions/0007-fraud-and-drift-thresholds.md)); a data-quality alert blocks the retraining candidate, so it is reported by `DataQualityAlert` instead. | Tune `drift.dataset_share` in `mlops/drift/thresholds.yaml` after clean-versus-clean and seasonal runs; this rule has no threshold of its own. |
+| `DataQualityAlert` | last run: `chronosml_data_quality_alerts` > 0 | E2, with E1 | Any broken input (missing or non-finite values, negative amount, absent column, label share out of range) must be seen and must not trigger retraining. | Tune the `quality` section of `mlops/drift/thresholds.yaml` after real runs. |
+| `ModelPerformanceDegraded` | last run: `chronosml_model_performance_alert` = 1 (absolute drop of recall or precision above 0.10 against the champion baseline, at least 30 labelled positives) | E2, with E1 | Performance degradation measured on labelled decisions is a separate signal from drift and data quality. Below 30 labelled positives the status is `insufficient_labels` and the gauge is 0. | Change `baseline.max_recall_drop`, `baseline.max_precision_drop` and `labels.min_positives` in `mlops/monitoring/thresholds.yaml` after measuring the noise of the metrics on a real labelled window. |
+| `DriftMonitorStale` | last drift run older than 3600 s | E1, with E2 | The drift monitor is a batch job whose schedule is not fixed yet; one hour is an assumed upper bound. A stale monitor means every drift and data-quality value is out of date. | Set the threshold to a few times the real schedule of the drift run once the Prefect schedule exists. |
 
 ## Alert reference
 
@@ -77,6 +87,22 @@ The forecast value is negative or NaN and is ignored. Check `docker compose logs
 ### ModelInfoMissing
 
 `chronosml_model_info` is absent: no model is loaded, or `inference-api` is not scraped. Check `ChronosmlTargetDown` first. Then check `docker compose logs inference-api` for model loading errors and the active model with `GET /ready` (CONTRACT section 2). During the poisoned-data scenario the previous approved model must keep serving, so this alert must not fire there.
+
+### DriftDetected
+
+The last run of the drift monitor (`mlops/drift/drift.py --push`) reported dataset drift and no data-quality alert: the monitored window is a retraining candidate. Open the ML lifecycle dashboard (`chronosml-ml-lifecycle`) and the `summary.json` and `report.html` written by that run (`drifted_columns`, `share_drifted_columns`). Drift alone does not mean the model got worse: compare `ModelPerformanceDegraded` and the window precision and recall panels. All data is SYNTHETIC. Retraining is a decision of the Prefect workflow owned by E2.
+
+### DataQualityAlert
+
+The last drift run found broken input (`data_quality_alerts` in `summary.json` lists the rule, the column and the value). The run must not trigger retraining even when drift is also reported, which is why `DriftDetected` stays silent in that case. Fix the producer or the data source first (E2), then run the monitor again.
+
+### ModelPerformanceDegraded
+
+For the `model_version` named in the alert, recall or precision on labelled decisions is lower than the champion baseline of `metadata.json` by more than the limit, with at least `labels.min_positives` labelled positives. Run `python mlops/monitoring/performance.py --metadata <metadata.json> --out summary.json` against the database to see the numbers (`versions[].reasons`, `tp`, `fp`, `fn`). This is a separate signal from drift and data quality. Labels arrive late and are rare on SYNTHETIC data, so check `chronosml_model_window_labelled` before drawing a conclusion. A model version with too few labelled positives has the status `insufficient_labels` and never raises this alert.
+
+### DriftMonitorStale
+
+The drift monitor has not pushed for more than one hour, so drift and data-quality values are out of date. The monitor is a batch job: check whether the Prefect flow or the manual command ran (`docker compose logs prefect`, or the exit code of `drift.py`, which is 2 on error). If the monitor is not scheduled yet, this alert is expected to fire after the first manual run. It does not fire when no run has ever been pushed, because the series is absent.
 
 ## Inspection procedure
 

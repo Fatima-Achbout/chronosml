@@ -1,0 +1,21 @@
+# Model performance monitoring thresholds (ADR-0018, ADR-0007). All data is SYNTHETIC.
+# Read by mlops/monitoring/performance.py (load_thresholds). Every value can be overridden with
+# `performance.py --thresholds <file>`. Every number below is an INITIAL ASSUMPTION, not a
+# measurement: tune it after real runs (docs/observability/alerts.md, mlops/monitoring/README.md).
+version: 1
+
+window:
+  # Labelled decisions whose decision timestamp (decisions.created_at) is in [end - hours, end).
+  hours: 24
+
+baseline:
+  # Alert when the window value is lower than the champion baseline of metadata.json
+  # (metrics.precision, metrics.recall) by MORE than this absolute amount.
+  max_recall_drop: 0.10
+  max_precision_drop: 0.10
+
+labels:
+  # Minimum number of labelled POSITIVES (label = 1) of a model version in the window. Below it the
+  # status is "insufficient_labels" and no alert is raised: recall and precision on a handful of
+  # positives are noise. The synthetic fraud share is about 0.0017, so labelled positives are rare.
+  min_positives: 30
