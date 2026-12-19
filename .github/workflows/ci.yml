@@ -61,7 +61,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install semgrep (version pinned in security/semgrep/requirements.txt)
-        run: python -m pip install -r security/semgrep/requirements.txt
+        # Semgrep 1.95's OpenTelemetry instrumentation imports pkg_resources.
+        run: |
+          python -m pip install -r security/semgrep/requirements.txt setuptools==80.9.0
+          python -c "import pkg_resources"
       - name: Semgrep gate
         run: bash infrastructure/ci/run-gate.sh semgrep
       - name: Upload semgrep report
@@ -332,6 +335,7 @@ jobs:
       contents: read
       packages: read
     env:
+      CHRONOSML_SIGNER_IDENTITY_REGEXP: '^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4

@@ -11,6 +11,15 @@ def _wf():
     return workflow.load_workflow(CI)
 
 
+def test_repository_checks_have_history_and_host_dependencies():
+    steps = _wf()["jobs"]["test"]["steps"]
+    first_test = next(i for i, step in enumerate(steps) if "pytest tests/repo" in step.get("run", ""))
+    setup = steps[:first_test]
+    checkout = next(step for step in setup if step.get("uses", "").startswith("actions/checkout@"))
+    assert str(checkout["with"]["fetch-depth"]) == "0"
+    assert any("pip install -r tests/requirements-app.txt" in step.get("run", "") for step in setup)
+
+
 def test_actionlint_reports_no_errors():
     tools.require_docker()
     res = tools.docker_run(
