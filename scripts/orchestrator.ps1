@@ -108,7 +108,12 @@ function Write-Utf8([string]$Path, [string]$Text) {
 }
 
 function Read-Utf8([string]$Path) {
-    if ($Path -and (Test-Path -LiteralPath $Path)) { return [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) }
+    # Opens with FileShare.ReadWrite so a log still held open by a killed or running child process can be read.
+    if ($Path -and (Test-Path -LiteralPath $Path)) {
+        $share = [IO.FileShare]([int][IO.FileShare]::ReadWrite + [int][IO.FileShare]::Delete)
+        $fs = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+        try { $sr = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8); try { return $sr.ReadToEnd() } finally { $sr.Dispose() } } finally { $fs.Dispose() }
+    }
     return ''
 }
 
@@ -1152,7 +1157,7 @@ function Invoke-TaskRound($Task) {
             if ([int]$ts.round_attempts -gt 1) { $suffix = "-a$($ts.round_attempts)" }
             $promptFile = Join-Path $rd "r$round-coder-prompt$suffix.md"
             Write-Utf8 $promptFile (New-CoderPrompt $Task $wt $base $round)
-            $res = Invoke-KiroAuto -PromptFile $promptFile -WorkingDirectory $wt -TimeoutMinutes $CoderTimeoutMinutes `
+            $res = Invoke-KiroAuto -PromptFile $promptFile -WorkingDirectory $wt -TimeoutMinutes ([double](Get-Prop $Task 'coder_timeout_minutes' $CoderTimeoutMinutes)) `
                 -LogBase (Join-Path $rd "r$round-coder$suffix") -Task $id -Round $round
             if ($res.TimedOut -or $res.ExitCode -ne 0) {
                 $ts.last_error = "Kiro Auto invocation failed (exit $($res.ExitCode), timed out $($res.TimedOut)); see $(Get-RelativeLoopPath $res.StderrFile)"
