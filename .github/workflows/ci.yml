@@ -10,6 +10,10 @@ on:
         description: "Run the retraining gates (used by later jobs)"
         type: boolean
         default: false
+      model_dir:
+        description: "Candidate model directory for the ModelScan gate (default tests/fixtures/model)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -213,6 +217,20 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           RETRAINING: ${{ inputs.retraining }}
         run: bash infrastructure/ci/detect-changes.sh
+      - name: Install cleanlab (versions pinned in security/cleanlab/requirements.txt)
+        if: steps.changes.outputs.run == 'true'
+        run: python -m pip install -r security/cleanlab/requirements.txt
+      - name: Regenerate the synthetic dataset and check its DVC md5 (CI has no MinIO)
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          python data/generate_dataset.py --out data/creditcard.csv
+          expected="$(awk '$1 == "-" && $2 == "md5:" {print $3; exit} $1 == "md5:" {print $2; exit}' data/creditcard.csv.dvc)"
+          actual="$(python -c 'import hashlib,sys; print(hashlib.md5(open(sys.argv[1], "rb").read()).hexdigest())' data/creditcard.csv)"
+          if [ -z "${expected}" ] || [ "${expected}" != "${actual}" ]; then
+            echo "::error::regenerated data/creditcard.csv md5 '${actual}' differs from data/creditcard.csv.dvc '${expected}'. Failing closed."
+            exit 1
+          fi
+          echo "dataset md5 ${actual} matches data/creditcard.csv.dvc"
       - name: Cleanlab gate
         if: steps.changes.outputs.run == 'true'
         run: bash infrastructure/ci/run-gate.sh cleanlab
@@ -243,8 +261,13 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           RETRAINING: ${{ inputs.retraining }}
         run: bash infrastructure/ci/detect-changes.sh
+      - name: Install modelscan (versions pinned in security/modelscan/requirements.txt)
+        if: steps.changes.outputs.run == 'true'
+        run: python -m pip install -r security/modelscan/requirements.txt
       - name: ModelScan gate
         if: steps.changes.outputs.run == 'true'
+        env:
+          MODEL_DIR: ${{ inputs.model_dir || 'tests/fixtures/model' }}
         run: bash infrastructure/ci/run-gate.sh modelscan
       - name: Upload modelscan report
         if: always() && steps.changes.outputs.run == 'true'
