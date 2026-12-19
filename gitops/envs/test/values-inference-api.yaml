@@ -1,7 +1,7 @@
 # Test release of inference-api in chronosml-test (chronosml-service chart), target of the Chaos Mesh
 # experiments in infrastructure/chaos/ (ADR-0011). No secret values here.
 # Rollout and KEDA are disabled: a fixed replica count keeps the experiments easy to read.
-# image.tag '0000000' is a placeholder replaced by the CI deploy job; CHANGE_ME_OWNER per ADR-0008.
+# The CI deploy job keeps this image identical to the local inference API.
 namespace: chronosml-test
 
 name: inference-api
@@ -9,8 +9,8 @@ port: 8000
 replicaCount: 2
 
 image:
-  repository: ghcr.io/CHANGE_ME_OWNER/chronosml-inference-api
-  tag: '0000000'
+  repository: ghcr.io/fatima-achbout/chronosml-inference-api
+  tag: '8d4bd14'
 
 env:
   KAFKA_BOOTSTRAP_SERVERS: redpanda.chronosml-data.svc.cluster.local:9092

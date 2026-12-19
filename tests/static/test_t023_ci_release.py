@@ -149,6 +149,8 @@ def test_deploy_steps_update_tags_and_push():
     assert "for svc in producer inference-api forecaster" in runs
     assert ("python infrastructure/scripts/update_image_tag.py "
             '--file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}"') in runs
+    assert ('--file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}"') in runs
+    assert "git add gitops/envs/local gitops/envs/test/values-inference-api.yaml" in runs
     assert 'git commit -m "deploy: ${short_sha} [skip ci]"' in runs
     assert "git push" in runs
     assert ":latest" not in CI.read_text(encoding="utf-8")
