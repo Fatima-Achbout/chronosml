@@ -46,8 +46,23 @@ Pull requests push no images, so the gates may receive no input. `PUSH_IMAGE=fal
 ## Where verification happens
 
 1. CI job `verify` (`security/ci/verify.sh`): images by digest from the `build` job, and a model directory when one is given.
-2. Deploy time, T-085: the cluster side verifies the image signature before a pod runs the image (not implemented yet).
+2. Deploy time, T-085: `security/deploy/verify_release.py` verifies the release in Git before it is deployed, redeployed, scaled out or rolled back (see "Deploy-time verification" below).
 3. Promotion approval, T-077: the `model.json.sig` of the candidate is verified before the `champion` alias moves (not implemented yet). A failed verification blocks promotion and the previous model keeps serving.
+
+## Deploy-time verification (T-085)
+
+`security/deploy/verify_release.py` reads `gitops/envs/<env>/values-*.yaml` (and rendered manifests with `--rendered` or `--render`). It:
+
+1. Blocks a mutable or invalid tag (`latest`, empty, a branch name) and the CI placeholders (tag `0000000`, `CHANGE_ME_OWNER`) without any lookup.
+2. Resolves each `repository:tag` to a digest through the registry API, then runs `security/ci/verify.sh <repository>@<digest>`. The mode follows `COSIGN_MODE` as for the CI `verify` gate.
+3. Checks that every pod template has one image per container role (also across all pod templates, so scale-out never changes the image), that the KEDA bounds stay min 1 / max 4 (CONTRACT section 4), that secret references are identical between the stable and the canary pod templates (`--baseline-rendered`), and that no literal secret value appears in values or manifests.
+4. For a rollback, `--rollback-to <service>=<tag>` verifies the rollback target before `gitops_rollback.py` writes it.
+
+Exit codes: 0 verified, 1 blocked, 2 error (fail closed). Run it before the deploy commit is pushed and before a rollback commit is pushed.
+
+### Residual risk
+
+The local Kind cluster has no admission controller (sigstore policy-controller or Kyverno). Nothing in the cluster refuses a pod whose image is unsigned: in-cluster enforcement relies on the CI `verify` gate and on this GitOps-side check, both run before the change reaches Git or ArgoCD. An operator who applies a manifest by hand with `kubectl`, or who skips the check, can run an unsigned image. ArgoCD self-heal reverts drift from Git but does not verify signatures. Adding an admission controller is a possible follow-up and is not part of this repository.
 
 ## Commands
 
@@ -64,4 +79,11 @@ COSIGN_MODE=key COSIGN_KEY=cosign.key COSIGN_PASSWORD=<from a secret> bash infra
 COSIGN_MODE=key COSIGN_PUBLIC_KEY=cosign.pub bash infrastructure/ci/run-gate.sh verify --model <dir>
 ```
 
-Tests: `python -m pytest tests/security/test_t067_cosign.py` (live: pinned registry, key mode only). Keyless signing needs GitHub OIDC and is not covered by automated tests.
+Deploy-time verification (needs PyYAML, bash and cosign on the PATH, or the pinned cosign image):
+
+```bash
+COSIGN_MODE=key COSIGN_PUBLIC_KEY=cosign.pub python security/deploy/verify_release.py --env local
+COSIGN_MODE=key COSIGN_PUBLIC_KEY=cosign.pub python security/deploy/verify_release.py --env local --rollback-to inference-api=<TAG>
+```
+
+Tests: `python -m pytest tests/security/test_t085_deploy_verify.py` (live: pinned registry, key mode). `python -m pytest tests/security/test_t067_cosign.py` (live: pinned registry, key mode only). Keyless signing needs GitHub OIDC and is not covered by automated tests.
