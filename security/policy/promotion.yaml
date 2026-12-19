@@ -1,0 +1,40 @@
+# ChronosML model promotion policy (T-077). Owner: Engineer 3. Read by security/policy/approve.py.
+# A candidate model may move the 'champion' alias only when every rule below holds
+# (project.txt section 15 and 18, CONTRACT section 7 failure rule). All data is SYNTHETIC.
+# Changing this file changes policy_sha256 in every approval.json.
+version: 1
+
+# Gates that must have passed, each with a report in <reports-dir>/<gate>/report.txt whose sha256
+# equals the report_sha256 the pipeline recorded in lineage.json for the matching step.
+# The four gates below are mandatory: a policy that omits one is invalid (exit 2).
+required_gates:
+  cleanlab:
+    lineage_step: validate_data
+  modelscan:
+    lineage_step: scan_model
+  cosign-sign:
+    lineage_step: sign
+  verify:
+    lineage_step: verify
+
+# Reports older than this (file modification time) are stale and reject the approval.
+max_report_age_seconds: 86400
+# A report dated further in the future than this is rejected (clock error or tampering).
+max_clock_skew_seconds: 300
+
+# Exceptions never apply to the model gates (cleanlab, modelscan, cosign-sign, verify).
+# This key must stay false: any other value makes the policy invalid.
+allow_exceptions_for_model_gates: false
+
+# Data provenance: lineage data_version == metadata.json data_version == dataset hash
+# (md5 or sha256) in the cleanlab report summary.
+data_provenance:
+  require_cleanlab_dataset_hash: true
+
+# Signer identity, from security/cosign/SIGNING.md. The verify report must show the same pinned
+# issuer and identity regexp. 'key' mode never satisfies this policy (local, offline, tests only).
+signature:
+  allowed_modes:
+    - keyless
+  oidc_issuer: "https://token.actions.githubusercontent.com"
+  identity_regexp: '^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
