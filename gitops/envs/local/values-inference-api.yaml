@@ -5,14 +5,14 @@
 #
 # image.tag '0000000' is a placeholder: the CI deploy job (CONTRACT section 9, job 9)
 # replaces it with the Git short SHA of the built image.
-# image.repository: replace CHANGE_ME_OWNER once the GitHub owner is known (ADR-0008).
+# The repository matches the lowercase owner and service name published by CI.
 namespace: chronosml-app
 
 name: inference-api
 port: 8000
 
 image:
-  repository: ghcr.io/CHANGE_ME_OWNER/chronosml-inference-api
+  repository: ghcr.io/fatima-achbout/chronosml-inference-api
   tag: '8d4bd14'
 
 env:

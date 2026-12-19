@@ -1,5 +1,7 @@
 """T-019: Helm chart for the custom services (static checks only, no cluster)."""
 from functools import lru_cache
+import re
+import subprocess
 
 import pytest
 import yaml
@@ -95,8 +97,12 @@ def test_values_file(service):
     values = yaml.safe_load((REPO_ROOT / values_file(service)).read_text(encoding="utf-8"))
     assert values["namespace"] == NAMESPACE
     assert values["name"] == service
-    assert values["image"]["tag"] == "0000000"
-    assert values["image"]["repository"] == f"ghcr.io/CHANGE_ME_OWNER/chronosml-{service}"
+    # CI writes the first seven characters of the released commit on each deploy.
+    tag = values["image"]["tag"]
+    assert re.fullmatch(r"[0-9a-f]{7}", tag) and tag != "0000000"
+    subprocess.run(["git", "merge-base", "--is-ancestor", tag, "HEAD"],
+                   cwd=REPO_ROOT, check=True, timeout=30)
+    assert values["image"]["repository"] == f"ghcr.io/fatima-achbout/chronosml-{service}"
     assert values["envFromSecrets"] == EXPECTED_SECRETS[service]
     text = (REPO_ROOT / values_file(service)).read_text(encoding="utf-8")
     assert "change-me" not in text
@@ -199,7 +205,8 @@ def test_scrape_annotations_and_labels(service):
 @pytest.mark.parametrize("service", SERVICES)
 def test_image(service):
     image = container(service)["image"]
-    assert image == f"ghcr.io/CHANGE_ME_OWNER/chronosml-{service}:0000000"
+    values = yaml.safe_load((REPO_ROOT / values_file(service)).read_text(encoding="utf-8"))
+    assert image == f"ghcr.io/fatima-achbout/chronosml-{service}:{values['image']['tag']}"
 
 
 @pytest.mark.parametrize("service", SERVICES)

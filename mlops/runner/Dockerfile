@@ -25,6 +25,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY mlops/runner/requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
+# Allow a cold Prefect API to finish database migrations before a local flow starts.
+ENV PREFECT_SERVER_EPHEMERAL_STARTUP_TIMEOUT_SECONDS=120 \
+    MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false \
+    MLFLOW_DISABLE_TELEMETRY=true
+
 WORKDIR /app
 COPY data/ ./data/
 COPY models/ ./models/
