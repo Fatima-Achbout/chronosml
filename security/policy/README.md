@@ -23,9 +23,9 @@ A policy that lacks one of the four mandatory gates, has an unknown key or a wro
 7. `incident_alerts` lists alert names of `observability/alerts/chronosml-rules.yml` (`InferenceHighErrorRate`, `InferenceLatencyP99AboveObjective`, `ConsumerLagHigh`). `approve.py` queries VictoriaMetrics (`--vm-url` or env `VM_URL`, endpoint `/api/v1/query`) for `ALERTS{alertstate="firing",alertname=~"..."}`. Env `CHRONOSML_PROMOTION_FREEZE=true` is a manual freeze.
 8. During an incident every new candidate is denied with the reason `incident: ...` (check `incident freeze` in `approval.json`).
 9. Fail closed: a missing or invalid `VM_URL`, an unreachable VictoriaMetrics or an unexpected answer is denied with the reason `incident check unavailable: ...`.
-10. `--rollback` (the candidate is the recorded previous champion, tag `chronosml.previous_champion` of ADR-0016) is not frozen, but every other check applies, including the signature verification of that model. A rollback is also allowed when the incident state cannot be read. The policy does not check that the candidate really is the previous champion: the caller chooses it.
+10. `--rollback` together with the recorded previous champion identity (`--previous-champion-version` and/or `--previous-champion-sha256`, tag `chronosml.previous_champion` of ADR-0016) exempts the candidate from the freeze only when its version and/or model sha256 equals that identity. A missing or mismatched identity is denied with `incident: rollback target is not the recorded previous champion ...`. The compared identity is recorded in the `incident freeze` check. Every other check applies, including the signature verification of that model. A verified rollback also proceeds when VictoriaMetrics is unreachable or `VM_URL` is missing; any other candidate is denied then.
 
-The pipeline `approve` command passes `--vm-url={vm_url}` (`$VM_URL`) and `--rollback={rollback}` (`rollback` key of the pipeline configuration, default false). The local setups of T-079 and T-080 start the pinned VictoriaMetrics image without any `ALERTS` series, so no incident is firing there.
+The pipeline `approve` command passes `--vm-url={vm_url}` (`$VM_URL`), `--rollback=false` and empty previous champion identities: the retraining pipeline always promotes a new candidate, so no config key can exempt it. The local setups of T-079 and T-080 start the pinned VictoriaMetrics image without any `ALERTS` series, so no incident is firing there.
 
 Test: `python -m pytest tests/security/test_t087_incident_freeze.py` (fake VictoriaMetrics on an ephemeral port; the live case imports `ALERTS` series into the pinned image and needs Docker).
 
@@ -34,7 +34,7 @@ Test: `python -m pytest tests/security/test_t087_incident_freeze.py` (fake Victo
 ```bash
 python security/policy/approve.py --candidate-dir <model_dir> --lineage <lineage.json> --reports-dir reports \
   [--policy security/policy/promotion.yaml] [--out reports/policy/approval.json] [--candidate-version <n>] \
-  [--vm-url http://victoriametrics:8428] [--rollback]
+  [--vm-url http://victoriametrics:8428] [--rollback --previous-champion-version <n> --previous-champion-sha256 <hex>]
 ```
 
 Exit codes (fail closed): exit 0 approved, exit 1 denied (reasons listed), exit 2 missing or invalid input (policy, lineage, candidate files, reports directory, arguments).

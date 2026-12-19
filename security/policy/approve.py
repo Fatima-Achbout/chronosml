@@ -15,7 +15,8 @@ Reports read under --reports-dir (the layout written by infrastructure/ci/run-ga
 Incident freeze (ADR-0019): while an alert of promotion.yaml incident_alerts fires in VictoriaMetrics
 (--vm-url or env VM_URL) or env CHRONOSML_PROMOTION_FREEZE=true, a new candidate is denied ('incident').
 A missing VM_URL or an unreachable VictoriaMetrics is denied ('incident check unavailable'). --rollback
-(the candidate is the recorded previous champion) is not frozen but passes every other check.
+is exempt only when the candidate equals the recorded previous champion (--previous-champion-version /
+--previous-champion-sha256); it still passes every other check, including the signature verification.
 
 Exit codes: 0 approved, 1 denied (reasons in approval.json), 2 missing or invalid input (fail closed).
 Outputs: approval.json {approved, candidate_version, model_sha256, checks, reasons, policy_sha256,
@@ -402,12 +403,29 @@ def query_firing_alerts(vm_url, names, fetch=None):
     return sorted(firing)
 
 
-def check_incident(decision, policy, vm_url, environ, rollback, fetch=None):
+def rollback_target_matches(previous, version, model_sha):
+    """True when the candidate is the recorded previous champion: every given identity field equals it."""
+    prev_version = (previous or {}).get("version") or ""
+    prev_sha = (previous or {}).get("sha256") or ""
+    if not prev_version and not prev_sha:
+        return False
+    if prev_version and str(version) != prev_version:
+        return False
+    return not prev_sha or model_sha == prev_sha
+
+
+def check_incident(decision, policy, vm_url, environ, rollback, fetch=None, previous=None, version=None,
+                   model_sha=None):
     """Deny every promotion of a new candidate during an incident (manual freeze or firing alert).
 
-    A rollback of the alias to the recorded previous champion is not blocked by the freeze (the other
-    checks still apply: its signature is verified again). Unreadable incident state denies (fail closed).
+    Only a rollback to the recorded previous champion is exempt: --rollback counts only when the candidate
+    version / model sha256 equals the given previous champion identity. The other checks still apply (its
+    signature is verified again). A verified rollback is also allowed when the incident state is unreadable;
+    any other candidate is denied then (fail closed).
     """
+    is_rollback = bool(rollback) and rollback_target_matches(previous, version, model_sha)
+    identity = "candidate version %r sha256 %s; recorded previous champion %r" % (
+        version, model_sha, {k: v for k, v in (previous or {}).items() if v})
     manual = str(environ.get(FREEZE_ENV, "")).strip().lower() in TRUE_VALUES
     if manual:
         detail = "manual freeze (%s=true)" % FREEZE_ENV
@@ -418,10 +436,11 @@ def check_incident(decision, policy, vm_url, environ, rollback, fetch=None):
                 raise IncidentCheckError("VM_URL is not set")
             firing = query_firing_alerts(vm_url, policy["incident_alerts"], fetch)
         except IncidentCheckError as exc:
-            if rollback:
-                decision.check("incident freeze", True, "incident state unreadable (%s); a rollback is not frozen" % exc)
+            if is_rollback:
+                decision.check("incident freeze", True, "incident state unreadable (%s); verified rollback to the "
+                               "previous champion is not frozen (%s)" % (exc, identity))
             else:
-                decision.check("incident freeze", False, "incident check unavailable: %s" % exc,
+                decision.check("incident freeze", False, "incident check unavailable: %s (%s)" % (exc, identity),
                                "incident check unavailable: %s" % exc)
             return
         if not firing:
@@ -429,14 +448,18 @@ def check_incident(decision, policy, vm_url, environ, rollback, fetch=None):
             return
         detail = "firing: %s" % ", ".join(firing)
         reason = "incident: alert(s) firing: %s" % ", ".join(firing)
-    if rollback:
-        decision.check("incident freeze", True, "%s; allowed because this is a rollback to the previous champion" % detail)
+    if is_rollback:
+        decision.check("incident freeze", True,
+                       "%s; allowed: the candidate is the recorded previous champion (%s)" % (detail, identity))
+    elif rollback:
+        decision.check("incident freeze", False, "%s; rollback requested but %s" % (detail, identity),
+                       "incident: rollback target is not the recorded previous champion (%s)" % detail)
     else:
         decision.check("incident freeze", False, detail, reason)
 
 
 def evaluate(policy, candidate_dir, lineage, reports_dir, now, candidate_version=None, vm_url=None,
-             environ=None, rollback=False, fetch=None):
+             environ=None, rollback=False, fetch=None, previous=None):
     """Apply the policy. Returns a Decision plus the candidate model sha256 and version."""
     model_sha, metadata, sidecar, has_signature = load_candidate(candidate_dir)
     reports = Path(reports_dir)
@@ -461,7 +484,8 @@ def evaluate(policy, candidate_dir, lineage, reports_dir, now, candidate_version
         _check_modelscan(reports, model_sha, decision)
     _check_signature(texts.get("cosign-sign"), texts.get("verify"), model_sha, sidecar, has_signature, policy, decision)
     _check_provenance(lineage, metadata, cleanlab_summary, decision)
-    check_incident(decision, policy, vm_url, os.environ if environ is None else environ, rollback, fetch)
+    check_incident(decision, policy, vm_url, os.environ if environ is None else environ, rollback, fetch,
+                   previous, None if version is None else str(version), model_sha)
     return decision, model_sha, (None if version is None else str(version))
 
 
@@ -518,8 +542,13 @@ def build_parser():
     parser.add_argument("--vm-url", default=None,
                         help="VictoriaMetrics base URL for the incident check (default: env VM_URL)")
     parser.add_argument("--rollback", nargs="?", const="true", default="false", choices=("true", "false"),
-                        help="the candidate is the recorded previous champion (rollback): the incident freeze "
-                             "does not block it, every other check applies (default: false)")
+                        help="the candidate is the recorded previous champion (rollback). The incident freeze "
+                             "exempts it only when --previous-champion-version / --previous-champion-sha256 "
+                             "equal the candidate; every other check applies (default: false)")
+    parser.add_argument("--previous-champion-version", default="",
+                        help="version recorded as previous champion (tag chronosml.previous_champion)")
+    parser.add_argument("--previous-champion-sha256", default="",
+                        help="model sha256 of the recorded previous champion")
     parser.add_argument("--evaluation", default=None, help="accepted for the pipeline command; not used by this policy")
     return parser
 
@@ -533,10 +562,14 @@ def main(argv=None, now=None):
     try:
         policy, policy_sha = load_policy(args.policy)
         lineage = load_lineage(args.lineage)
+        previous = {"version": args.previous_champion_version.strip(),
+                    "sha256": args.previous_champion_sha256.strip().lower()}
+        if previous["sha256"] and not SHA256.match(previous["sha256"]):
+            raise InputError("--previous-champion-sha256 is not a sha256 hex digest")
         decision, model_sha, version = evaluate(policy, args.candidate_dir, lineage, args.reports_dir, moment,
                                                 args.candidate_version,
                                                 vm_url=args.vm_url or os.environ.get(VM_URL_ENV),
-                                                rollback=args.rollback == "true")
+                                                rollback=args.rollback == "true", previous=previous)
     except InputError as exc:
         sys.stderr.write("approve: invalid input: %s\n" % exc)
         sys.stdout.write("DENIED (exit 2, fail closed): %s\n" % exc)

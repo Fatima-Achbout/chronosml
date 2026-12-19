@@ -30,6 +30,11 @@ approve = t077.approve
 NOW = t077.NOW
 RULES = REPO_ROOT / "observability" / "alerts" / "chronosml-rules.yml"
 INCIDENT = ["InferenceHighErrorRate", "InferenceLatencyP99AboveObjective", "ConsumerLagHigh"]
+# the T-077 world candidate has candidate_version "7" and sha256 MODEL_SHA: these arguments name it as the
+# recorded previous champion (a real rollback target); other values name a different model
+PREV_VERSION = ["--rollback", "--previous-champion-version", "7"]
+PREV_SHA = ["--rollback", "--previous-champion-sha256", t077.MODEL_SHA]
+PREV_BOTH = PREV_VERSION + ["--previous-champion-sha256", t077.MODEL_SHA]
 
 
 class FakeVM:
@@ -115,27 +120,86 @@ def test_pipeline_approve_command_passes_vm_url_and_rollback_flag():
     from mlops.pipeline import pipeline as pl
 
     argv = pl.load_config()["commands"]["approve"]
-    assert "--vm-url={vm_url}" in argv and "--rollback={rollback}" in argv
+    for item in ("--vm-url={vm_url}", "--rollback={rollback}", "--previous-champion-version={previous_champion_version}",
+                 "--previous-champion-sha256={previous_champion_sha256}"):
+        assert item in argv
 
 
-def test_pipeline_values_take_vm_url_from_the_environment(tmp_path, monkeypatch):
+def _pipeline_run(tmp_path, config_update=None, registry=None, runner=None):
     from mlops.pipeline import pipeline as pl
     from mlops.pipeline import registry as reg
     from mlops.pipeline import steps as st
 
-    def values(config_update=None):
-        config = pl.load_config()
-        config["paths"]["work_dir"] = str(tmp_path / "work")
-        config.update(config_update or {})
-        run = pl.PipelineRun(REPO_ROOT, config, reg.InMemoryRegistry(),
-                             runner=lambda argv, cwd=None: st.CommandResult(0), run_id="r")
-        return run.ctx.values
+    config = pl.load_config()
+    config["paths"]["work_dir"] = str(tmp_path / "work")
+    config.update(config_update or {})
+    return pl.PipelineRun(REPO_ROOT, config, registry or reg.InMemoryRegistry(),
+                          runner=runner or (lambda argv, cwd=None: st.CommandResult(0)), run_id="r")
 
+
+def test_pipeline_values_take_vm_url_from_the_environment_and_never_roll_back(tmp_path, monkeypatch):
     monkeypatch.setenv("VM_URL", "http://vm.example:8428")
-    assert values()["vm_url"] == "http://vm.example:8428" and values()["rollback"] == "false"
-    assert values({"rollback": True})["rollback"] == "true"
+    values = _pipeline_run(tmp_path).ctx.values
+    assert values["vm_url"] == "http://vm.example:8428" and values["rollback"] == "false"
+    # a free-form config key must not turn a freshly trained candidate into a rollback
+    forced = _pipeline_run(tmp_path, {"rollback": True, "previous_champion_version": "1"}).ctx.values
+    assert forced["rollback"] == "false"
+    assert forced["previous_champion_version"] == "" and forced["previous_champion_sha256"] == ""
     monkeypatch.delenv("VM_URL")
-    assert values()["vm_url"] == ""
+    assert _pipeline_run(tmp_path).ctx.values["vm_url"] == ""
+
+
+def test_pipeline_training_run_with_rollback_config_is_frozen_during_an_incident(tmp_path, monkeypatch):
+    """A normal training run with config rollback: true is denied by the real policy logic during an incident
+    and leaves the champion alias unchanged."""
+    import copy
+
+    from mlops.pipeline import pipeline as pl
+    from mlops.pipeline import registry as reg
+    from tests.ml import test_t074_pipeline_steps as t074
+
+    monkeypatch.setenv("VM_URL", "http://vm.invalid:8428")
+    policy, _ = approve.load_policy(approve.DEFAULT_POLICY)
+    firing = json.dumps({"status": "success", "data": {"resultType": "vector", "result": [
+        {"metric": {"alertname": "InferenceHighErrorRate", "alertstate": "firing"}, "value": [1, "1"]}]}})
+
+    class PolicyRunner(t074.FakeRunner):
+        """The approve command applies the real check_incident to the argv the pipeline built."""
+
+        def __call__(self, argv, cwd=None):
+            if self.classify(argv) != "approve":
+                return super().__call__(argv, cwd)
+            self.calls.append(list(argv))
+            self.kinds.append("approve")
+            flag = lambda name: next((a.split("=", 1)[1] for a in argv if a.startswith(name + "=")), "")  # noqa: E731
+            decision = approve.Decision()
+            approve.check_incident(
+                decision, policy, flag("--vm-url"), {}, flag("--rollback") == "true", lambda url: firing,
+                {"version": flag("--previous-champion-version"), "sha256": flag("--previous-champion-sha256")},
+                argv[argv.index("--candidate-version") + 1], "a" * 64)
+            return t074.st.CommandResult(0 if not decision.reasons else 1, "", "\n".join(decision.reasons))
+
+    config = copy.deepcopy(pl.load_config())
+    config["paths"]["work_dir"] = str(tmp_path / "work")
+    for key, name in (("validate_data", "cleanlab"), ("scan_model", "modelscan"),
+                      ("sign", "cosign-sign"), ("verify", "verify")):
+        config["reports"][key] = str(tmp_path / "reports" / name / "report.txt")
+    config["reports"]["approve"] = "{approval_record}"
+    config["rollback"] = True
+    champion_dir = tmp_path / "champion-src"
+    champion_dir.mkdir()
+    (champion_dir / "model.json").write_text("{}", encoding="utf-8")
+    registry = reg.InMemoryRegistry()
+    registry.add_version(champion_dir, {reg.TAG_STAGE: "candidate"}, champion=True)
+
+    runner = PolicyRunner(config)
+    record = pl.run_pipeline(REPO_ROOT, config, registry, runner=runner, run_id="run-1", git_sha="abc123")
+    assert "approve" in runner.kinds
+    assert record.status != "promoted"
+    assert registry.alias[reg.ALIAS] == "1" and registry.alias_moves == []
+    steps = {s["name"]: s for s in json.loads(
+        (tmp_path / "work" / "run-1" / "lineage.json").read_text(encoding="utf-8"))["steps"]}
+    assert steps["request_approval"]["status"] == "failed" and steps["promote"]["status"] == "skipped"
 
 
 # ================================================================== host: decisions
@@ -213,40 +277,105 @@ def test_unsigned_candidate_is_denied_regardless_of_the_incident_state(world, vm
     vm.firing = ["ConsumerLagHigh"]  # incident
     code, record = world.run()
     assert code == 1 and "signature missing" in reasons(record) and "incident: alert(s) firing" in reasons(record)
-    code, record = world.run(extra=["--rollback"])  # rollback: not frozen, still unsigned
+    code, record = world.run(extra=PREV_VERSION)  # matching rollback: not frozen, but still unsigned
     assert code == 1 and "signature missing" in reasons(record) and "incident: alert" not in reasons(record)
     monkeypatch.setenv("CHRONOSML_PROMOTION_FREEZE", "true")
-    code, record = world.run(extra=["--rollback=true"])
+    code, record = world.run(extra=PREV_BOTH)
     assert code == 1 and "signature missing" in reasons(record)
 
 
-def test_rollback_to_the_previous_champion_is_allowed_during_a_freeze(world, vm, monkeypatch):
+def test_matching_previous_champion_is_allowed_during_an_incident(world, vm, monkeypatch):
     vm.firing = ["InferenceHighErrorRate"]
-    code, record = world.run()
-    assert code == 1  # a new candidate is frozen
-    code, record = world.run(extra=["--rollback"])
-    assert code == 0 and record["approved"] is True, record
-    check = next(c for c in record["checks"] if c["name"] == "incident freeze")
-    assert check["passed"] and "rollback" in check["detail"] and "InferenceHighErrorRate" in check["detail"]
-    monkeypatch.setenv("CHRONOSML_PROMOTION_FREEZE", "true")
-    assert world.run(extra=["--rollback=true"])[0] == 0
+    assert world.run()[0] == 1  # a new candidate is frozen
+    for extra in (PREV_VERSION, PREV_SHA, PREV_BOTH):
+        code, record = world.run(extra=extra)
+        assert code == 0 and record["approved"] is True, record
+        check = next(c for c in record["checks"] if c["name"] == "incident freeze")
+        assert check["passed"] and "recorded previous champion" in check["detail"]
+        assert "InferenceHighErrorRate" in check["detail"] and t077.MODEL_SHA in check["detail"]
+    monkeypatch.setenv("CHRONOSML_PROMOTION_FREEZE", "true")  # manual freeze
+    code, record = world.run(extra=PREV_BOTH)
+    assert code == 0, record
+    assert "manual freeze" in next(c for c in record["checks"] if c["name"] == "incident freeze")["detail"]
+
+
+def test_matching_rollback_proceeds_when_the_incident_state_is_unreadable(world, monkeypatch):
     monkeypatch.setenv("VM_URL", closed_port_url())
-    monkeypatch.delenv("CHRONOSML_PROMOTION_FREEZE")
-    assert world.run(extra=["--rollback=true"])[0] == 0  # VictoriaMetrics down does not block a rollback
+    assert world.run()[0] == 1  # a new candidate is denied
+    code, record = world.run(extra=PREV_BOTH)
+    assert code == 0, record
+    monkeypatch.delenv("VM_URL")
+    assert world.run(extra=PREV_BOTH)[0] == 0
 
 
-def test_rollback_still_needs_a_passing_verification(world, vm):
+MISMATCHES = {
+    "other version": ["--rollback", "--previous-champion-version", "6"],
+    "other sha256": ["--rollback", "--previous-champion-sha256", "0" * 64],
+    "right version, other sha256": ["--rollback", "--previous-champion-version", "7",
+                                    "--previous-champion-sha256", "0" * 64],
+    "other version, right sha256": ["--rollback", "--previous-champion-version", "6",
+                                    "--previous-champion-sha256", t077.MODEL_SHA],
+    "no identity": ["--rollback"],
+    "empty identity": ["--rollback=true", "--previous-champion-version=", "--previous-champion-sha256="],
+}
+
+
+@pytest.mark.parametrize("extra", list(MISMATCHES.values()), ids=list(MISMATCHES))
+def test_rollback_to_another_model_is_frozen_during_an_alert(world, vm, extra):
+    vm.firing = ["ConsumerLagHigh"]
+    code, record = world.run(extra=extra)
+    assert code == 1 and record["approved"] is False
+    assert reasons(record).startswith("incident"), record["reasons"]
+    assert "rollback target is not the recorded previous champion" in reasons(record)
+    assert "ConsumerLagHigh" in reasons(record)
+
+
+@pytest.mark.parametrize("extra", list(MISMATCHES.values()), ids=list(MISMATCHES))
+def test_rollback_to_another_model_is_frozen_during_a_manual_freeze(world, monkeypatch, extra):
+    monkeypatch.setenv("CHRONOSML_PROMOTION_FREEZE", "true")
+    code, record = world.run(extra=extra)
+    assert code == 1 and reasons(record).startswith("incident")
+    assert "rollback target is not the recorded previous champion" in reasons(record)
+
+
+@pytest.mark.parametrize("extra", list(MISMATCHES.values()), ids=list(MISMATCHES))
+@pytest.mark.parametrize("vm_state", ["down", "missing"])
+def test_rollback_to_another_model_is_denied_when_victoriametrics_is_unreadable(world, monkeypatch, extra, vm_state):
+    if vm_state == "down":
+        monkeypatch.setenv("VM_URL", closed_port_url())
+    else:
+        monkeypatch.delenv("VM_URL")
+    code, record = world.run(extra=extra)
+    assert code == 1 and "incident check unavailable" in reasons(record)
+
+
+def test_malformed_previous_champion_sha256_is_invalid_input(world):
+    assert world.run(extra=["--rollback", "--previous-champion-sha256", "xyz"])[0] == 2
+
+
+def test_matching_rollback_still_needs_a_passing_verification(world, vm):
     vm.firing = ["ConsumerLagHigh"]
     t077.write(world.reports / "verify" / "report.txt", "BLOCKED: signature of m is invalid\nverify: FAILED\n")
     world.record_steps()
-    code, record = world.run(extra=["--rollback"])
+    code, record = world.run(extra=PREV_BOTH)
     assert code == 1 and "gate verify: failed" in reasons(record)
+
+
+def test_matching_rollback_without_a_signature_is_denied(world, vm):
+    vm.firing = ["ConsumerLagHigh"]
+    (world.cand / "model.json.sig").unlink()
+    code, record = world.run(extra=PREV_BOTH)
+    assert code == 1 and "signature missing" in reasons(record)
 
 
 def test_rollback_flag_false_is_a_normal_promotion(world, vm):
     vm.firing = ["ConsumerLagHigh"]
-    code, record = world.run(extra=["--rollback=false"])
-    assert code == 1 and "incident" in reasons(record)
+    code, record = world.run(extra=["--rollback=false", "--previous-champion-version", "7"])
+    assert code == 1 and reasons(record).startswith("incident: alert(s) firing")
+
+
+def test_a_mismatched_rollback_without_incident_is_a_normal_promotion(world):
+    assert world.run(extra=MISMATCHES["other version"])[0] == 0
 
 
 # ================================================================== live: pinned VictoriaMetrics image
@@ -305,7 +434,11 @@ def test_live_decisions_against_the_pinned_victoriametrics(tmp_path, monkeypatch
         code, record = world.run()  # unsigned candidate: denied whatever the incident state
         assert code == 1 and "signature missing" in reasons(record)
         (world.cand / "model.json.sig.off").rename(world.cand / "model.json.sig")
-        code, record = world.run(extra=["--rollback"])  # rollback during the incident, verification passes
+        code, record = world.run(extra=["--rollback", "--previous-champion-version", "6"])  # not the previous champion
+        assert code == 1 and "rollback target is not the recorded previous champion" in reasons(record)
+        code, record = world.run(extra=["--rollback", "--previous-champion-sha256", "0" * 64])
+        assert code == 1 and reasons(record).startswith("incident")
+        code, record = world.run(extra=PREV_BOTH)  # rollback to the previous champion, verification passes
         assert code == 0, record
         monkeypatch.setenv("CHRONOSML_PROMOTION_FREEZE", "true")
         code, record = world.run()

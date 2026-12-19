@@ -41,8 +41,8 @@ signature:
 
 # Incident freeze (T-087, ADR-0019). While one of these alerts (names of
 # observability/alerts/chronosml-rules.yml) fires in VictoriaMetrics (VM_URL), or env
-# CHRONOSML_PROMOTION_FREEZE=true, no new candidate is promoted. A rollback to the previous champion
-# (approve.py --rollback) is still allowed. VictoriaMetrics unreachable denies (fail closed).
+# CHRONOSML_PROMOTION_FREEZE=true, no new candidate is promoted. A rollback to the recorded previous champion
+# (approve.py --rollback with --previous-champion-version/-sha256 equal to the candidate) is still allowed. VictoriaMetrics unreachable denies (fail closed).
 incident_alerts:
   - InferenceHighErrorRate
   - InferenceLatencyP99AboveObjective

@@ -99,7 +99,9 @@ class PipelineRun:
                 "run_id": run_id, "generated_at": _now(self.clock),
                 "lineage": str(self.work / "lineage.json"), "data_version": str(dataset_version or ""),
                 "vm_url": os.environ.get("VM_URL", "").strip(),
-                "rollback": "true" if config.get("rollback") is True else "false",
+                # T-087: the retraining pipeline always promotes a freshly trained candidate, so it is never a
+                # rollback: no config key can exempt it from the incident freeze (ADR-0019).
+                "rollback": "false", "previous_champion_version": "", "previous_champion_sha256": "",
             }
             self.ctx = st.Context(root=self.root, config=config, runner=runner, registry=registry, record=record,
                                   values=values, work_dir=self.work, promotion=promotion, criteria=criteria)
