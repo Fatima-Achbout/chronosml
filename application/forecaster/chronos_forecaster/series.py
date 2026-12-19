@@ -19,6 +19,30 @@ class SeriesError(Exception):
     """The series could not be read or parsed."""
 
 
+def validate_vm_url(url):
+    """Return `url` without a trailing slash when it is a plain http/https base URL, else raise SeriesError.
+
+    The forecaster sends no credentials, so a URL carrying user information (http://user:pw@host),
+    a query string or a fragment is refused, as is any other scheme (file:, ftp:, gopher: ...).
+    """
+    from urllib.parse import urlsplit
+    text = (url or "").strip()
+    try:
+        parts = urlsplit(text)
+        host, _port = parts.hostname, parts.port
+    except ValueError as exc:
+        raise SeriesError("VM_URL is not a valid URL: %s" % exc) from None
+    if parts.scheme.lower() not in ("http", "https"):
+        raise SeriesError("VM_URL must use http or https, got %r" % (parts.scheme or text))
+    if not host:
+        raise SeriesError("VM_URL has no host")
+    if parts.username is not None or parts.password is not None:
+        raise SeriesError("VM_URL must not contain credentials")
+    if parts.query or parts.fragment:
+        raise SeriesError("VM_URL must not contain a query string or a fragment")
+    return text.rstrip("/")
+
+
 def query_from_env(environ=None):
     env = os.environ if environ is None else environ
     return env.get("FORECAST_QUERY") or DEFAULT_QUERY
@@ -105,7 +129,7 @@ def fetch_series(vm_url=None, query=None, lookback_seconds=DEFAULT_LOOKBACK_SECO
     `client` is an injectable httpx-like object (`get(url, params=..., timeout=...)`); `now` is
     an injectable unix time. Returns (values, last_timestamp).
     """
-    base = (vm_url or vm_url_from_env()).rstrip("/")
+    base = validate_vm_url(vm_url or vm_url_from_env())
     expr = query or query_from_env()
     end = float(time.time() if now is None else now)
     params = {"query": expr, "start": "%.3f" % (end - lookback_seconds),
@@ -113,7 +137,8 @@ def fetch_series(vm_url=None, query=None, lookback_seconds=DEFAULT_LOOKBACK_SECO
     own = client is None
     if own:
         import httpx  # lazy: keeps pure logic importable without it
-        client = httpx.Client()
+        # trust_env=False: no proxy, netrc or environment based credentials; no auth is ever sent.
+        client = httpx.Client(trust_env=False, follow_redirects=False)
     try:
         resp = client.get(base + "/api/v1/query_range", params=params, timeout=timeout)
         if resp.status_code != 200:

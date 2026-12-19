@@ -17,6 +17,7 @@ from .series import DEFAULT_STEP_SECONDS, SeriesError, fetch_series
 log = logging.getLogger("forecaster")
 
 Fetch = Callable[[], Tuple[object, float]]
+MAX_FUTURE_SKEW_SECONDS = 60.0
 
 
 class Refresher:
@@ -41,6 +42,8 @@ class Refresher:
 
         now = self._clock()
         age = now - float(last_ts)
+        if age < -MAX_FUTURE_SKEW_SECONDS:
+            return self._fail("internal", "newest sample is %.0f s in the future (maximum %.0f s)" % (-age, MAX_FUTURE_SKEW_SECONDS))
         if age > self._max_age:
             return self._fail("internal", "newest sample is %.0f s old (maximum %.0f s)" % (age, self._max_age))
 
@@ -68,7 +71,8 @@ class Refresher:
 
 def make_fetch(cfg, client=None) -> Fetch:
     def fetch():
-        return fetch_series(vm_url=cfg.vm_url, query=cfg.query, client=client)
+        return fetch_series(vm_url=cfg.vm_url, query=cfg.query, client=client,
+                            timeout=getattr(cfg, "vm_timeout_seconds", 10.0))
     return fetch
 
 

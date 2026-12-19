@@ -29,6 +29,7 @@ Security policy and checks for code, images, secrets, data and models. Gates fai
 - [POLICY.md](POLICY.md): minimum branch, secret, image and model-release rules, severity definitions and the exception process.
 - [CHECKLIST.md](CHECKLIST.md): release checklist with the command for each item.
 - [VALIDATION_POINTS.md](VALIDATION_POINTS.md): data and model validation points VP-1 to VP-7 agreed with Engineer 2.
+- [FAILSAFE.md](FAILSAFE.md): forecast fail-safe cases (missing, stale, invalid, hostile signals), expected behaviour, evidence commands and residual risks (T-086, `tests/security/test_t086_forecast_failsafe.py`).
 
 The test 	ests/security/test_t051_threat_model.py checks that these documents are complete and consistent (paths exist or are planned with a task id, the nine CONTRACT section 9 jobs appear in POLICY.md, every validation point is used by a threat control).
 
