@@ -37,6 +37,8 @@ Any failure (non-zero exit code, a missing command, program or report, a registr
 
 ## Notes
 
+- `PipelineRun` and `run_pipeline` accept `hooks={step name: callable(ctx)}`, run right after that step passed and before the next one. Tests use them to alter the candidate between two steps (an unsafe file in the artifact directory, `model.json` edited after signing; T-080). A hook that raises fails the step. Production code passes none.
+- A failed gate step names its gate in the reason (for example `validate_data: cleanlab gate exited with 1`).
 - The model version number is assigned at registration, after training, so `metadata.json` of the artifact keeps the training version (`0`). The registry version is recorded in the lineage and in the tags.
 - Training and evaluation need xgboost: point the `train` and `evaluate_*` commands of `pipeline.yaml` at the training image (`docker run ...` as an argv list) when the host has no xgboost.
 - The pipeline never reads stored metrics: both models are re-scored on the same test split.
