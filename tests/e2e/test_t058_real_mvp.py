@@ -4,8 +4,8 @@ Path under test: real producer -> Redpanda -> real inference API (fixture model)
 (project.txt section 8 Sprint 2 checkpoint, section 14 Sprint 2 done criteria).
 
 Data is SYNTHETIC (tests/fixtures). The fixture model is a tiny model trained on synthetic data: this
-test proves the wiring and the decision rule, not fraud-detection quality. The forecaster is still the
-E1 stub until T-082.
+test proves the wiring and the decision rule, not fraud-detection quality. The forecaster is the real
+one (T-082); only its liveness and metric names are checked here.
 """
 import json
 import re
@@ -169,6 +169,13 @@ def _scenario():
         assert re.search(r"^# TYPE %s " % name, inference_text, re.M), "inference-api lacks %s" % name
     assert re.search(r'^chronosml_model_info\{[^}]*model_version="%s"' % re.escape(expected_version),
                      inference_text, re.M), "chronosml_model_info lacks the fixture model_version"
+
+    # (7) the real forecaster is alive and exposes its error counter (it needs no model or database)
+    status, _ = _http_get("forecaster", 8002, "/health")
+    assert status == 200
+    _, forecaster_text = _http_get("forecaster", 8002, "/metrics")
+    assert re.search(r'^chronosml_errors_total\{service="forecaster"[^}]*\}\s', forecaster_text, re.M), \
+        "forecaster lacks chronosml_errors_total{service=\"forecaster\"}"
 
 
 def test_compose_mvp_end_to_end_with_real_services():
