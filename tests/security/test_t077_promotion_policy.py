@@ -66,6 +66,7 @@ class World:
 
     def __init__(self, tmp_path):
         self.root = tmp_path
+        self.pinned = {}
         self.cand = tmp_path / "model"
         self.reports = tmp_path / "reports"
         self.lineage_path = tmp_path / "lineage.json"
@@ -116,8 +117,22 @@ class World:
         return ["--candidate-dir", str(self.cand), "--lineage", str(self.lineage_path),
                 "--reports-dir", str(self.reports), "--out", str(self.out)]
 
+    def pin_mtime(self, path, timestamp):
+        """Give a report file an explicit mtime that run() keeps (stale and future cases)."""
+        self.pinned[path] = timestamp
+        os.utime(path, (timestamp, timestamp))
+
+    def stamp_reports(self):
+        """Every report file is dated from the fixed decision clock (NOW - 1 h) unless pinned, so the tests
+        do not depend on the real wall clock."""
+        stamp = (NOW - timedelta(hours=1)).timestamp()
+        for path in self.reports.rglob("*"):
+            if path.is_file():
+                value = self.pinned.get(path, stamp)
+                os.utime(path, (value, value))
+
     def run(self, now=NOW, extra=()):
-        # report files get an mtime one hour before NOW unless a test changed it
+        self.stamp_reports()
         code = approve.main(self.args() + list(extra), now=now)
         return code, (json.loads(self.out.read_text(encoding="utf-8")) if self.out.is_file() else None)
 
@@ -227,14 +242,14 @@ def test_unrecorded_report_sha256_is_denied(world):
 def test_stale_report_is_denied(world, gate):
     old = (NOW - timedelta(days=3)).timestamp()
     path = world.reports / gate / "report.txt"
-    os.utime(path, (old, old))
+    world.pin_mtime(path, old)
     code, record = world.run()
     assert code == 1 and "gate %s: report stale" % gate in reasons_text(record)
 
 
 def test_report_dated_in_the_future_is_denied(world):
     future = (NOW + timedelta(days=1)).timestamp()
-    os.utime(world.reports / "cleanlab" / "report.txt", (future, future))
+    world.pin_mtime(world.reports / "cleanlab" / "report.txt", future)
     code, record = world.run()
     assert code == 1 and "gate cleanlab: report dated in the future" in reasons_text(record)
 
