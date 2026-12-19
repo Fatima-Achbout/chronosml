@@ -56,9 +56,17 @@ def _eval(results, entries, errors=None):
 
 
 # ------------------------------------------------------------------ host tests
-def test_exceptions_file_is_empty_and_valid_json():
+def test_exceptions_file_is_valid():
     data = json.loads(EXCEPTIONS.read_text(encoding="utf-8"))
-    assert data == {"exceptions": []}, "committed exceptions must be justified entries; none are expected"
+    assert isinstance(data, dict) and isinstance(data.get("exceptions"), list)
+    known_tools = {"semgrep", "trivy", "secrets", "modelscan", "cleanlab", "config-scan", "cosign"}
+    for entry in data["exceptions"]:
+        for key in ("tool", "rule_id", "path", "owner", "justification", "expires"):
+            value = entry.get(key)
+            assert isinstance(value, str) and value.strip(), f"{key} missing in {entry}"
+        assert entry["tool"] in known_tools, entry
+        assert entry["tool"] != "semgrep", "Semgrep findings need zero exceptions"
+        assert datetime.date.fromisoformat(entry["expires"]) > TODAY, entry
 
 
 def test_entrypoint_files_use_lf_and_strict_mode():

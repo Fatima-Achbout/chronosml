@@ -7,19 +7,62 @@ Show, from the platform side, that a model built from poisoned data is not deplo
 Dependencies on other engineers:
 
 - E3 deliverable: the `cleanlab` and `modelscan` gates (`security/cleanlab_check.py`, `security/ci/modelscan.sh`), the `cosign-sign` and `verify` gates and the thresholds. This runbook does not create or edit them. A missing gate already blocks the release (fail closed, ADR-0013).
-- E2 and E3 deliverable: the deliberately poisoned dataset and the way it enters the pipeline. It is referenced here only. This runbook does not create it.
+- E2 and E3 deliverable: the deliberately poisoned dataset and the way it enters the pipeline. The generator is `data/generate_dataset.py --profile poisoned` (E2), the gates are E3. This runbook does not create the poisoned dataset and the repository does not contain one. The scripted scenario below generates it at run time in a temporary folder.
 
-This is a demonstration on simulated data. Every step that needs a GitHub Actions run, a Kind cluster or ArgoCD is manual. Nothing in this file records a real result. The result fields are filled only after a real run, in the evidence pack.
+This is a demonstration on simulated data. Two ways to run it:
+
+- Scripted, on a laptop with Docker only (local mode) or on the Compose stack (stack mode): `security/scenarios/scenario1.ps1` runs the whole scenario and writes the evidence bundle. See [Automated run](#automated-run-scripted-scenario).
+- Manual, on the CI and GitOps chain (GitHub Actions, Kind cluster, ArgoCD): the Precondition, Trigger, Expected and Verification sections. These steps need a real GitHub Actions run and a cluster and are manual.
+
+Nothing in this file records a real result. The result fields are filled only after a real run, in the evidence pack.
 
 ## Prerequisites
 
-- Kind cluster `chronosml` with ArgoCD, Argo Rollouts and the observability stack deployed ([deploy.md](deploy.md), [kind-cluster.md](kind-cluster.md)).
+- Scripted run: Docker and Python 3 (standard library). Local mode needs nothing else. Stack mode needs the Compose stack (`docker compose --profile ui up -d --wait mlflow prefect victoriametrics`, plus the default services `vmalert` and `inference-api`) with a registry that has no champion yet.
+- Manual run: Kind cluster `chronosml` with ArgoCD, Argo Rollouts and the observability stack deployed ([deploy.md](deploy.md), [kind-cluster.md](kind-cluster.md)).
 - The release flow is known: [gitops-release.md](gitops-release.md) lists the 9 jobs of `.github/workflows/ci.yml` and their order.
 - Tools: `kubectl`, `argocd`, the Argo Rollouts kubectl plugin, `curl`, `git`, and access to the GitHub Actions run of the repository.
 - Inspection commands are described in [inspect.md](inspect.md).
 
 ## Steps
 
+### Automated run (scripted scenario)
+
+`security/scenarios/scenario1.ps1` (Engineer 3, wrapper of `security/scenarios/scenario1_poisoning.py`) runs the scenario end to end on SYNTHETIC data and writes the evidence bundle `reports/scenarios/SC1-YYYYMMDD-NN/` (`reports/` is gitignored). Run it from any directory of the repository:
+
+```powershell
+# print the commands, run nothing
+.\security\scenarios\scenario1.ps1 -Mode local -DryRun
+# local mode: SQLite MLflow served by 'mlflow server' in the runner image, ephemeral Prefect, a pinned VictoriaMetrics container (Docker only)
+.\security\scenarios\scenario1.ps1 -Mode local
+# stack mode: MLflow, Prefect, VictoriaMetrics, vmalert and inference-api of the Compose stack (profile ui)
+docker compose --profile ui up -d --wait mlflow prefect victoriametrics
+.\security\scenarios\scenario1.ps1 -Mode stack
+# check the evidence of a run again
+python security/scenarios/check_expected.py reports/scenarios/SC1-YYYYMMDD-NN
+```
+
+The same without PowerShell: `python security/scenarios/scenario1_poisoning.py --mode local` (or `--mode stack`, `--dry-run`).
+
+What the script does, in order:
+
+1. Precondition: it generates a clean dataset and trains champion v1 with the retraining flow (every gate and the approval pass, cosign in key mode with a key generated for the run). The resolver of the inference API loads `models:/chronosml-fraud@champion` and returns the version and the sha256 of the model. The provenance of v1 is collected, signed and verified (`security/provenance/verify.py`).
+2. Trigger: it generates the poisoned dataset (`data/generate_dataset.py --profile poisoned`, 5 percent of the labels flipped) and runs the retraining flow on it.
+3. Expected: the `cleanlab` gate exits 1, the pipeline fails and skips the later steps, nothing is registered or deployed, the alias `champion` stays on v1, and the pipeline pushes `chronosml_promotion_blocked_total{gate="cleanlab"}` to VictoriaMetrics (`VM_URL`). The alert rule `PromotionBlocked` reads that counter (promtool unit test: `observability/alerts/tests/chronosml-rules.test.yml`; in stack mode the script waits for the alert in vmalert).
+4. Evidence: the resolver and the provenance are checked again, the counter is read back, the bundle is written and `security/scenarios/check_expected.py` compares it with `security/scenarios/expected/scenario1.expected.json`.
+
+Exit code 0 means the evidence matches the expected outcome (cleanlab blocked, decision `blocked`, champion unchanged, active version equal to the precondition version, provenance verified, metric pushed). Exit code 1 means a check failed (the bundle is still written and each failure is printed). Exit code 2 is a usage or tooling error, for example a stack that already has a champion: reset it first ([demo.md](demo.md)). The bundle holds `scenario1.json`, `scenario1.md`, `pipeline.log`, `lineage.json`, `cleanlab/summary.json`, `cleanlab/report.txt`, `mlflow.json`, `deployment-status.json`, `active-model.json`, `provenance/`, `blocked-metric.json`; each file is described in `security/scenarios/README.md`.
+
+To inspect the alert in the running stack (stack mode):
+
+```bash
+curl -s "http://127.0.0.1:8428/api/v1/query" --data-urlencode 'query=chronosml_promotion_blocked_total'
+curl -s http://127.0.0.1:8880/api/v1/alerts
+```
+
+The alert is described in [alerts.md](../observability/alerts.md#promotionblocked).
+
+The sections below are the manual procedure on the CI and GitOps chain.
 ### Precondition: healthy model serving, active version recorded
 
 1. Check that the inference API is ready and record the active model version. `/ready` answers 200 only when the model is loaded (CONTRACT section 2):
@@ -96,6 +139,8 @@ The `kubectl` and `curl` checks are live checks on the cluster. The CI checks ar
 
 ## Abort or rollback
 
+The scripted run removes its containers, network and temporary folder (keys included) when it ends or fails. Stop it with Ctrl+C and check `docker ps -a --filter label=chronosml-demo=scenario1` for leftovers (remove them with `docker rm -f -v`). In stack mode it leaves the Compose services running and leaves champion v1 in the registry: reset the stack before the next run ([demo.md](demo.md)).
+
 The blocked release changes no deployed state, so there is nothing to roll back on the cluster. To clean up after the demonstration:
 
 1. Close the pull request or revert the commit that introduced the poisoned data (`git revert <sha>`, reviewed through a pull request).
@@ -118,6 +163,7 @@ Create `docs/evidence/runs/<test-id>/` and copy the template [scenario-1-poisone
 
 Rules for the evidence pack:
 
+- Scripted run: the bundle `reports/scenarios/SC1-YYYYMMDD-NN/` holds the pipeline log (`pipeline.log`), the check result (`cleanlab/summary.json`, `cleanlab/report.txt`), the deployment status (`mlflow.json`, `deployment-status.json`), the active model version and its verified provenance (`active-model.json`, `provenance/`) and the pushed metric (`blocked-metric.json`). Copy the files you need into `docs/evidence/runs/<test-id>/` and fill the template by hand, only from a real run. Do not commit the bundle or any key.
 - Fill the template only with what a real run produced. Items not observed stay `NOT RUN` and `TODO(measure)` stays where nothing was measured.
 - Set the verdict to PASS only when every point of the Verification table was observed as expected, otherwise FAIL or NOT RUN.
 - Never paste real digests, signatures or tokens into the repository files other than the evidence pack.

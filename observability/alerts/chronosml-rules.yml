@@ -160,3 +160,20 @@ groups:
           summary: "Drift monitor has not run for more than 1 hour"
           description: "The last drift run was {{ $value | humanizeDuration }} ago (threshold 1 hour, initial assumption). Drift and data-quality values are out of date."
           runbook_url: "docs/observability/alerts.md#driftmonitorstale"
+
+      # The retraining pipeline pushes chronosml_promotion_blocked_total{gate} (a counter, one sample per block,
+      # ADR-0018) when a gate blocks a candidate. The rule compares the last value with the value one hour
+      # earlier, or with 0 when the series did not exist then, so it fires for one hour after each block and
+      # resolves by itself. A plain increase() would miss the first sample of a new series.
+      - alert: PromotionBlocked
+        expr: |
+          last_over_time(chronosml_promotion_blocked_total[1d])
+            > (last_over_time(chronosml_promotion_blocked_total[1d] offset 1h)
+               or (last_over_time(chronosml_promotion_blocked_total[1d]) * 0))
+        labels:
+          severity: warning
+          service: promotion-pipeline
+        annotations:
+          summary: "A model promotion was blocked by the {{ $labels.gate }} gate"
+          description: "The {{ $labels.gate }} gate blocked a candidate model in the last hour (blocked total {{ $value }}). The trusted champion stays active; read the pipeline log and the gate report (synthetic data)."
+          runbook_url: "docs/observability/alerts.md#promotionblocked"

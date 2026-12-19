@@ -26,10 +26,11 @@ Owner: Engineer 1 (Platform / DevOps). Related: [ADR-0012](../decisions/0012-ale
 | `DataQualityAlert` | `last_over_time(chronosml_data_quality_alerts[1d]) > 0` | none | warning | drift-monitor |
 | `ModelPerformanceDegraded` | `last_over_time(chronosml_model_performance_alert[1d]) == 1` per `model_version` | none | warning | performance-monitor |
 | `DriftMonitorStale` | `time() - last_over_time(chronosml_drift_last_run_timestamp_seconds[1d]) > 3600` | none | warning | drift-monitor |
+| `PromotionBlocked` | `last_over_time(chronosml_promotion_blocked_total[1d])` above its value one hour earlier (or 0), per `gate` | none | warning | promotion-pipeline |
 
-Every rule has the labels `severity` and `service` and the annotations `summary`, `description` and `runbook_url`. All metrics are CONTRACT section 4 metrics, except `up`, which VictoriaMetrics generates for every scrape target, and the four ML lifecycle rules, which use the metrics of the table of [ADR-0018](../decisions/0018-ml-lifecycle-metrics.md) (status Proposed, not yet in CONTRACT section 4). Nothing else is allowed (`tests/static/test_t029_alerts.py`).
+Every rule has the labels `severity` and `service` and the annotations `summary`, `description` and `runbook_url`. All metrics are CONTRACT section 4 metrics, except `up`, which VictoriaMetrics generates for every scrape target, and the five ML lifecycle rules, which use the metrics of the table of [ADR-0018](../decisions/0018-ml-lifecycle-metrics.md) (status Proposed, not yet in CONTRACT section 4). Nothing else is allowed (`tests/static/test_t029_alerts.py`).
 
-The drift monitor and the performance monitor push one sample per run (batch jobs, not scraped), so the four ML lifecycle rules read the last sample of the last day with `last_over_time`. A plain selector would disappear 5 minutes after the run and the alert would resolve by itself. An alert resolves when a later run pushes a value that no longer matches, or one day after the last run. All values describe SYNTHETIC data.
+The drift monitor and the performance monitor push one sample per run (batch jobs, not scraped), so the four monitor rules read the last sample of the last day with `last_over_time`. A plain selector would disappear 5 minutes after the run and the alert would resolve by itself. An alert resolves when a later run pushes a value that no longer matches, or one day after the last run. `PromotionBlocked` reads a counter that the retraining pipeline pushes once per blocked candidate: it compares the last value with the value one hour earlier, so it fires for one hour after each block and then resolves. All values describe SYNTHETIC data.
 
 Deviation from the plain `up == 0`: the `grafana` target is excluded because Grafana runs only with the Compose profile `ui`, so its target is down by design otherwise and the alert would fire permanently.
 
@@ -51,6 +52,7 @@ All numeric values below are initial assumptions. None is measured. Tune them af
 | `DataQualityAlert` | last run: `chronosml_data_quality_alerts` > 0 | E2, with E1 | Any broken input (missing or non-finite values, negative amount, absent column, label share out of range) must be seen and must not trigger retraining. | Tune the `quality` section of `mlops/drift/thresholds.yaml` after real runs. |
 | `ModelPerformanceDegraded` | last run: `chronosml_model_performance_alert` = 1 (absolute drop of recall or precision above 0.10 against the champion baseline, at least 30 labelled positives) | E2, with E1 | Performance degradation measured on labelled decisions is a separate signal from drift and data quality. Below 30 labelled positives the status is `insufficient_labels` and the gauge is 0. | Change `baseline.max_recall_drop`, `baseline.max_precision_drop` and `labels.min_positives` in `mlops/monitoring/thresholds.yaml` after measuring the noise of the metrics on a real labelled window. |
 | `DriftMonitorStale` | last drift run older than 3600 s | E1, with E2 | The drift monitor is a batch job whose schedule is not fixed yet; one hour is an assumed upper bound. A stale monitor means every drift and data-quality value is out of date. | Set the threshold to a few times the real schedule of the drift run once the Prefect schedule exists. |
+| `PromotionBlocked` | `chronosml_promotion_blocked_total` of a `gate` increased in the last hour | E3, with E1 and E2 | Any candidate stopped by a gate (poisoned data, unsafe artifact, bad signature, denied approval, failed criteria) must be seen, even though the trusted champion keeps serving. There is no threshold above 1: every block counts. | Change the one hour window (`offset 1h`) to the real review rhythm of the operators; keep the rule file, the unit tests and this table in step. |
 
 ## Alert reference
 
@@ -104,6 +106,10 @@ For the `model_version` named in the alert, recall or precision on labelled deci
 
 The drift monitor has not pushed for more than one hour, so drift and data-quality values are out of date. The monitor is a batch job: check whether the Prefect flow or the manual command ran (`docker compose logs prefect`, or the exit code of `drift.py`, which is 2 on error). If the monitor is not scheduled yet, this alert is expected to fire after the first manual run. It does not fire when no run has ever been pushed, because the series is absent.
 
+### PromotionBlocked
+
+A gate blocked a candidate model in the last hour, and the label `gate` says which one: `cleanlab` (suspicious training data), `modelscan` (unsafe artifact), `cosign-sign` or `verify` (signature), `approval` (`security/policy/approve.py` denied or could not decide, including the incident freeze of ADR-0019) or `evaluation` (the promotion criteria said no). The trusted champion stays active: check it with `GET /ready` (`model_version`) and with the alias `champion` in MLflow, which must be unchanged. Then read the gate report: `reports/<gate>/report.txt` and, for `cleanlab` and `modelscan`, `summary.json`, and the `lineage.json` of the pipeline run (`reasons`, `steps`). The series is a counter pushed by the retraining pipeline: `chronosml_promotion_blocked_total{gate="cleanlab"}` in Grafana Explore shows the running total. The scripted demonstration is [the scenario 1 runbook](../runbooks/scenario-1-blocked-release.md) (`security/scenarios/scenario1.ps1`). The rule is silent when the pipeline ran without `VM_URL`. All data is SYNTHETIC.
+
 ## Inspection procedure
 
 1. List the active alerts in `vmalert`: open http://localhost:8880/ (UI, tab Alerts) or call the API:
@@ -153,7 +159,7 @@ Fill one row per inspected alert during a real run (for example Scenario 1, see 
 
 ## Scenario 1: alert emitted (platform side)
 
-The platform side of "alert emitted" is: a rule evaluates a contract metric, `vmalert` stores the firing state as `ALERTS{alertstate="firing"}`, and the inspection procedure above finds it. The CONTRACT defines no metric for a failed data check or a blocked artifact, so no rule covers the pipeline failure itself. `DeadLetterEventsIncreasing` covers invalid events and `ModelInfoMissing` covers a lost model. A dedicated pipeline-failure metric is an open item for E2 and E3 (contract PR).
+The platform side of "alert emitted" is: a rule evaluates a metric, `vmalert` stores the firing state as `ALERTS{alertstate="firing"}`, and the inspection procedure above finds it. The retraining pipeline pushes `chronosml_promotion_blocked_total{gate}` (ADR-0018) when a gate blocks a candidate, and the rule `PromotionBlocked` fires for one hour after each block. `DeadLetterEventsIncreasing` covers invalid events and `ModelInfoMissing` covers a lost model. The scripted scenario (`security/scenarios/scenario1.ps1`, [runbook](../runbooks/scenario-1-blocked-release.md)) records the pushed counter in its evidence bundle. In stack mode it also records whether `ALERTS{alertname="PromotionBlocked"}` fires in the running `vmalert`. The promtool unit tests prove the rule logic on synthetic series only.
 
 ## Notification routing (open item)
 

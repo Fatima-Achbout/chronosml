@@ -8,11 +8,14 @@ Two ways to run it:
 Any failed step stops the later steps (recorded as skipped) and the alias champion is not moved
 (CONTRACT section 7). All data is SYNTHETIC.
 """
+import json
 import os
+import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import blocked_metric as bm
 from . import registry as reg
 from . import steps as st
 from .lineage import LineageRecord, dvc_md5, load_params, sha256_file
@@ -53,15 +56,20 @@ class PipelineRun:
     """One pipeline run. Setup problems are recorded and make every step fail closed (skipped)."""
 
     def __init__(self, root, config, registry, runner=st.run_command, clock=None, run_id=None, git_sha=None,
-                 hooks=None):
+                 hooks=None, metric_pusher=None):
         # hooks: {step name: callable(ctx)} run right after that step passed, before the next step. They
         # let a test change the candidate between two steps (for example add a file to the artifact
         # directory, or edit model.json after signing). A hook that raises fails the step (fail closed).
         # Nothing in production passes hooks.
+        # metric_pusher: callable(vm_url, gate, timestamp_ms) -> dict, called when a gate blocks the
+        # candidate (default blocked_metric.push_blocked, T-093). It runs only when the environment
+        # variable VM_URL is set; a failed push never changes the decision, it adds a reason.
         unknown = sorted(set(hooks or {}) - set(st.STEP_NAMES))
         if unknown:
             raise ConfigError("unknown step hook(s): %s" % ", ".join(unknown))
         self.hooks = dict(hooks or {})
+        self.metric_pusher = metric_pusher or bm.push_blocked
+        self.blocked_metrics = []
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.root = Path(root)
         self.registry = registry
@@ -131,6 +139,25 @@ class PipelineRun:
             self.failed = True
             self.reasons.append("%s: %s" % (name, result.reason))
             _reject(self.ctx, self.record, self.reasons)
+            gate = bm.gate_for(name, result)
+            if gate is not None:
+                self._emit_blocked(gate)
+
+    def _emit_blocked(self, gate):
+        """Push chronosml_promotion_blocked_total{gate} (ADR-0018). Never raises, never changes the decision."""
+        vm_url = os.environ.get("VM_URL", "").strip()
+        entry = {"metric": bm.METRIC, "gate": gate, "pushed": False, "value": None, "note": None}
+        if not vm_url:
+            entry["note"] = "VM_URL is not set: nothing pushed"
+        else:
+            stamp = int(self.clock().timestamp() * 1000)
+            try:
+                entry.update(self.metric_pusher(vm_url, gate, stamp))
+            except Exception as exc:  # any push problem is reported, the block stands
+                entry["note"] = str(exc)
+                self.reasons.append("metric %s{gate=\"%s\"} not pushed: %s" % (bm.METRIC, gate, exc))
+        self.blocked_metrics.append(entry)
+        print("blocked-metric %s" % json.dumps(entry, sort_keys=True), file=sys.stderr)
 
     def skip(self, name):
         self.record.add_step(name, st.SKIPPED, reason="an earlier step failed")

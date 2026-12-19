@@ -96,6 +96,17 @@ Firing alerts as a query (Grafana Explore or `http://localhost:8428/vmui`): `ALE
 | `DataQualityAlert` | last drift report; broken input must not trigger retraining, see [../observability/alerts.md](../observability/alerts.md) |
 | `ModelPerformanceDegraded` | summary of `mlops/monitoring/performance.py` for the `model_version` label; see [../observability/alerts.md](../observability/alerts.md) |
 | `DriftMonitorStale` | the drift run is not scheduled or failing (Prefect); see [../observability/alerts.md](../observability/alerts.md) |
+| `PromotionBlocked` | which `gate` label fired, then the pipeline log of the blocked run (`reports/scenarios/SC1-*/pipeline.log` in the scenario 1 demo); the champion must be unchanged, see [scenario-1-blocked-release.md](scenario-1-blocked-release.md) and [../observability/alerts.md](../observability/alerts.md) |
+
+To inspect `PromotionBlocked`, look at the vmalert rule and its firing state, then read the counter by gate:
+
+```bash
+curl -s http://localhost:8880/api/v1/rules
+curl -s http://localhost:8428/api/v1/query --data-urlencode 'query=ALERTS{alertname="PromotionBlocked",alertstate="firing"}'
+curl -s http://localhost:8428/api/v1/query --data-urlencode 'query=chronosml_promotion_blocked_total'
+```
+
+The alert resolves by itself about one hour after the last block (thresholds and tuning: [../observability/alerts.md](../observability/alerts.md)).
 
 Each rule has a section in [../observability/alerts.md](../observability/alerts.md) with thresholds and tuning. Every threshold there is an initial assumption.
 

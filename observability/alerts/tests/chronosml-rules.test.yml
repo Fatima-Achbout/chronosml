@@ -505,3 +505,68 @@ tests:
       - eval_time: 2h
         alertname: DriftMonitorStale
         exp_alerts: []
+
+  # ---------------------------------------------------------------- PromotionBlocked (counter pushed by the pipeline)
+  # The pipeline pushes ONE sample per blocked candidate. The rule compares the last value with the value one hour
+  # earlier (0 when the series did not exist), so it fires for one hour after a block and then resolves.
+  - name: PromotionBlocked fires when the first block of a gate is pushed and resolves after one hour
+    interval: 1m
+    input_series:
+      # One sample (value 1) at t=9m, none after.
+      - series: 'chronosml_promotion_blocked_total{gate="cleanlab"}'
+        values: '_x9 1 _x130'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PromotionBlocked
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: PromotionBlocked
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: promotion-pipeline
+              gate: cleanlab
+            exp_annotations:
+              summary: "A model promotion was blocked by the cleanlab gate"
+              description: "The cleanlab gate blocked a candidate model in the last hour (blocked total 1). The trusted champion stays active; read the pipeline log and the gate report (synthetic data)."
+              runbook_url: "docs/observability/alerts.md#promotionblocked"
+      - eval_time: 2h
+        alertname: PromotionBlocked
+        exp_alerts: []
+
+  - name: PromotionBlocked fires again for a second block and stays quiet in between
+    interval: 1m
+    input_series:
+      # First block at t=0 (value 1), second block at t=90m (value 2).
+      - series: 'chronosml_promotion_blocked_total{gate="modelscan"}'
+        values: '1 _x89 2 _x40'
+    alert_rule_test:
+      # 85 minutes: the first block is older than one hour.
+      - eval_time: 85m
+        alertname: PromotionBlocked
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: PromotionBlocked
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: promotion-pipeline
+              gate: modelscan
+            exp_annotations:
+              summary: "A model promotion was blocked by the modelscan gate"
+              description: "The modelscan gate blocked a candidate model in the last hour (blocked total 2). The trusted champion stays active; read the pipeline log and the gate report (synthetic data)."
+              runbook_url: "docs/observability/alerts.md#promotionblocked"
+      - eval_time: 2h30m
+        alertname: PromotionBlocked
+        exp_alerts: []
+
+  - name: PromotionBlocked does not fire without a blocked series
+    interval: 1m
+    input_series:
+      # Only an unrelated metric: no blocked series at all.
+      - series: 'chronosml_drift_detected'
+        values: '0 _x59'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PromotionBlocked
+        exp_alerts: []
