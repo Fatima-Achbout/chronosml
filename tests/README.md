@@ -4,7 +4,7 @@ Shared pytest harness for ChronosML (shared folder: change via pull request).
 
 ## Layout
 
-- `tests/repo/`: repository structure and convention checks.
+- `tests/repo/`: repository structure and convention checks. `test_t095_docs_integration.py` checks that every script named in the runbooks exists, that host-capable Python scripts answer `--help`, that PowerShell scripts run with `-DryRun`, that the handover maps the sprint outputs of project.txt sections 14 and 17, and that no evidence template contains PASS.
 - `tests/static/`: static validation (lint, template, schema) of configs.
 - `tests/stubs/`: tests for the E1-owned stubs of Engineer 2/3 deliverables.
 - `tests/e2e/`: end-to-end tests (need Docker, marked `live`).

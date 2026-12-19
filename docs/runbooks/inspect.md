@@ -9,7 +9,7 @@ Check that ChronosML is healthy and find out what it is doing: health and readin
 - A running stack, from [deploy.md](deploy.md) (Compose or Kind).
 - Compose: Docker Compose v2, `.env` present. Grafana needs `--profile ui`.
 - Kind: `kubectl`, `argocd` CLI, the `kubectl argo rollouts` plugin, and port-forwards for the UIs you want to open (below).
-- The inference API, the producer and the forecaster come from `application/` (E2 deliverable). Without them, the E1 stubs answer the same endpoints (`infrastructure/stubs/`), but the decisions table and the real model version need the E2 database schema `application/db/init.sql` (E2 deliverable) or the fixture `tests/fixtures/db/init.sql`.
+- The inference API, the producer and the forecaster are built from `application/`. The E1 stubs (`infrastructure/stubs/`) answer the same endpoints for platform tests. The decisions table comes from `application/db/init.sql` (the fixture `tests/fixtures/db/init.sql` is used by the stub stack).
 
 ## Steps
 
@@ -135,7 +135,7 @@ Kind:
 kubectl exec -n chronosml-data postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select model_version, count(*) from decisions group by 1"'
 ```
 
-During a model rollout you expect two versions with growing counts, then only the new one. The table `decisions` is created by `application/db/init.sql` (E2 deliverable, CONTRACT section 6). Retention is open: nothing is deleted.
+During a model rollout you expect two versions with growing counts, then only the new one. The table `decisions` is created by `application/db/init.sql` (CONTRACT section 6). Retention is open: nothing is deleted.
 
 ### 7. Active model version
 

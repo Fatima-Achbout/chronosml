@@ -8,7 +8,7 @@ Recover ChronosML from the common failures: a crashing pod, a damaged data volum
 
 - Read [inspect.md](inspect.md) and capture the current state (logs, `docker compose ps`, `kubectl get pods -A`) before changing anything. Logs and volumes are the evidence.
 - Compose: Docker Compose v2, `.env` present. Kubernetes: `kubectl` pointing at `kind-chronosml`, `argocd` CLI.
-- Steps that touch the decisions table, the producer or the model need the Engineer 2 code: `application/db/init.sql` (E2 deliverable). Sealing and signing policy come from Engineer 3 (`security/` is an E3 deliverable).
+- Steps that touch the decisions table, the producer or the model use the Engineer 2 code (`application/db/init.sql`, `application/producer`, `models/`). Sealing and signing policy come from Engineer 3 (`security/`, see `security/cosign/SIGNING.md`). Backups and restores are manual and have not been rehearsed.
 - Decide who may delete data. A volume deletion cannot be undone. The Compose volumes are `chronosml_postgres-data`, `chronosml_redpanda-data` and `chronosml_minio-data` (plus VictoriaMetrics and Grafana volumes).
 
 ## Steps
@@ -86,7 +86,7 @@ docker compose logs --tail 200 minio
 Kubernetes: `kubectl logs -n chronosml-data statefulset/minio --tail 200`.
 
 - A restart keeps the data when the volume is intact.
-- If the volume is lost, buckets and objects are lost, including model artifacts. The buckets are recreated empty (Compose: `docker compose up -d minio-init`, Kubernetes: the hook Job `minio-init-buckets` on an ArgoCD sync). Content must be restored by Engineer 2 (model artifacts from MLflow history or retraining, datasets from the versioned source). Do not change the MLflow alias yourself ([upgrade-rollback.md](upgrade-rollback.md), section "Model rollback"). This restore path is an E2 deliverable and has not been rehearsed.
+- If the volume is lost, buckets and objects are lost, including model artifacts. The buckets are recreated empty (Compose: `docker compose up -d minio-init`, Kubernetes: the hook Job `minio-init-buckets` on an ArgoCD sync). Content must be restored by Engineer 2 (model artifacts from MLflow history or retraining with `models/training/train.py` or the retraining flow in `mlops/flows/`, datasets from the versioned source: `mlops/dvc/README.md`, or regenerated with `data/generate_dataset.py`; on Compose `compose.ps1 -Action init` seeds the model volume again). Do not change the MLflow alias yourself ([upgrade-rollback.md](upgrade-rollback.md), section "Model rollback"). This restore path is owned by Engineer 2 and has not been rehearsed.
 - Credentials are kept inside the MinIO data volume as well as in the secret ([secrets.md](secrets.md), Rotate).
 
 ### 5. Consumer lag backlog
@@ -115,7 +115,7 @@ docker compose exec redpanda rpk topic consume transactions.dlq -n 5
 
 Kubernetes: `kubectl exec -n chronosml-data redpanda-0 -- rpk topic consume transactions.dlq -n 5`.
 
-Check the `source` field: `poisoned-test` and `drift-injection` are expected during the demonstration scenarios. Anything else points at a producer or schema bug owned by E2 (`application/` is an E2 deliverable). The events stay in the topic. Replaying them is an E2 decision, not an operations step.
+Check the `source` field: `poisoned-test` and `drift-injection` are expected during the demonstration scenarios. Anything else points at a producer or schema bug owned by E2 (`application/producer`, `application/schemas`). The events stay in the topic. Replaying them is an E2 decision, not an operations step.
 
 ### 7. Sealed secret that cannot be decrypted
 

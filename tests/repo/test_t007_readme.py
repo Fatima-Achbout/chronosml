@@ -15,6 +15,7 @@ HEADINGS = [
     "Quick start",
     "Kind and GitOps quick start",
     "Stub status",
+    "Components of the real stack",
     "Stop and reset",
     "Repository layout",
     "Contracts and decisions",
@@ -102,3 +103,40 @@ def test_quick_start_has_both_shells_and_env_copy():
     assert "cp .env.example .env" in lines
     assert "python -m pytest tests" in lines
     assert "down -v" in _text() and "Warning" in _text()
+
+
+def _section(title):
+    m = re.search(r"^## %s\s*$" % re.escape(title), _text(), re.M)
+    assert m, title
+    rest = _text()[m.end():]
+    nxt = re.search(r"^## ", rest, re.M)
+    return rest[: nxt.start()] if nxt else rest
+
+
+def test_real_stack_quick_start_runs_init_before_up():
+    text = _text()
+    quick = _section("Quick start")
+    assert r".\infrastructure\scripts\compose.ps1 -Action init" in quick
+    assert quick.index("-Action init") < quick.index("docker compose up -d --wait")
+    assert "SYNTHETIC" in quick
+    assert "-Stubs" in text
+
+
+def test_stub_status_says_real_services_delivered_and_stubs_kept_for_tests():
+    section = _section("Stub status")
+    rows = [l for l in section.splitlines() if l.startswith("| ") and "Deliverable" not in l and "---" not in l]
+    assert len(rows) == 6
+    for row in rows:
+        assert "Delivered" in row, row
+        assert "Missing" not in row, row
+    for name in ("producer", "inference-api", "forecaster"):
+        assert "infrastructure/stubs/%s/" % name in section, name
+    assert "platform tests" in section
+
+
+def test_components_section_links_each_real_folder_readme():
+    section = _section("Components of the real stack")
+    for target in ("application/README.md", "data/README.md", "models/README.md", "mlops/README.md",
+                   "security/README.md"):
+        assert "(%s)" % target in section, target
+        assert (paths.REPO_ROOT / target).is_file(), target

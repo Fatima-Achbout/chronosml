@@ -116,12 +116,15 @@ def test_backticked_repo_paths_exist_or_are_listed_deliverables():
     assert "infrastructure/ci/run-gate.sh" in found
     deliverables = _section("Deliverables of E2 and E3")
     for tok in found:
+        if (paths.REPO_ROOT / tok.rstrip("/")).exists():
+            continue
         if tok.startswith(("application/", "security/")):
+            # a path that is still missing must be listed as a deliverable of E2 or E3
             assert "`%s`" % tok in deliverables, tok
         elif tok in ("model.json", "model.json.sig"):
             continue
         else:
-            assert (paths.REPO_ROOT / tok.rstrip("/")).exists(), tok
+            raise AssertionError(tok)
     # the deliverables section lists at least one E2 and one E3 path
     listed = re.findall(r"`((?:application|security)/[^`]+)`", deliverables)
     assert any(p.startswith("application/") for p in listed)

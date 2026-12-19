@@ -7,7 +7,7 @@ Bring the ChronosML demonstration environment back to a known clean state, then 
 ## Prerequisites
 
 - Windows PowerShell 5.1 or PowerShell 7, started from any directory (the script changes to the repository root).
-- Compose target: Docker with Compose v2 and a `.env` copied from `.env.example` (`Copy-Item .env.example .env`). Without the Engineer 2 code (`application/`, E2 deliverable) add `-Stubs` to use the E1 stubs of `infrastructure/stubs/`.
+- Compose target: Docker with Compose v2 and a `.env` copied from `.env.example` (`Copy-Item .env.example .env`). For the real stack run `.\infrastructure\scripts\compose.ps1 -Action init` once (SYNTHETIC dataset `data/creditcard.csv` and a model artifact in the volume `chronosml_models`; see [local-compose.md](local-compose.md)). To test the platform alone add `-Stubs` to use the E1 stubs of `infrastructure/stubs/` (no `init` needed).
 - Kind target: `kind`, `kubectl`, the `argocd` CLI, and Terraform when `-UseTerraform` is used. `infrastructure/scripts/kind.ps1` only creates the cluster and namespaces. ArgoCD, Argo Rollouts and KEDA come from Terraform (`-UseTerraform`), see [deploy.md](deploy.md) and [kind-cluster.md](kind-cluster.md).
 - Kind target: the SealedSecrets under `gitops/secrets/` are committed and pushed ([secrets.md](secrets.md)), and the repository URL in `gitops/argocd/` is set (ADR-0008).
 - Scenario prerequisites:
@@ -52,6 +52,28 @@ Preview any command without running it by adding `-DryRun`. Without `-Force` a r
 
 Compose URLs (bound to 127.0.0.1): Grafana http://127.0.0.1:3000, MLflow http://127.0.0.1:5000, Prefect http://127.0.0.1:4200, MinIO console http://127.0.0.1:9001, vmalert http://127.0.0.1:8880. On Kind, run the printed `kubectl port-forward` commands, one terminal each. `status` runs `docker compose ps` (Compose) or `argocd app list` and `kubectl get rollout,scaledobject -A` (Kind).
 
+### 2b. Scenario, audit and measurement actions
+
+`demo.ps1` also calls the delivered Engineer 2 and 3 scripts, so one entry point covers the whole demo. These actions delete nothing and need no `-Force`. `-DryRun` prints the commands of the called script and runs nothing.
+
+| Action | Calls | Notes |
+|---|---|---|
+| `scenario1` | `security/scenarios/scenario1.ps1 -Mode <ScenarioMode>` | `-ScenarioMode local` (default) or `stack` |
+| `scenario2` | `mlops/demo/scenario2.ps1 -Mode <ScenarioMode>` | `-ScenarioMode local` (default) or `stack` |
+| `scenario3` | `python mlops/demo/scenario3_forecast.py` | offline forecast lead-time replay in the forecaster image; the KEDA run is [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md) |
+| `audit` | `security/audit/run_audit.ps1` (`-Quick` for the short set) | report in `reports/security-audit/` |
+| `perf` | `application/perf/measure_inference.py` and `application/perf/measure_e2e.py` | needs the real Compose stack up, see [load-tests.md](load-tests.md); report in `reports/perf/` |
+
+```powershell
+.\infrastructure\scripts\demo.ps1 -Target compose -Action scenario1 -ScenarioMode local -DryRun
+.\infrastructure\scripts\demo.ps1 -Target compose -Action scenario2 -ScenarioMode local -DryRun
+.\infrastructure\scripts\demo.ps1 -Target compose -Action scenario3 -DryRun
+.\infrastructure\scripts\demo.ps1 -Target compose -Action audit -Quick -DryRun
+.\infrastructure\scripts\demo.ps1 -Target compose -Action perf -DryRun
+```
+
+The model evaluation report of the agreed test set is produced by `models/evaluation/report.py` (see [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md)); its template is `models/evaluation/REPORT_TEMPLATE.md`. All output goes to `reports/` (gitignored). Every number is computed by the run, never committed.
+
 ### 3. Scenario run order
 
 Reset before each scenario so the runs do not influence each other. For each run pick a test ID (`SC1-YYYYMMDD-nn`, `SC2-...`, `SC3-...`) and copy the evidence template into the run folder.
@@ -62,7 +84,7 @@ Reset before each scenario so the runs do not influence each other. For each run
 | 2 | Scenario 2: drift detection and retraining | Docker (local mode) or the Compose stack with profile `ui` (stack mode); Kind target for the canary rollout | [scenario-2-progressive-model-rollout.md](scenario-2-progressive-model-rollout.md), script `mlops/demo/scenario2.ps1`; rollback with [upgrade-rollback.md](upgrade-rollback.md) | [scenario-2-drift-retraining.md](../evidence/scenario-2-drift-retraining.md) |
 | 3 | Scenario 3: overload forecast and proactive autoscaling | Kind target, KEDA, forecaster, k6 | [scenario-3-predictive-scaling.md](scenario-3-predictive-scaling.md), with [load-tests.md](load-tests.md) | [scenario-3-predictive-scaling.md](../evidence/scenario-3-predictive-scaling.md) |
 
-Optional resilience run after scenario 3: [chaos.md](chaos.md), test namespace only.
+Optional resilience run after scenario 3: [chaos.md](chaos.md), test namespace only. Final security audit after the three scenarios: `security/audit/run_audit.ps1` (see `security/audit/README.md`), report in `reports/security-audit/`.
 
 Scenario 1 commands (SYNTHETIC data, every number computed during the run, evidence in `reports/scenarios/SC1-YYYYMMDD-NN/`):
 
@@ -110,7 +132,7 @@ The exit code is 0 when the evidence matches `mlops/demo/expected/scenario2.expe
 
 - Compose: `demo.ps1 -Target compose -Action status` shows all services `healthy`. Grafana lists the three dashboards ([inspect.md](inspect.md)).
 - Kind: `demo.ps1 -Target kind -Action status` shows every Application `Synced` and `Healthy`, and the rollouts and scaled objects.
-- `python -m pytest tests/repo/test_t043_demo.py` checks the script with `-DryRun` only. It does not start Docker or a cluster. A real reset is a manual step and its timestamped output is the evidence.
+- `python -m pytest tests/repo/test_t043_demo.py` checks the script with `-DryRun` only. It does not start Docker or a cluster. `python -m pytest tests/repo/test_t095_docs_integration.py` checks that every script named in the runbooks exists, answers `--help` or `-DryRun`. A real reset is a manual step and its timestamped output is the evidence.
 
 ## Abort or rollback
 
