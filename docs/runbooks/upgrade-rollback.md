@@ -82,6 +82,20 @@ kubectl argo rollouts undo inference-api -n chronosml-app
 
 Then make the Git commit with Option A right away. Without it, the desired state in Git still holds the bad tag, and ArgoCD self-heal re-syncs the bad version.
 
+## E3 verification
+
+Engineer 3 verification (`security/deploy/verify_release.py`, T-085) checks signatures, mutable tags, KEDA bounds and secret references of the release in Git. Run it from the repository root before pushing an upgrade commit and before pushing a rollback commit. The rollback target must verify like any other release. It needs PyYAML, bash and cosign, and the same `COSIGN_MODE` variables as the CI `verify` gate ([SIGNING.md](../../security/cosign/SIGNING.md)).
+
+```bash
+# before an upgrade or a redeployment: the tags committed in gitops/envs/local
+python security/deploy/verify_release.py --env local
+
+# before a rollback: verify the target tag, then run gitops_rollback.py
+python security/deploy/verify_release.py --env local --service inference-api --rollback-to inference-api=<TAG>
+```
+
+Exit 0 means every image resolved to a digest and verified. Exit 1 means blocked (unsigned image, `latest` or other mutable tag, a changed secret reference, KEDA bounds other than min 1 / max 4, a literal secret value). Exit 2 means the check could not run (registry or tool unavailable). On 1 or 2, do not push. Residual risk: the local cluster has no admission controller, so a manual `kubectl apply` is not checked (see SIGNING.md).
+
 ## Model rollback
 
 The model is not rolled back by this runbook. The active model is the MLflow alias `champion` (CONTRACT section 7), which Engineer 2 owns. Engineer 1 never changes it. To return to a previous model, Engineer 2 moves the alias to the earlier version, then restarts or waits for the inference API to reload it.

@@ -52,6 +52,16 @@ Two triggers (`forecast lag`) mean forecast-assisted mode. One (`lag`) means rea
 
 Do not use `helm upgrade` against the cluster for anything else than a throwaway experiment: ArgoCD would revert it, and Git must stay the source of truth. Tuning values (`keda.minReplicas`, `keda.maxReplicas`, `keda.forecast.targetPerReplica`, `keda.lag.threshold`) are changed the same way, in the same values file.
 
+### E3 verification
+
+Before a redeployment or a scale-out change (a values edit of `keda.*` or a new image tag), run the E3 deliverable `security/deploy/verify_release.py` from the repository root. It checks that the image signatures verify, that every pod template keeps one image per container role so adding replicas never changes the image, that the KEDA bounds stay min 1 / max 4, and that secret references are unchanged and hold no literal values. Exit 0 verified, 1 blocked, 2 error. Do not push on 1 or 2.
+
+```bash
+python security/deploy/verify_release.py --env local --service inference-api
+```
+
+After a rollback commit, run the same command again. More detail: [upgrade-rollback.md](upgrade-rollback.md).
+
 ### Manual override
 
 KEDA owns the replica count. A plain `kubectl scale` is overwritten at the next polling interval, so use the KEDA pause annotation to freeze the count at a chosen value. This is an emergency or test tool, not a normal operation. It has not been rehearsed in this repository, so mark the result in the evidence.
