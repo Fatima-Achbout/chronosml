@@ -86,6 +86,8 @@ Record the value used. `BASE_RPS` (HTTP) and `PRODUCER_RATE_EPS` (stream) are in
 
 ## Python measurement script (client-side and server-side percentiles)
 
+`demo.ps1 -Target compose -Action perf` runs both Python measurements below with their default baseline parameters (add `-DryRun` to print the commands).
+
 `application/perf/measure_inference.py` complements k6. It sends open-loop load to `POST /predict`, records latency and status of every request, scrapes `/metrics` before and after, and captures the environment. It needs Python 3.12 and `httpx` (`pip install -r tests/requirements-app.txt`). The payloads are SYNTHETIC.
 
 1. Start the real Compose stack (the stubs also work but their numbers say nothing about the real model). The inference API listens on `127.0.0.1:8000`:

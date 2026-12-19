@@ -143,3 +143,31 @@ def test_runbook_in_index():
     row = re.search(r"^\|\s*\[demo\.md\]\(demo\.md\)\s*\|(.+)\|(.+)\|\s*$", text, re.M)
     assert row, "no index row for demo.md"
     assert row.group(1).strip() and "Engineer" in row.group(2)
+
+
+def test_scenario_actions_call_the_delivered_e2_e3_scripts():
+    expected = {
+        "scenario1": "security/scenarios/scenario1_poisoning.py --mode local",
+        "scenario2": "mlops/demo/scenario2.py --mode local",
+        "scenario3": "python mlops/demo/scenario3_forecast.py",
+        "audit": "security/audit/run_audit.py --quick",
+        "perf": "application/perf/measure_inference.py --profile baseline",
+    }
+    for action, needle in expected.items():
+        args = ["-Target", "compose", "-Action", action, "-DryRun"]
+        if action == "audit":
+            args.append("-Quick")
+        proc, out = _run(*args)
+        assert proc.returncode == 0, (action, out)
+        assert needle in out, (action, out)
+        assert "--dry-run" in out or action in ("scenario3", "perf"), (action, out)
+        assert len(TIMESTAMP.findall(out)) >= 2, action
+        assert "down -v" not in out, action
+    proc, out = _run("-Target", "compose", "-Action", "perf", "-DryRun")
+    assert "application/perf/measure_e2e.py --profile baseline" in out, out
+
+
+def test_scenario_mode_is_passed_through():
+    proc, out = _run("-Target", "kind", "-Action", "scenario2", "-ScenarioMode", "stack", "-DryRun")
+    assert proc.returncode == 0, out
+    assert "scenario2.py --mode stack" in out

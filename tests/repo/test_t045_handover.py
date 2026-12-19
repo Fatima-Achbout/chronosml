@@ -8,7 +8,7 @@ HANDOVER = paths.REPO_ROOT / "docs" / "handover.md"
 DECISIONS = paths.REPO_ROOT / "docs" / "decisions"
 EVIDENCE = paths.REPO_ROOT / "docs" / "evidence"
 
-STATUSES = ["Done (static)", "Pending manual run", "Pending E2/E3 deliverable"]
+STATUSES = ["Done (static)", "Done (automated tests)", "Pending manual run", "Pending E2/E3 deliverable"]
 
 
 def _links(doc):

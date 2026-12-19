@@ -8,7 +8,7 @@ Entry point for the operational documentation of ChronosML (project.txt section 
 
 - A clone of the repository and, for the Compose path, Docker with Compose v2 and a `.env` copied from `.env.example`.
 - For the Kubernetes path: Kind, `kubectl`, Terraform, ArgoCD CLI and the Argo Rollouts kubectl plugin (see [deploy.md](deploy.md)).
-- Steps that need code from Engineer 2 or Engineer 3 are marked "E2 deliverable" or "E3 deliverable". Until those are merged, use the E1 stubs described in [local-compose.md](local-compose.md).
+- The Engineer 2 and Engineer 3 code is in the repository (`application/`, `data/`, `models/`, `mlops/`, `security/`). Their scripts are referenced from the runbooks: `mlops/demo/`, `security/scenarios/`, `application/perf/`, `security/audit/` and `models/evaluation/`. The E1 stubs of [local-compose.md](local-compose.md) stay for platform tests. A step marked "E2 deliverable" or "E3 deliverable" refers to a path that is still missing.
 
 ## Steps
 

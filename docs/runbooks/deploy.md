@@ -23,20 +23,24 @@ Kind and ArgoCD path:
 - The Compose stack stopped (`docker compose down`) to free memory.
 - A real `.env` for sealing secrets (not `.env.example`).
 - The image repository owner decided (ADR-0008, `image.repository` of `gitops/envs/local/values-inference-api.yaml` still contains a placeholder owner until then).
-- The application images (producer, inference-api, forecaster) come from `application/` (E2 deliverable) and the CI gates from `security/` (E3 deliverable). Until they are merged, the Kind path cannot pull real images. Use the Compose stubs for a runnable demo.
+- The application images (producer, inference-api, forecaster) are built from `application/` and the CI gates come from `security/`. A real run on Kind still needs the images pushed to a registry that the cluster can pull from (ADR-0008). For a quick runnable demo use Compose.
 
 ## Steps
 
 ### Path A: Docker Compose
 
 1. Create `.env` as above.
-2. Start the infrastructure and application services, and wait for health:
+2. Prepare the real stack once (SYNTHETIC dataset and a model artifact in the volume `chronosml_models`), then start the infrastructure and application services and wait for health:
+
+   ```powershell
+   .\infrastructure\scripts\compose.ps1 -Action init
+   ```
 
    ```bash
    docker compose up -d --wait
    ```
 
-   With the E1 stubs instead of the E2 code (E2 deliverable missing):
+   To test the platform alone with the E1 stubs instead (no `init` needed):
 
    ```bash
    docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait

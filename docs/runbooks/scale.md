@@ -8,7 +8,7 @@ Understand and control the replica count of `inference-api` on Kubernetes: the K
 
 - A Kind cluster with KEDA and the observability stack, deployed through [deploy.md](deploy.md) (`kubectl get pods -n keda`).
 - `inference-api` deployed with `keda.enabled=true` (set in `gitops/envs/local/values-inference-api.yaml`).
-- A forecast signal for the forecast trigger: the real forecaster (`application/forecaster`, E2 deliverable) or the E1 stub `infrastructure/stubs/forecaster`. A stub in schedule mode is a scripted signal, not a prediction.
+- A forecast signal for the forecast trigger: the real forecaster (`application/forecaster`) or the E1 stub `infrastructure/stubs/forecaster`. A stub in schedule mode is a scripted signal, not a prediction.
 - Rights to push to the GitOps branch, since the desired state lives in Git.
 
 ## Steps

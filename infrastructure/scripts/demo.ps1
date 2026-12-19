@@ -8,10 +8,19 @@
   Every step prints a line starting with an ISO 8601 UTC timestamp, to paste into the evidence log.
   -DryRun prints the exact command lines and exits 0 without running them.
   Reuses compose.ps1 and kind.ps1. See docs/runbooks/demo.md.
+  Scenario and measurement actions call the delivered Engineer 2 and 3 scripts (SYNTHETIC data, evidence under reports/):
+    scenario1  security/scenarios/scenario1.ps1 (poisoned data blocked)       -ScenarioMode local|stack
+    scenario2  mlops/demo/scenario2.ps1 (drift, retraining, gated promotion)  -ScenarioMode local|stack
+    scenario3  mlops/demo/scenario3_forecast.py (forecast lead time before the spike)
+    audit      security/audit/run_audit.ps1 (final audit; -Quick for the short set)
+    perf       application/perf/measure_inference.py and measure_e2e.py (real Compose stack)
+  They need no -Force and delete nothing. -DryRun prints the commands and runs nothing.
 .EXAMPLE
   .\infrastructure\scripts\demo.ps1 -Target compose -Action reset -Stubs -Force
   .\infrastructure\scripts\demo.ps1 -Target kind -Action reset -Force -DryRun
   .\infrastructure\scripts\demo.ps1 -Target kind -Action status
+  .\infrastructure\scripts\demo.ps1 -Target compose -Action scenario1 -ScenarioMode local -DryRun
+  .\infrastructure\scripts\demo.ps1 -Target compose -Action audit -Quick -DryRun
 #>
 [CmdletBinding()]
 param(
@@ -20,9 +29,13 @@ param(
     [string]$Target,
 
     [Parameter(Mandatory = $true)]
-    [ValidateSet('reset', 'seed', 'status', 'urls')]
+    [ValidateSet('reset', 'seed', 'status', 'urls', 'scenario1', 'scenario2', 'scenario3', 'audit', 'perf')]
     [string]$Action,
 
+    [ValidateSet('local', 'stack')]
+    [string]$ScenarioMode = 'local',
+
+    [switch]$Quick,
     [switch]$Stubs,
     [switch]$UseTerraform,
     [switch]$DryRun,
@@ -36,6 +49,9 @@ Set-Location -LiteralPath $RepoRoot
 
 $ComposeScript = Join-Path $PSScriptRoot 'compose.ps1'
 $KindScript = Join-Path $PSScriptRoot 'kind.ps1'
+$Scenario1Script = Join-Path $RepoRoot 'security\scenarios\scenario1.ps1'
+$Scenario2Script = Join-Path $RepoRoot 'mlops\demo\scenario2.ps1'
+$AuditScript = Join-Path $RepoRoot 'security\audit\run_audit.ps1'
 $KubeContext = 'kind-chronosml'
 $SampleEventsDir = 'tests/fixtures/events'
 $SampleEventsFile = '/events/sample.jsonl'
@@ -155,7 +171,44 @@ function Invoke-KindReset {
     Write-Step 'reset done'
 }
 
+function Invoke-Scenario([string]$Name) {
+    switch ($Name) {
+        'scenario1' {
+            Write-Step ('scenario 1: poisoned data is blocked, the trusted model stays active (mode ' + $ScenarioMode + ')')
+            Invoke-Helper $Scenario1Script @{ Mode = $ScenarioMode; DryRun = [bool]$DryRun }
+        }
+        'scenario2' {
+            Write-Step ('scenario 2: drift detection, retraining and gated promotion (mode ' + $ScenarioMode + ')')
+            Invoke-Helper $Scenario2Script @{ Mode = $ScenarioMode; DryRun = [bool]$DryRun }
+        }
+        'scenario3' {
+            Write-Step 'scenario 3: forecast lead time before the spike (offline replay in the forecaster image; the KEDA run is manual, see docs/runbooks/scenario-3-predictive-scaling.md)'
+            Invoke-Cmd @('python', 'mlops/demo/scenario3_forecast.py')
+        }
+        'audit' {
+            Write-Step 'audit: final security audit (report under reports/security-audit/)'
+            Invoke-Helper $AuditScript @{ Quick = [bool]$Quick; DryRun = [bool]$DryRun }
+        }
+        'perf' {
+            Write-Step 'perf: inference and end-to-end measurements on the real Compose stack (start it first, see docs/runbooks/load-tests.md)'
+            Invoke-Cmd @('python', 'application/perf/measure_inference.py', '--profile', 'baseline', '--rate', '50', '--duration', '5m', '--container', 'inference-api')
+            Invoke-Cmd @('python', 'application/perf/measure_e2e.py', '--profile', 'baseline', '--rate', '50', '--duration', '60s')
+        }
+    }
+    Write-Step ($Name + ' done')
+}
+
 switch ($Target + ':' + $Action) {
+    'compose:scenario1' { Invoke-Scenario $Action }
+    'compose:scenario2' { Invoke-Scenario $Action }
+    'compose:scenario3' { Invoke-Scenario $Action }
+    'compose:audit' { Invoke-Scenario $Action }
+    'compose:perf' { Invoke-Scenario $Action }
+    'kind:scenario1' { Invoke-Scenario $Action }
+    'kind:scenario2' { Invoke-Scenario $Action }
+    'kind:scenario3' { Invoke-Scenario $Action }
+    'kind:audit' { Invoke-Scenario $Action }
+    'kind:perf' { Invoke-Scenario $Action }
     'compose:reset' { Invoke-ComposeReset }
     'compose:seed' { Invoke-ComposeSeed }
     'compose:status' {

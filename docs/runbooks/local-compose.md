@@ -42,7 +42,7 @@ The real producer and inference API are built from `application/`. Two inputs ar
 
 `init` copies `tests/fixtures/model` (a tiny model trained on synthetic data, for demos and tests) by default. Pass `-ModelDir <folder>` to seed another artifact folder, for example the output of `models/training/train.py`. Seeding again overwrites the three files. `docker compose down -v` and `-Action reset -Force` delete the volume, so run `init` again afterwards. Docker may warn that the volume was not created by Compose; this is harmless.
 
-Equivalent plain commands (the `forecaster` still has no real build until T-082, so use the stub override for it only: see the live test `tests/e2e/compose.real.yml`):
+Equivalent plain commands (all three application services, including the forecaster, are built from `application/`; the automated check of this path is `tests/e2e/compose.real.yml`):
 
 ```bash
 python data/generate_dataset.py
@@ -175,7 +175,7 @@ docker compose up -d --wait postgres redpanda
 
 ### E2 images not yet delivered
 
-Symptom: `build path .../application/inference-api does not exist` or a missing `application/db/init.sql` or `data/creditcard.csv`. The Engineer 2 deliverables are not in the repository yet. Use the stubs override (`-Stubs` in the script):
+Symptom: `build path .../application/inference-api does not exist` or a missing `application/db/init.sql` or `data/creditcard.csv`. The application folders are delivered in the repository, so this happens with a partial checkout, or when `init` was not run (`data/creditcard.csv` is generated, not committed: `.\infrastructure\scripts\compose.ps1 -Action init`). To test the platform alone, use the stubs override (`-Stubs` in the script):
 
 ```bash
 docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait

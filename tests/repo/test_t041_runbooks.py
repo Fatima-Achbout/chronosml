@@ -86,17 +86,20 @@ def test_new_runbooks_have_the_six_headings_in_order():
         assert re.match(r"^# .+", text.splitlines()[0]), name
 
 
-def test_backticked_repo_paths_exist_and_e2_e3_paths_are_marked():
+def test_backticked_repo_paths_exist_and_missing_e2_e3_paths_are_marked():
+    """A path that exists must resolve. A path that is still missing must be marked as an E2 or E3 deliverable."""
     total = 0
     for name in NEW:
         for tok, line in _backtick_paths(name):
             total += 1
+            if (paths.REPO_ROOT / tok.rstrip("/")).exists():
+                continue
             if tok.startswith("application/"):
                 assert "E2 deliverable" in line, (name, tok)
             elif tok.startswith("security/"):
                 assert "E3 deliverable" in line, (name, tok)
             else:
-                assert (paths.REPO_ROOT / tok.rstrip("/")).exists(), (name, tok)
+                raise AssertionError((name, tok))
     assert total > 20
 
 

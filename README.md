@@ -6,7 +6,7 @@ ChronosML is a demonstration platform that combines DevOps, MLOps, DevSecOps/Sec
 
 This is a demo only. It uses a public credit-card dataset and simulated data. It involves no real banking systems, payments or personal data, and it is not a production or certified system.
 
-The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). Several Engineer 2 and Engineer 3 deliverables are not in the repository yet and are replaced by Engineer 1 stubs (see [Stub status](#stub-status)). Nothing in this repository records a real measurement: evidence stays a placeholder until an operator runs the demo.
+The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). Nothing in this repository records a real measurement: evidence stays a placeholder until an operator runs the demo.
 
 ## Architecture summary
 
@@ -14,7 +14,7 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 
 - [docs/architecture/deployment-view.md](docs/architecture/deployment-view.md): deployment view and minimum MVP infrastructure.
 - [docs/architecture/resource-review.md](docs/architecture/resource-review.md): resource requests and limits review.
-- [docs/decisions/README.md](docs/decisions/README.md): architecture decision records (ADRs, all still Proposed).
+- [docs/decisions/README.md](docs/decisions/README.md): architecture decision records (ADRs; all Proposed except ADR-0002 and ADR-0010).
 - [docs/runbooks/README.md](docs/runbooks/README.md): runbook index (deploy, inspect, scale, rollback, recover and more).
 - [docs/evidence/README.md](docs/evidence/README.md): evidence pack conventions and empty templates for scenarios 1 to 3, load test and chaos.
 - [docs/handover.md](docs/handover.md): handover checklist, sprint exit milestones S1 to S6 and open items.
@@ -55,11 +55,19 @@ Each folder has one accountable owner (Engineer 1: Platform / DevOps, Engineer 2
    cp .env.example .env
    ```
 
-2. Start the infrastructure services and wait until they are healthy:
+2. Prepare the real stack once (the data is SYNTHETIC). `init` generates `data/creditcard.csv` when it is missing and seeds a model artifact into the Docker volume `chronosml_models`. Add `-DryRun` to print the commands only:
+
+   ```powershell
+   .\infrastructure\scripts\compose.ps1 -Action init
+   ```
+
+   Then start the services and wait until they are healthy:
 
    ```bash
    docker compose up -d --wait
    ```
+
+   PowerShell helper for the same start: `.\infrastructure\scripts\compose.ps1 -Action up`. Without `init`, `inference-api` fails fast because it has no model and the producer has no dataset. Details: [docs/runbooks/local-compose.md](docs/runbooks/local-compose.md).
 
 3. Check the status:
 
@@ -77,7 +85,7 @@ Grafana is then available at http://localhost:3000 (the admin password is `GRAFA
 
 ### Quick start with stubs
 
-The Engineer 2 code (`application/`, `data/`) is not in the repository yet. Run the stack with the Engineer 1 stubs of `infrastructure/stubs/` instead:
+To test the platform alone (no dataset, no model artifact), run the stack with the Engineer 1 stubs of `infrastructure/stubs/` instead of the real services. No `init` is needed:
 
 ```bash
 docker compose -f docker-compose.yml -f infrastructure/stubs/compose.stubs.yml up -d --wait
@@ -89,7 +97,7 @@ PowerShell helper (add `-Ui` for Grafana):
 .\infrastructure\scripts\compose.ps1 -Action up -Stubs -Ui
 ```
 
-Without the stubs, `docker compose up -d --wait` needs the Engineer 2 deliverables (see the stub table below). Details: [docs/runbooks/local-compose.md](docs/runbooks/local-compose.md).
+Without the stubs, `docker compose up -d --wait` starts the real services and needs `init` first (step 2 above). Details: [docs/runbooks/local-compose.md](docs/runbooks/local-compose.md).
 
 ## Kind and GitOps quick start
 
@@ -135,13 +143,13 @@ docker compose down -v
 | `README.md` | Engineer 1 | Setup instructions (repository root) |
 | `tests/` | Shared | Automated tests |
 | `docs/` | Shared | Contract, decisions, architecture, conventions |
-| `application/` | Engineer 2 | Producer, inference API |
-| `data/` | Engineer 2 | Datasets and data versioning |
-| `models/` | Engineer 2 | Model artifacts |
-| `mlops/` | Engineer 2 | MLflow, drift, retraining, forecast |
-| `security/` | Engineer 3 | Security policies and checks |
+| `application/` | Engineer 2 | Producer, inference API, forecaster, schemas, database schema, performance scripts |
+| `data/` | Engineer 2 | Synthetic dataset generator, preparation, data versioning |
+| `models/` | Engineer 2 | Training, artifact format, export, evaluation report |
+| `mlops/` | Engineer 2 | MLflow, drift, retraining flows, promotion, scenario 2 and 3 demo scripts |
+| `security/` | Engineer 3 | Security policies, gates, signing, scenario 1 and final audit |
 
-Some folders appear in later sprints.
+The Engineer 2 and 3 folders have their own README (links in the next section).
 
 ## Contracts and decisions
 
@@ -150,20 +158,30 @@ Some folders appear in later sprints.
 - [docs/runbooks/local-compose.md](docs/runbooks/local-compose.md): local Compose runbook (start, status, reset, troubleshooting) and the helper script `infrastructure/scripts/compose.ps1`.
 - [docs/architecture/deployment-view.md](docs/architecture/deployment-view.md): deployment view and minimum MVP infrastructure.
 
+## Components of the real stack
+
+The Engineer 2 and Engineer 3 deliverables are in the repository. Each folder has a README with its usage. All data is SYNTHETIC and every number is computed by code during a real run (nothing is committed as a result).
+
+- [application/README.md](application/README.md): producer, inference API (XGBoost), forecaster, schemas, `init.sql`, performance scripts in `application/perf/`.
+- [data/README.md](data/README.md): synthetic dataset generator, preparation and versioning ([DATASET.md](data/DATASET.md)).
+- [models/README.md](models/README.md): training, artifact format, export and the evaluation report in `models/evaluation/`.
+- [mlops/README.md](mlops/README.md): MLflow, DVC, drift detection, Prefect retraining flows, promotion criteria and the demo scripts in `mlops/demo/` (scenarios 2 and 3).
+- [security/README.md](security/README.md): threat model, Semgrep, Trivy, Cleanlab, ModelScan, Cosign, promotion policy, the scenario 1 script in `security/scenarios/` and the final audit in `security/audit/`.
+
 ## Stub status
 
-These Engineer 1 stubs stand in for Engineer 2 and 3 deliverables. They contain no real ML or security logic. Each is replaced when the real component is delivered ([infrastructure/stubs/README.md](infrastructure/stubs/README.md)).
+The real producer, inference API and forecaster are delivered and built by `docker-compose.yml` from `application/`. The Engineer 1 stubs in `infrastructure/stubs/` stay in the repository for the platform tests only (stub stack, Kubernetes and CI checks, forecast fallback tests). They contain no real ML or security logic ([infrastructure/stubs/README.md](infrastructure/stubs/README.md)).
 
 | Deliverable | Owner | State in this repository |
 |---|---|---|
-| Producer (`application/producer`) | Engineer 2 | Stubbed by `infrastructure/stubs/producer/` |
-| Inference API with XGBoost model (`application/inference-api`) | Engineer 2 | Stubbed by `infrastructure/stubs/inference-api/` (fixed logistic model, version `stub-0`) |
-| Forecaster (`mlops/` forecast service) | Engineer 2 | Stubbed by `infrastructure/stubs/forecaster/` |
-| Database schema, dataset, model artifacts (`application/db/init.sql`, `data/`, `models/`) | Engineer 2 | Missing |
-| Drift detection, retraining, MLflow and Prefect flows (`mlops/`) | Engineer 2 | Missing (platform side only: MLflow and Prefect Helm chart) |
-| Security gates, data and model checks, signing policy (`security/`) | Engineer 3 | Missing (CI gate entrypoint convention: ADR-0013) |
+| Producer (`application/producer`) | Engineer 2 | Delivered. The stub `infrastructure/stubs/producer/` is kept for platform tests |
+| Inference API with XGBoost model (`application/inference-api`) | Engineer 2 | Delivered. The stub `infrastructure/stubs/inference-api/` (fixed logistic model, version `stub-0`) is kept for platform tests |
+| Forecaster (`application/forecaster`) | Engineer 2 | Delivered (ARIMA with baseline fallback). The stub `infrastructure/stubs/forecaster/` is kept because only it can publish stale, NaN, negative or missing signals on demand |
+| Database schema, dataset, model artifacts (`application/db/init.sql`, `data/`, `models/`) | Engineer 2 | Delivered (the dataset and model artifact are generated locally by `compose.ps1 -Action init`, not committed) |
+| Drift detection, retraining, MLflow and Prefect flows (`mlops/`) | Engineer 2 | Delivered, with the scenario 2 and 3 scripts in `mlops/demo/` |
+| Security gates, data and model checks, signing policy (`security/`) | Engineer 3 | Delivered, with the scenario 1 script in `security/scenarios/` and the final audit in `security/audit/` (CI gate entrypoint convention: ADR-0013) |
 
-The full status is in [docs/handover.md](docs/handover.md).
+Delivered means the code exists and its automated tests pass. A real run on Kind, GitHub Actions, load and scaling is still a manual step. The full status is in [docs/handover.md](docs/handover.md).
 
 ## Running tests
 
