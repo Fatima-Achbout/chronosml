@@ -22,7 +22,7 @@ PINNED_IMAGES = {
     "minio": "pgsty/minio:RELEASE.2026-08-04T00-00-00Z",
     "mc": "pgsty/mc:RELEASE.2026-11-12T00-00-00Z",
     "semgrep": "semgrep/semgrep:1.95.0",
-    "trivy": "aquasec/trivy:0.57.1",
+    "trivy": "aquasec/trivy:0.77.0",
     "cosign": "gcr.io/projectsigstore/cosign:v2.4.1",
     "registry": "registry:2.8.3",
 }

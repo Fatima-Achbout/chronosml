@@ -178,9 +178,9 @@ jobs:
           owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           echo "ref=ghcr.io/${owner}/chronosml-${{ matrix.service }}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Install trivy (version of PINNED_IMAGES trivy)
-        uses: aquasecurity/setup-trivy@v0.2.2
+        uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          version: v0.57.1
+          version: v0.77.0
       - name: Trivy gate
         run: bash infrastructure/ci/run-gate.sh trivy "${{ steps.image.outputs.ref }}"
       - name: Upload trivy report

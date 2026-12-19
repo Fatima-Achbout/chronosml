@@ -1,9 +1,9 @@
 # Image used by the T-061 tests to run the Trivy gate (security/ci/trivy.sh).
-# The base image is the one pinned in tests/_lib/tools.py PINNED_IMAGES['trivy'] (Alpine 3.20).
-FROM aquasec/trivy:0.57.1
+# The base image is the one pinned in tests/_lib/tools.py PINNED_IMAGES['trivy'] (Alpine 3.24).
+FROM aquasec/trivy:0.77.0
 
 # trivy.sh needs bash (the base image only has busybox sh).
-RUN apk add --no-cache bash=5.2.26-r0
+RUN apk add --no-cache bash=5.3.9-r1
 
 # Writable cache and HOME for the non-root user. The tests mount the named Docker volume
 # chronosml-test-trivy-cache on /cache so the vulnerability database is downloaded once.
