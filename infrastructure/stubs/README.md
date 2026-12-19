@@ -2,7 +2,7 @@
 
 STUB - replace with Engineer 2/3 deliverable (CONTRACT.md section 10).
 
-**Status (T-058):** the real `application/producer` and `application/inference-api` now exist and are built by `docker-compose.yml`. Their stubs are **kept** for platform tests (`compose.stubs.yml`, `tests/e2e/test_t013_compose_mvp.py`, Kubernetes and CI checks that need no model or dataset). The real path is covered by `tests/e2e/test_t058_real_mvp.py` (`tests/e2e/compose.real.yml`). The **forecaster stub is still required** until the real forecaster arrives in T-082; the real-stack test builds it from `infrastructure/stubs/forecaster`.
+**Status (T-058):** the real `application/producer` and `application/inference-api` now exist and are built by `docker-compose.yml`. Their stubs are **kept** for platform tests (`compose.stubs.yml`, `tests/e2e/test_t013_compose_mvp.py`, Kubernetes and CI checks that need no model or dataset). The real path is covered by `tests/e2e/test_t058_real_mvp.py` (`tests/e2e/compose.real.yml`). **Status (T-082):** the real forecaster `application/forecaster` now exists (ARIMA with a baseline fallback, built by `docker-compose.yml`) and `tests/e2e/compose.real.yml` no longer overrides it. The **forecaster stub stays** for the platform fallback tests (`tests/e2e/test_t035_forecast_fallback.py`, `tests/stubs/test_t033_forecaster_stub.py`), because only the stub can publish stale, NaN, negative or missing signals on demand.
 
 These stand-ins let the platform (Compose, Kubernetes, CI) be integrated before Engineers 2 and 3 deliver the real components. They honour `docs/CONTRACT.md` but contain **no real ML** and no production logic. **Each stub must be removed when its real counterpart is delivered.**
 

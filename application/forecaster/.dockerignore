@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.git
+.env
+*.md
+Dockerfile
+.dockerignore
+backtest.py
+tests/
