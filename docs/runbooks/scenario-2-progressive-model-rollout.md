@@ -133,11 +133,11 @@ The new version reaches 100 percent through the canary steps, the analysis `chro
 
    ```bash
    curl -s "http://127.0.0.1:8428/api/v1/query" \
-     --data-urlencode 'query=sum(increase(chronosml_http_requests_total{app="inference-api",status=~"5.."}[15m]))' \
+     --data-urlencode 'query=sum(increase(chronosml_http_requests_total{service="inference-api",status=~"5.."}[15m]))' \
      --data-urlencode 'time=<END_TIME_UTC>'
    ```
 
-   Set the range (`15m` above) to cover the window from the start to the end of the rollout. An empty result means no 5xx series exists in the window. Together with `availability.log` (no code other than 200 while ready) this is the evidence for "zero 5xx".
+   Set the range (`15m` above) to cover the window from the start to the end of the rollout. An empty result means no 5xx series exists in the window. Check first that the same query without the `status` selector returns a value, otherwise the selector itself matches nothing. Together with `availability.log` (no code other than 200 while ready) this is the evidence for "zero 5xx".
 
 ## Verification
 

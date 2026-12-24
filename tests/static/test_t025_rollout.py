@@ -111,12 +111,25 @@ def test_analysis_template_provider_and_metrics():
     assert err["successCondition"] == "result[0] < 0.01"
     assert err["failureLimit"] == 1
     q = err["provider"]["prometheus"]["query"]
-    assert 'status=~"5.."' in q and 'app="inference-api"' in q and "[2m]" in q
+    assert 'status=~"5.."' in q and "[2m]" in q
+    # Both sides fall back to 0: an empty vector would end the analysis in Error and abort the canary.
+    assert q.count("or vector(0)") == 2
     p99 = metrics["p99-latency"]
     assert "successCondition" not in p99 and "failureCondition" not in p99
     q99 = p99["provider"]["prometheus"]["query"]
     assert "histogram_quantile(0.99," in q99 and "[2m]" in q99
     assert "rate(chronosml_http_request_duration_seconds_bucket" in q99
+
+
+def test_analysis_selectors_use_labels_that_the_scrape_job_writes():
+    scrape = (REPO_ROOT / "observability" / "victoriametrics" / "scrape-k8s.yml").read_text(encoding="utf-8")
+    written = set(re.findall(r"target_label: ([a-z][a-z_]*)", scrape)) | {"path", "status", "method", "le"}
+    for m in only("inference-api", "AnalysisTemplate")["spec"]["metrics"]:
+        query = m["provider"]["prometheus"]["query"]
+        for selector in re.findall(r"\{([^}]*)\}", query):
+            labels = set(re.findall(r"([a-z_]+)=~?", selector))
+            assert labels <= written, (m["name"], labels - written)
+            assert 'service="inference-api"' in selector and 'path="/predict"' in selector
 
 
 def test_analysis_queries_use_only_contract_metrics():
