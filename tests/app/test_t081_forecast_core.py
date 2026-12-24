@@ -239,6 +239,15 @@ def test_projection_never_lowers_the_model_forecast():
     assert res.value == 900.0 and res.reason == ""
 
 
+def test_a_predicted_fall_waits_for_the_real_fall():
+    class Low(_Flat):
+        def forecast(self, *a, **k):
+            return 0.0
+
+    res = models.select([240.0] * 80 + [120.0, 60.0], arima=Low())
+    assert res.value == 60.0 and "current rate" in res.reason
+
+
 def test_default_order_follows_a_trend():
     # d=1 without a constant returns to the current rate: no early warning (ADR-0004).
     assert models.ArimaForecaster().order[1] == 2

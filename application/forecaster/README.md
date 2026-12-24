@@ -52,7 +52,7 @@ docker run --rm --read-only --tmpfs /tmp -p 127.0.0.1:8002:8002 \
 | File | Content |
 |---|---|
 | `chronos_forecaster/series.py` | `fetch_series` queries VictoriaMetrics `/api/v1/query_range` at `VM_URL` with httpx; `parse_matrix` drops NaN/Inf and sorts; `to_grid` fills gaps by linear interpolation. |
-| `chronos_forecaster/models.py` | `BaselineForecaster` (numpy: last value plus linear trend over the last 20 points, clipped at 0), `ArimaForecaster` (statsmodels imported lazily, order `(0,2,1)` by default), `rising_trend()` (linear projection after three clear increases), `select()`. |
+| `chronos_forecaster/models.py` | `BaselineForecaster` (numpy: last value plus linear trend over the last 20 points, clipped at 0), `ArimaForecaster` (statsmodels imported lazily, order `(0,2,1)` by default), `rising_trend()` (linear projection after three clear increases), `select()` (never below the current rate). |
 | `chronos_forecaster/service.py` | `Refresher` (one refresh with injected fetch, forecast and clock) and `run_loop`. |
 | `chronos_forecaster/metrics.py` | `ForecastState` and the text exposition. |
 | `chronos_forecaster/app.py`, `__main__.py`, `config.py` | HTTP side, entry point, environment. |

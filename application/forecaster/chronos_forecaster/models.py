@@ -121,10 +121,16 @@ class ForecastResult:
 
 
 def _with_trend(arr, value, name, reason, step_seconds, horizon_seconds):
+    def note(text):
+        return "; ".join(r for r in (reason, text) if r)
+
     trend = rising_trend(arr, step_seconds, horizon_seconds)
-    if trend is None or trend <= value:
-        return ForecastResult(value, name, reason)
-    return ForecastResult(trend, name, "; ".join(r for r in (reason, "raised to the rising trend") if r))
+    if trend is not None and trend > value:
+        return ForecastResult(trend, name, note("raised to the rising trend"))
+    current = _finalize(arr[-1])
+    if value < current:
+        return ForecastResult(current, name, note("kept at the current rate"))
+    return ForecastResult(value, name, reason)
 
 
 def select(values, step_seconds=DEFAULT_STEP_SECONDS, horizon_seconds=HORIZON_SECONDS,
@@ -133,8 +139,10 @@ def select(values, step_seconds=DEFAULT_STEP_SECONDS, horizon_seconds=HORIZON_SE
 
     Otherwise the baseline. A clearly rising demand raises the forecast to its linear projection
     (`rising_trend`): too many pods for a few minutes cost less than a late scale-up; the
-    maximum number of replicas bounds the excess. The value is never negative or NaN; ForecastError is raised when
-    even the baseline has no usable data (the caller must then not publish).
+    maximum number of replicas bounds the excess. For the same reason a predicted fall is not
+    published: the value stays at the current rate until the demand really falls.
+    It is never negative or NaN; ForecastError is raised when even the baseline has no usable
+    data (the caller must then not publish).
     """
     arr = clean_values(values)
     baseline = baseline or BaselineForecaster()
