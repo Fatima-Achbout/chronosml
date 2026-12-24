@@ -22,7 +22,7 @@ mlflow:
   enabled: true
   image:
     repository: ghcr.io/fatima-achbout/chronosml-mlflow
-    tag: 'd8303c1'
+    tag: 'ba1e30b'
 
 prefect:
   enabled: true
