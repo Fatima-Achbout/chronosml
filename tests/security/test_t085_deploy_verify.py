@@ -166,9 +166,17 @@ def test_keda_bounds_in_values_are_enforced(tmp_path):
     assert _run_main(["--values-dir", str(good)], _fake_resolver, _fake_verifier_ok)[0] == 0
 
 
-def test_committed_values_are_blocked_until_a_real_release_exists():
-    """The MLflow values keep the CI placeholder tag 0000000 until the first release that builds it."""
+def test_committed_values_pass_and_a_placeholder_tag_is_blocked(tmp_path):
+    """The CI wrote a real tag in every values file; one image back on the placeholder 0000000 blocks the release."""
     code, out = _run_main(["--env", "local"], _fake_resolver, _fake_verifier_ok)
+    assert code == 0, out
+    values = tmp_path / "values"
+    shutil.copytree(REPO_ROOT / "gitops" / "envs" / "local", values)
+    mlops = values / "values-mlops.yaml"
+    text, count = re.subn(r"tag: '[0-9a-f]{7}'", "tag: '0000000'", mlops.read_text(encoding="utf-8"))
+    assert count == 1
+    mlops.write_text(text, encoding="utf-8")
+    code, out = _run_main(["--values-dir", str(values)], _fake_resolver, _fake_verifier_ok)
     assert code == 1, out
     assert "placeholder" in out.lower()
     assert "literal secret" not in out and "keda." not in out

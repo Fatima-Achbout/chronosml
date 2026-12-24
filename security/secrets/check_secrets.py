@@ -10,6 +10,8 @@ Repository checks (rule ids in the report):
   aws-key-id       AWS access key id pattern
   high-entropy     high-entropy literal assigned to a secret-named key
   k8s-secret       Kubernetes kind Secret with data/stringData (SealedSecret is allowed)
+Values that have the kubeseal ciphertext format, inside encryptedData of a SealedSecret under
+gitops/secrets/, are not reported. Everything else in these files is scanned like any other file.
   env-file         tracked .env file other than .env.example
   contract-value   value of a CONTRACT secret variable that differs from the .env.example
                    placeholder, in Compose files, Helm charts, gitops and Dockerfiles
@@ -23,6 +25,8 @@ Exit codes: 0 clean, 1 at least one finding, 2 error (unreadable root, no docker
 The report names the file, line, rule and key. It never prints a secret value.
 """
 import argparse
+import base64
+import binascii
 import math
 import os
 import re
@@ -53,6 +57,10 @@ KIND_SECRET_RE = re.compile(r"^kind:\s*Secret\s*(?:#.*)?$", re.MULTILINE)
 DATA_RE = re.compile(r"^(?:data|stringData):[ \t]*(?:\n[ \t]+\S|\{[ \t]*[^\s}])", re.MULTILINE)
 JSON_KIND_SECRET_RE = re.compile(r'"kind"\s*:\s*"Secret"')
 JSON_DATA_RE = re.compile(r'"(?:data|stringData)"\s*:\s*\{\s*"')
+
+SEALED_FILE_RE = re.compile(r"^gitops/secrets/[^/]+/[^/]+\.sealed\.ya?ml$")
+KIND_RE = re.compile(r"^kind:\s*(\S+)", re.MULTILINE)
+SEALED_ENTRY_RE = re.compile(r"^(\s+[A-Za-z0-9_.-]+:\s+)([A-Za-z0-9+/]+={0,2})\s*$")
 
 ENTROPY_MIN = 3.5
 LENGTH_MIN = 20
@@ -124,6 +132,36 @@ def read_placeholders(root):
 def is_reference(value):
     """True for values resolved elsewhere: interpolation, Helm templates, empty."""
     return value == "" or value.startswith(("$", "{{", "<", "%", "@"))
+
+
+def is_sealed_ciphertext(value):
+    """kubeseal format: 2-byte length of the RSA block (2048 or 4096 bit key), RSA block, AES-GCM data with its tag."""
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    size = int.from_bytes(raw[:2], "big")
+    return size in (256, 512) and len(raw) >= 2 + size + 16
+
+
+def mask_sealed_values(rel, text):
+    """Text of a SealedSecret file without its ciphertext; line numbers are kept. Other files are unchanged."""
+    kinds = KIND_RE.findall(text)
+    if not SEALED_FILE_RE.match(rel) or not kinds or set(kinds) != {"SealedSecret"}:
+        return text
+    out, block = [], None
+    for line in text.split("\n"):
+        indent = len(line) - len(line.lstrip())
+        if block is not None and line.strip() and indent <= block:
+            block = None
+        if block is not None:
+            entry = SEALED_ENTRY_RE.match(line)
+            if entry and is_sealed_ciphertext(entry.group(2)):
+                line = entry.group(1)
+        elif line.strip() == "encryptedData:":
+            block = indent
+        out.append(line)
+    return "\n".join(out)
 
 
 def git_files(root):
@@ -305,6 +343,7 @@ def scan_repository(root):
         text = read_text(root, rel)
         if text is None:
             continue
+        text = mask_sealed_values(rel, text)
         lines = text.splitlines()
         findings.extend(check_patterns(rel, lines))
         findings.extend(check_k8s_secret(rel, text))

@@ -17,7 +17,7 @@ The files are the output of `git ls-files`. When the root is not the top of a gi
 | `private-key` | A private key block in any text file. |
 | `aws-key-id` | An AWS access key id pattern. |
 | `high-entropy` | A literal of at least 20 characters, with letters and digits and a Shannon entropy of at least 3.5 bits per character, assigned to a key whose name contains secret, password, token, api key, access key or private key. References (`${...}`, `{{...}}`, `$(...)`), URLs, absolute paths, code expressions and phrase-like sentinel values are not literals. |
-| `k8s-secret` | A Kubernetes `Secret` with `data` or `stringData` (YAML, templates, JSON). A `SealedSecret` is allowed. |
+| `k8s-secret` | A Kubernetes `Secret` with `data` or `stringData` (YAML, templates, JSON). A `SealedSecret` is allowed: its values in `encryptedData` are skipped only when they have the kubeseal ciphertext format. |
 | `env-file` | A tracked `.env` file other than `.env.example`. |
 | `contract-value` | A value of `POSTGRES_USER`, `POSTGRES_PASSWORD`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` or `GRAFANA_ADMIN_PASSWORD` that differs from the `.env.example` placeholder, in Compose files (`*compose*.yml`), `infrastructure/helm/`, `gitops/` and Dockerfiles. Interpolations and Helm expressions are fine. A default inside `${VAR:-default}` is checked like a literal. |
 
