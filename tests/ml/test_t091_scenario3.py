@@ -301,7 +301,9 @@ def test_live_short_profile_writes_lead_times_checked_against_a_recomputation(tm
     base = models.BaselineForecaster()
     for f in doc["forecasts"]:
         assert f["model"] == "baseline", f
-        expected = base.forecast(values[: f["index"] + 1], doc["profile"]["step_seconds"])
+        history, step = values[: f["index"] + 1], doc["profile"]["step_seconds"]
+        # ADR-0004: raised to a rising trend, and never below the current rate
+        expected = max(base.forecast(history, step), models.rising_trend(history, step) or 0.0, history[-1])
         assert f["value"] == pytest.approx(expected, rel=1e-9, abs=1e-9)
 
     # the forecaster image path is used, not host code
