@@ -12,7 +12,7 @@ Les trois scénarios du cahier des charges ont été exécutés et enregistrés 
 - **Dérive.** Elle est détectée, un nouveau modèle est entraîné, contrôlé, signé, puis mis en production progressivement sans perdre de requête.
 - **Montée en charge.** Avec la prévision, le retard maximal passe de 7972 à 462 messages. L'avance obtenue est d'environ 80 secondes, loin des 5 minutes visées.
 
-Deux objectifs ne sont pas atteints : cette avance de 5 minutes, et les 20 ms lors d'un pic brutal de 500 requêtes par seconde sur un seul pod. Le déploiement depuis le dépôt GitHub reste à faire après la fusion.
+Deux objectifs ne sont pas atteints : cette avance de 5 minutes, et les 20 ms lors d'un pic brutal de 500 requêtes par seconde sur un seul pod. La plateforme se déploie depuis la branche `main` du dépôt GitHub.
 
 Les données et la charge sont simulées. Les chiffres décrivent un seul PC portable et ne sont pas des performances garanties.
 
@@ -104,7 +104,8 @@ Matériel : 24 processeurs logiques Intel, 15,7 Gio de RAM, dont 7,6 Gio pour Do
 | Essai | Résultat | Verdict |
 |---|---|---|
 | Bout en bout, Compose | 3076 événements publiés, 3076 décisions stockées, aucun perdu | [Réussi](evidence/runs/E2E-20261224-01/summary.md) |
-| Déploiement GitOps, Kind | 8 applications ArgoCD synchronisées et saines en 13 min | [Réussi](evidence/runs/E2E-20261224-02/summary.md) |
+| Déploiement GitOps depuis `main`, Kind | 10 applications ArgoCD synchronisées et saines en 19 min, cinq images signées par la CI | [Réussi](evidence/runs/E2E-20261224-03/summary.md) |
+| Déploiement GitOps depuis un clone local, Kind | 8 applications ArgoCD synchronisées et saines en 13 min | [Réussi](evidence/runs/E2E-20261224-02/summary.md) |
 | Scénario 1, données empoisonnées | Données refusées, modèle actif inchangé, alerte émise | [Compose](evidence/runs/SC1-20261224-01/summary.md) et [Kind](evidence/runs/SC1-20261224-02/summary.md) : réussi |
 | Scénario 2, dérive et réentraînement | Dérive détectée, nouveau modèle publié progressivement, sans requête perdue | [Compose](evidence/runs/SC2-20261224-01/summary.md) et [Kind](evidence/runs/SC2-20261224-03/summary.md) : réussi |
 | Scénario 3, autoscaling prédictif | Retard Kafka maximal de 462 messages, contre 7972 sans prévision | [Réussi](evidence/runs/SC3-20261224-08/summary.md), avec des limites (5.4) |
@@ -169,7 +170,7 @@ La commande `python security/audit/run_audit.py` a contrôlé tout le dépôt et
 | Dépendances et versions figées | Aucun problème |
 | Images producer, inference-api, forecaster, console et training | Aucune faille grave corrigeable |
 | Image runner (pipeline ML) | **78 failles graves ou critiques corrigeables** |
-| Secrets scellés | 7 fichiers à produire avec la clé du cluster final |
+| Secrets scellés | 7 fichiers manquants au moment de l'audit, produits depuis avec la clé du cluster |
 
 Dans l'image runner, 75 des 78 failles viennent du programme Cosign 2.4.1 et 3 de la bibliothèque Starlette. Cette image sert au réentraînement en local ; la CI ne la publie pas. La version 2.6.6 de Cosign garde 44 failles. La version 3.1.7 n'en a plus que 5, mais elle change le format des signatures : la migration demande de refaire les essais de signature. Elle reste ouverte, sans exception ajoutée pour masquer le résultat.
 
@@ -224,7 +225,7 @@ Les tests automatisés validaient les fichiers. L'exécution réelle a montré d
 | F-01 Flux de transactions | Atteint | 3076 événements publiés, 3076 décisions : [E2E-20261224-01](evidence/runs/E2E-20261224-01/summary.md) |
 | F-02 Inférence antifraude | Atteint | Même essai, et latence de `/predict` : [LOAD-20261224-01](evidence/runs/LOAD-20261224-01/summary.md) |
 | F-03 Journalisation | Atteint | Décisions dans PostgreSQL avec la version du modèle : [SC2-20261224-01](evidence/runs/SC2-20261224-01/summary.md) |
-| F-04 CI/CD et GitOps | Partiel | Les images viennent de GitHub Actions et ArgoCD déploie depuis Git : [E2E-20261224-02](evidence/runs/E2E-20261224-02/summary.md). ArgoCD lisait un clone local, car la branche n'est pas fusionnée. |
+| F-04 CI/CD et GitOps | Atteint | GitHub Actions publie des images signées et ArgoCD déploie depuis `main` : [E2E-20261224-03](evidence/runs/E2E-20261224-03/summary.md) |
 | F-05 Contrôles de sécurité | Atteint | Code, images, données et modèles contrôlés, artefacts signés : [SC1-20261224-02](evidence/runs/SC1-20261224-02/summary.md) et audit de sécurité (5.7) |
 | F-06 Surveillance ML | Atteint | Dérive mesurée et visible dans Grafana : [SC2-20261224-03](evidence/runs/SC2-20261224-03/summary.md) |
 | F-07 Réentraînement | Atteint | Déclenché par la dérive, évalué puis publié : même essai |
@@ -238,7 +239,7 @@ Les tests automatisés validaient les fichiers. L'exécution réelle a montré d
 |---|---|---|
 | NF-01 Performance, 20 ms | Partiel | Atteint à charge normale et pendant les montées en charge du scénario 3. Manqué lors d'un pic de 500 requêtes/s sur un seul réplica : [LOAD-20261224-02](evidence/runs/LOAD-20261224-02/summary.md) |
 | NF-02 Disponibilité | Atteint | Aucune requête en échec pendant les deux mises en production de la version 2. Le retour arrière en a perdu 3 sur 7201 ; la cause est corrigée (section 7). |
-| NF-03 Sécurité des secrets | Partiel | Aucun secret en clair dans Git. Les fichiers scellés restent à produire avec la clé du cluster final. |
+| NF-03 Sécurité des secrets | Atteint | Aucun secret en clair dans Git. 7 secrets chiffrés, déchiffrés par le cluster : même essai |
 | NF-04 Intégrité | Atteint | Modèle signé et vérifié avant promotion, version et empreinte exposées par l'API |
 | NF-05 Traçabilité | Atteint | Lignage données, code, modèle dans chaque preuve |
 | NF-06 Scalabilité | Atteint | 1 à 4 réplicas. Le quatrième ne consomme rien sur Kafka, qui n'a que 3 partitions. |
@@ -250,7 +251,7 @@ Les tests automatisés validaient les fichiers. L'exécution réelle a montré d
 | Critère | État |
 |---|---|
 | MVP de bout en bout | Atteint |
-| Déploiement Kubernetes reproductible | Atteint en local ; à refaire depuis `main` |
+| Déploiement Kubernetes reproductible | Atteint, depuis `main`, sur un cluster local |
 | Artefact non conforme bloqué, modèle actif conservé | Atteint |
 | Dérive détectée et réentraînement déclenché | Atteint |
 | Versions et métriques dans MLflow | Atteint |
@@ -267,7 +268,7 @@ Les tests automatisés validaient les fichiers. L'exécution réelle a montré d
 - **Haute disponibilité.** Redpanda, PostgreSQL et VictoriaMetrics ont un seul réplica. Le cluster n'empêche pas l'admission d'une image non signée : la vérification est faite avant, par le pipeline.
 - **Alertes.** Elles sont visibles dans vmalert et Grafana, mais aucun canal d'envoi (e-mail, messagerie) n'est branché.
 - **Image du pipeline ML.** Elle contient des failles connues, surtout dans Cosign 2.4.1 (section 5.7).
-- **GitOps.** Le déploiement depuis le dépôt GitHub et les secrets scellés avec la clé du cluster restent à faire après la fusion.
+- **Secrets.** Ils sont chiffrés pour un seul cluster. Un cluster recréé demande de les chiffrer à nouveau ([secrets.md](runbooks/secrets.md)).
 
 ## 10. Utilisation de l'IA
 
