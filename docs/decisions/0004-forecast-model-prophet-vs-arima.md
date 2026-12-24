@@ -26,7 +26,12 @@ project.txt section 9 leaves the forecast model and target metric to Engineer 2.
 
 E2 choice, recorded here as Proposed until the deciders accept it: ARIMA (statsmodels, default order (0,2,1), configurable) with a numpy baseline fallback (last value plus a linear trend over the last 20 points, clipped at 0). Prophet stays an option and would replace the model class only. The forecaster reads `sum(rate(chronosml_events_published_total[1m]))` from VictoriaMetrics (configurable, 2 h lookback, 30 s step) and forecasts 10 steps ahead (now + 5 min). `select()` uses ARIMA when there are at least 60 points, the fit converges and the result is finite; otherwise it uses the baseline. A negative or NaN value is never published. When the last three steps all rise by more than 5 percent, the forecast is raised to their linear projection.
 
-The first default order was (2,1,1). In the live run SC3-20261224-04 it published the current rate instead of the rate in 5 minutes: with one differencing and no constant, ARIMA has no trend to extrapolate. Mean lead time on simulated ramps from 50 to 250 events/s (rolling origins, three seeds, 3 percent noise), before the threshold of 200 events/s is crossed:
+The first default order was (2,1,1). In the live run SC3-20261224-04 it published the current rate instead of the rate in 5 minutes, for two reasons:
+
+- With one differencing and no constant, ARIMA has no trend to extrapolate.
+- By default VictoriaMetrics hides the newest 30 seconds of samples and repeats the last value, so every forecast started from a flat step (run SC3-20261224-05). The server now runs with `-search.latencyOffset=1s`.
+
+Mean lead time on simulated ramps from 50 to 250 events/s (rolling origins, three seeds, 3 percent noise), before the threshold of 200 events/s is crossed:
 
 | Ramp duration | (2,1,1) | (0,2,1) with the rising rule |
 |---|---|---|

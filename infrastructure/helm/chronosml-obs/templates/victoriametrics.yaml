@@ -94,6 +94,8 @@ spec:
             - -promscrape.config=/etc/victoriametrics/scrape-k8s.yml
             # A change of the ConfigMap in Git is applied without a restart.
             - -promscrape.configCheckInterval=1m
+            # The default hides the newest 30 s of samples and repeats the last value: the forecaster and KEDA would react late.
+            - -search.latencyOffset=1s
           ports:
             - name: http
               containerPort: 8428

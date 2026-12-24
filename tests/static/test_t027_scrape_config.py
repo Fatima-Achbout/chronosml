@@ -105,6 +105,7 @@ def test_compose_wiring():
     cmd = vm["command"]
     assert "-promscrape.config=/etc/victoriametrics/scrape-compose.yml" in cmd
     assert "-retentionPeriod=15d" in cmd
+    assert "-search.latencyOffset=1s" in cmd  # fresh samples for the forecaster and KEDA
     assert "-storageDataPath=/victoria-metrics-data" in cmd
     mounts = {v["target"]: v for v in vm["volumes"]}
     assert mounts["/victoria-metrics-data"]["source"] == "vm-data"

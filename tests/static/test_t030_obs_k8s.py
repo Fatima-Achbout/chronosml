@@ -230,6 +230,7 @@ def test_victoriametrics_statefulset_has_pvc_and_retention():
     sts = named("StatefulSet", "victoriametrics")
     container = sts["spec"]["template"]["spec"]["containers"][0]
     assert "-retentionPeriod=15d" in container["args"]
+    assert "-search.latencyOffset=1s" in container["args"]  # fresh samples for the forecaster and KEDA
     assert "-promscrape.config=/etc/victoriametrics/scrape-k8s.yml" in container["args"]
     (pvc,) = sts["spec"]["volumeClaimTemplates"]
     assert pvc["spec"]["accessModes"] == ["ReadWriteOnce"]

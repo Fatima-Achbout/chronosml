@@ -192,6 +192,8 @@ services:
       - -storageDataPath=/victoria-metrics-data
       - -httpListenAddr=:8428
       - -retentionPeriod=15d
+      # The default hides the newest 30 s of samples and repeats the last value: the forecaster and KEDA would react late.
+      - -search.latencyOffset=1s
       - -promscrape.config=/etc/victoriametrics/scrape-compose.yml
     ports:
       - "127.0.0.1:8428:8428"
