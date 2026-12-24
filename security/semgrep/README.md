@@ -29,7 +29,7 @@ Known limits: the rules are syntactic. `sql-string-building` does not follow a q
 
 - `tests/`: test code builds hostile inputs on purpose (pickle payloads, literal fake passwords) and is not shipped in images. Scanning it would produce blocking findings that describe the test, not the product.
 - `security/semgrep/`: the rule tests below contain deliberately bad code.
-- `.agent-loop/` and `reports/`: orchestrator and generated output, never shipped.
+- `.agent-loop/` and `reports/`: local working and generated output, never shipped.
 
 Everything else that exists (`application/`, `models/`, `mlops/`, `data/`, `security/`, `infrastructure/`, `gitops/`) is scanned.
 

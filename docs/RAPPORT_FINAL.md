@@ -274,7 +274,7 @@ Les tests automatisés validaient les fichiers. L'exécution réelle a montré d
 
 Le modèle de détection est un XGBoost et la prévision une ARIMA : aucune IA générative ne tourne dans la plateforme.
 
-Des assistants de code ont servi au développement. Le dépôt contient le script d'orchestration utilisé (`scripts/orchestrator.ps1`, avec Kiro et Claude). La phase finale (corrections, console web, essais du 24 décembre, preuves et rédaction de ce rapport) a été réalisée avec Claude Code. Les membres de l'équipe restent responsables du contenu et doivent pouvoir l'expliquer.
+Des assistants de code (Kiro et Claude, pilotés par un script d'orchestration) ont servi au développement. Ce script et ses consignes ne font pas partie de la livraison ; ils restent consultables dans l'historique Git. La phase finale (corrections, console web, essais du 24 décembre, preuves et rédaction de ce rapport) a été réalisée avec Claude Code. Les membres de l'équipe restent responsables du contenu et doivent pouvoir l'expliquer.
 
 ## 11. Rejouer la démonstration
 

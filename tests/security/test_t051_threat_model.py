@@ -1,5 +1,4 @@
 """T-051: threat model, policy, checklist and validation points (static checks)."""
-import json
 import re
 
 import pytest
@@ -42,9 +41,8 @@ def _table(text, first_header):
 
 
 def _task_ids():
-    data = json.loads((REPO_ROOT / "scripts" / "tasks.json").read_text(encoding="utf-8"))
-    tasks = data["tasks"] if isinstance(data, dict) else data
-    return {t["id"] for t in tasks}
+    """The project plan has the tasks T-001 to T-097."""
+    return {"T-%03d" % n for n in range(1, 98)}
 
 
 def _threats():
