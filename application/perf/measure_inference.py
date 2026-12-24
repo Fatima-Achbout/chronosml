@@ -169,13 +169,20 @@ async def run_load(base_url: str, schedule: Schedule, payloads: List[dict], time
     versions: Dict[str, int] = {}
     lags: List[float] = []
     limits = httpx.Limits(max_connections=max_connections, max_keepalive_connections=max_connections)
+    # The httpx pool scans its whole queue at every response: with thousands of queued requests the generator
+    # spends all its CPU there and stops sending. The queue is kept here; the wait stays part of the latency.
+    slots = asyncio.Semaphore(max_connections)
     async with httpx.AsyncClient(limits=limits, timeout=timeout) as client:
 
         async def one(body: bytes, t0: float) -> None:
             start = time.perf_counter()
             status, error = 0, None
             try:
-                resp = await client.post(url, content=body, headers={"Content-Type": "application/json"})
+                await asyncio.wait_for(slots.acquire(), timeout)
+                try:
+                    resp = await client.post(url, content=body, headers={"Content-Type": "application/json"})
+                finally:
+                    slots.release()
                 status = resp.status_code
                 version = resp.headers.get("X-Model-Version")
                 if version is None and status == 200:
@@ -185,6 +192,8 @@ async def run_load(base_url: str, schedule: Schedule, payloads: List[dict], time
                         version = None
                 if version:
                     versions[version] = versions.get(version, 0) + 1
+            except asyncio.TimeoutError:
+                error = "PoolTimeout"  # no free connection within the timeout
             except httpx.HTTPError as exc:
                 error = type(exc).__name__
             end = time.perf_counter()
