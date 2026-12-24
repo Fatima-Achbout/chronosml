@@ -1,21 +1,24 @@
 <#
 .SYNOPSIS
-  ChronosML local Compose helper (init, start, status, logs, stop, reset).
+  ChronosML local Compose helper (init, train, start, status, logs, stop, reset).
 .DESCRIPTION
   Windows PowerShell 5.1 compatible. Runs from the repository root whatever the current directory.
   -DryRun prints the exact docker command lines and exits 0 without running them.
   reset deletes all data volumes, so it requires -Force.
   init prepares the REAL stack (no stubs): it generates the SYNTHETIC data/creditcard.csv when missing and copies -ModelDir
   (default tests/fixtures/model, a model artifact folder) into the Docker volume chronosml_models with a pinned image.
+  train does the same with a model trained on data/creditcard.csv (models/training/params.v2.yaml). The fixture model only
+  starts the stack: it learned from 200 rows, so use train before a demonstration. The artifact stays in reports/local-model.
 .EXAMPLE
   .\infrastructure\scripts\compose.ps1 -Action up -Stubs -Ui
   .\infrastructure\scripts\compose.ps1 -Action reset -Force -DryRun
   .\infrastructure\scripts\compose.ps1 -Action init -DryRun
+  .\infrastructure\scripts\compose.ps1 -Action train
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('init', 'up', 'status', 'logs', 'down', 'reset')]
+    [ValidateSet('init', 'train', 'up', 'status', 'logs', 'down', 'reset')]
     [string]$Action,
 
     [switch]$Stubs,
@@ -37,14 +40,16 @@ if ($Action -eq 'reset' -and -not $Force) {
     exit 1
 }
 
-# init: real stack preparation. It does not need .env and never touches compose files.
-if ($Action -eq 'init') {
+# init and train: real stack preparation. They do not need .env and never touch compose files.
+if ($Action -eq 'init' -or $Action -eq 'train') {
     # Pinned like PINNED_IMAGES['python'] in tests/_lib/tools.py.
     $seedImage = 'python:3.12-slim-bookworm'
     $volume = 'chronosml_models'
     $csv = Join-Path $RepoRoot 'data/creditcard.csv'
+    $work = Join-Path $RepoRoot 'reports/local-model'
+    if ($Action -eq 'train') { $ModelDir = 'reports/local-model/model' }
     $modelPath = if ([System.IO.Path]::IsPathRooted($ModelDir)) { $ModelDir } else { Join-Path $RepoRoot $ModelDir }
-    if (-not $DryRun -and -not (Test-Path -LiteralPath $modelPath -PathType Container)) {
+    if ($Action -eq 'init' -and -not $DryRun -and -not (Test-Path -LiteralPath $modelPath -PathType Container)) {
         Write-Host ('Error: model directory not found: ' + $ModelDir)
         exit 1
     }
@@ -56,6 +61,13 @@ if ($Action -eq 'init') {
     }
     else {
         $initCommands += , @('python', 'data/generate_dataset.py')
+    }
+    if ($Action -eq 'train') {
+        $trainImage = 'chronosml/training:dev'
+        $initCommands += , @('python', 'data/prepare.py', '--input', 'data/creditcard.csv', '--out-dir', 'reports/local-model', '--split-mode', 'time')
+        $initCommands += , @('docker', 'build', '-t', $trainImage, '-f', 'models/training/Dockerfile', 'models')
+        $initCommands += , @('docker', 'run', '--rm', '--network', 'none', '-e', 'CHRONOSML_DATASET_NAME', '-v', (($work -replace '\\', '/') + ':/work'), $trainImage,
+            '--train', '/work/train.csv', '--test', '/work/test.csv', '--out', '/work/model', '--params', '/app/params.v2.yaml', '--version', '1')
     }
     $initCommands += , @('docker', 'run', '--rm', '-v', ($volume + ':/models'), '-v', $mount, $seedImage, 'python', '-c', $seedPy)
     foreach ($c in $initCommands) {

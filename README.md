@@ -19,6 +19,12 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 - [docs/evidence/README.md](docs/evidence/README.md): evidence pack conventions, templates and the recorded runs of scenarios 1 to 3, load tests and chaos.
 - [docs/handover.md](docs/handover.md): handover checklist, sprint exit milestones S1 to S6 and open items.
 
+### Web console
+
+The [console](application/console/README.md) is the entry point of a demonstration: live scores and forecast, decision search, a form to test a transaction, model results and platform state. It is in French and English, and it only reads ([ADR-0021](docs/decisions/0021-web-console.md)).
+
+![Live page of the web console](docs/images/console-live.png)
+
 ### Dashboards
 
 Grafana dashboards are provisioned from `observability/`:
@@ -63,6 +69,12 @@ Each folder has one accountable owner (Engineer 1: Platform / DevOps, Engineer 2
    .\infrastructure\scripts\compose.ps1 -Action init
    ```
 
+   The seeded model learned from 200 rows only: it starts the stack, but its decisions are poor. For a demonstration, train a real one on `data/creditcard.csv` (about one minute after the image build):
+
+   ```powershell
+   .\infrastructure\scripts\compose.ps1 -Action train
+   ```
+
    Then start the services and wait until they are healthy:
 
    ```bash
@@ -77,13 +89,13 @@ Each folder has one accountable owner (Engineer 1: Platform / DevOps, Engineer 2
    docker compose ps
    ```
 
-4. Optional: start the UIs (Grafana, profile `ui`) for demos:
+4. Optional: start the web console and the other UIs (Grafana, MLflow, Prefect) for demos:
 
    ```bash
    docker compose --profile ui up -d
    ```
 
-Grafana is then available at http://localhost:3000 (the admin password is `GRAFANA_ADMIN_PASSWORD` from `.env`). All ports are bound to 127.0.0.1.
+The web console is then available at http://localhost:8080 (no login). Grafana is at http://localhost:3000 (the admin password is `GRAFANA_ADMIN_PASSWORD` from `.env`). All ports are bound to 127.0.0.1.
 
 ### Quick start with stubs
 
@@ -145,7 +157,7 @@ docker compose down -v
 | `README.md` | Engineer 1 | Setup instructions (repository root) |
 | `tests/` | Shared | Automated tests |
 | `docs/` | Shared | Contract, decisions, architecture, conventions |
-| `application/` | Engineer 2 | Producer, inference API, forecaster, schemas, database schema, performance scripts |
+| `application/` | Engineer 2 | Producer, inference API, forecaster, web console, schemas, database schema, performance scripts |
 | `data/` | Engineer 2 | Synthetic dataset generator, preparation, data versioning |
 | `models/` | Engineer 2 | Training, artifact format, export, evaluation report |
 | `mlops/` | Engineer 2 | MLflow, drift, retraining flows, promotion, scenario 2 and 3 demo scripts |

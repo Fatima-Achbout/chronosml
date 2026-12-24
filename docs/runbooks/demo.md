@@ -50,7 +50,7 @@ Preview any command without running it by adding `-DryRun`. Without `-Force` a r
 .\infrastructure\scripts\demo.ps1 -Target kind -Action urls
 ```
 
-Compose URLs (bound to 127.0.0.1): Grafana http://127.0.0.1:3000, MLflow http://127.0.0.1:5000, Prefect http://127.0.0.1:4200, MinIO console http://127.0.0.1:9001, vmalert http://127.0.0.1:8880. On Kind, run the printed `kubectl port-forward` commands, one terminal each. `status` runs `docker compose ps` (Compose) or `argocd app list` and `kubectl get rollout,scaledobject -A` (Kind).
+Compose URLs (bound to 127.0.0.1): web console http://127.0.0.1:8080, Grafana http://127.0.0.1:3000, MLflow http://127.0.0.1:5000, Prefect http://127.0.0.1:4200, MinIO console http://127.0.0.1:9001, vmalert http://127.0.0.1:8880. On Kind, run the printed `kubectl port-forward` commands, one terminal each. `status` runs `docker compose ps` (Compose) or `argocd app list` and `kubectl get rollout,scaledobject -A` (Kind).
 
 ### 2b. Scenario, audit and measurement actions
 

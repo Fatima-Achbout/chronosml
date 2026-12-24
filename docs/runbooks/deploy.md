@@ -23,7 +23,7 @@ Kind and ArgoCD path:
 - The Compose stack stopped (`docker compose down`) to free memory.
 - A real `.env` for sealing secrets (not `.env.example`).
 - The images published by a CI run on `main` (owner `fatima-achbout`, ADR-0008), including `chronosml-mlflow`.
-- The application images (producer, inference-api, forecaster) are built from `application/` and the CI gates come from `security/`. A real run on Kind still needs the images pushed to a registry that the cluster can pull from (ADR-0008). For a quick runnable demo use Compose.
+- The application images (producer, inference-api, forecaster, console) are built from `application/` and the CI gates come from `security/`. A real run on Kind still needs the images pushed to a registry that the cluster can pull from (ADR-0008). For a quick runnable demo use Compose.
 
 ## Steps
 
@@ -81,7 +81,7 @@ Details and troubleshooting: [local-compose.md](local-compose.md).
    kubectl apply -n argocd -f gitops/argocd/project.yaml -f gitops/argocd/root.yaml
    ```
 
-4. Let ArgoCD sync the applications defined under `gitops/argocd/apps/`: `chronosml-data`, `chronosml-secrets`, `chronosml-obs`, `chronosml-obs-config`, `chronosml-mlops`, `chronosml-producer`, `chronosml-inference-api` and `chronosml-forecaster`.
+4. Let ArgoCD sync the applications defined under `gitops/argocd/apps/`: `chronosml-data`, `chronosml-secrets`, `chronosml-obs`, `chronosml-obs-config`, `chronosml-mlops`, `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster` and `chronosml-console`.
 5. Upload the dataset that the producer replays. Its pod waits in `Init` until this is done:
 
    ```powershell

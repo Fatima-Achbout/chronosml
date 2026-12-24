@@ -13,6 +13,10 @@ Check that ChronosML is healthy and find out what it is doing: health and readin
 
 ## Steps
 
+### 0. Web console
+
+The [web console](../../application/console/README.md) shows the state of the services, the current alerts with the action to take, and every decision. Compose: `docker compose --profile ui up -d`, then open http://localhost:8080. Kind: `kubectl port-forward -n chronosml-app svc/console 8080:8080`. The next steps give the same information, and more, on the command line.
+
 ### 1. Health and readiness
 
 `/health` answers when the process is alive. `/ready` answers 200 only when the model is loaded and PostgreSQL and Redpanda are reachable, otherwise 503 (CONTRACT section 2).

@@ -21,7 +21,7 @@ Plain Compose:
 docker compose up -d --wait
 ```
 
-With the UIs (Grafana, MLflow, Prefect):
+With the UIs (web console on http://localhost:8080, Grafana, MLflow, Prefect):
 
 ```bash
 docker compose --profile ui up -d --wait
@@ -39,6 +39,8 @@ The real producer and inference API are built from `application/`. Two inputs ar
 .\infrastructure\scripts\compose.ps1 -Action init
 .\infrastructure\scripts\compose.ps1 -Action up
 ```
+
+`train` replaces `init` before a demonstration: it splits `data/creditcard.csv`, trains with `params.v2.yaml` in the training image, puts the artifact in `reports/local-model/` and copies it to the same volume. Restart `inference-api` afterwards if the stack is running: `docker compose restart inference-api`.
 
 `init` copies `tests/fixtures/model` (a tiny model trained on synthetic data, for demos and tests) by default. Pass `-ModelDir <folder>` to seed another artifact folder, for example the output of `models/training/train.py`. Seeding again overwrites the three files. `docker compose down -v` and `-Action reset -Force` delete the volume, so run `init` again afterwards. Docker may warn that the volume was not created by Compose; this is harmless.
 

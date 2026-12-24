@@ -43,6 +43,7 @@ On a pull request the jobs 1 to 8 run, but images are built without pushing, so 
 | Producer image | `ghcr.io/<owner>/chronosml-producer` | Git short SHA (first 7 characters of the commit) |
 | Inference API image | `ghcr.io/<owner>/chronosml-inference-api` | Git short SHA |
 | Forecaster image | `ghcr.io/<owner>/chronosml-forecaster` | Git short SHA |
+| Web console image | `ghcr.io/<owner>/chronosml-console` | Git short SHA |
 | MLflow server image | `ghcr.io/<owner>/chronosml-mlflow` | Git short SHA |
 | Model artifact | `model.json` (MLflow model `chronosml-fraud`) | MLflow integer version, alias `champion` |
 
@@ -55,7 +56,7 @@ On a pull request the jobs 1 to 8 run, but images are built without pushing, so 
 
 The signed artifacts are:
 
-1. The three service images and the MLflow server image, signed by digest: `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster`, `chronosml-mlflow`.
+1. The four service images and the MLflow server image, signed by digest: `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster`, `chronosml-console`, `chronosml-mlflow`.
 2. The model artifact `model.json`, with the signature stored next to it as `model.json.sig` (CONTRACT section 7).
 
 Nothing else is signed. Companion files such as `model.json.sha256` and `metadata.json` are not signed.
@@ -152,7 +153,7 @@ To check a blocked release, confirm that `argocd app history chronosml-inference
 
 The repository paths below belong to Engineer 2 or Engineer 3. They may be missing at the time of reading. This runbook depends on them and does not create them.
 
-- E2: `application/producer/Dockerfile`, `application/inference-api/Dockerfile`, `application/forecaster/Dockerfile` (the `build` job fails closed without them).
+- E2: `application/producer/Dockerfile`, `application/inference-api/Dockerfile`, `application/forecaster/Dockerfile`, `application/console/Dockerfile` (the `build` job fails closed without them).
 - E3: `security/ci/semgrep.sh`, `security/ci/trivy.sh`, `security/cleanlab_check.py`, `security/ci/modelscan.sh`, `security/ci/cosign-sign.sh`, `security/ci/verify.sh` (ADR-0013).
 
 ## Manual evidence steps
