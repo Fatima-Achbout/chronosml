@@ -239,8 +239,8 @@ def test_values_file():
 
 def test_mlflow_image_from_repository_and_tag():
     image = container("mlflow")["image"]
-    assert image == "ghcr.io/fatima-achbout/chronosml-mlflow:0000000"
-    assert not image.endswith(":latest")
+    # The CI deploy job replaces the tag after every merge.
+    assert re.fullmatch(r"ghcr\.io/fatima-achbout/chronosml-mlflow:[0-9a-f]{7}", image), image
 
 
 @pytest.mark.parametrize("tag", ["", "latest", "LATEST"])
