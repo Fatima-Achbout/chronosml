@@ -94,17 +94,23 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [producer, inference-api, forecaster]
+        service: [producer, inference-api, forecaster, mlflow]
     env:
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check the service Dockerfile exists
+      - name: Locate the build context and check its Dockerfile exists
+        id: context
         run: |
-          if [ ! -f "application/${{ matrix.service }}/Dockerfile" ]; then
-            echo "::error::application/${{ matrix.service }}/Dockerfile is missing. It is an Engineer 2 deliverable (CONTRACT section 10). Failing closed."
+          case "${{ matrix.service }}" in
+            mlflow) context="infrastructure/images/mlflow" ;;
+            *) context="application/${{ matrix.service }}" ;;
+          esac
+          if [ ! -f "${context}/Dockerfile" ]; then
+            echo "::error::${context}/Dockerfile is missing (CONTRACT section 10). Failing closed."
             exit 1
           fi
+          echo "dir=${context}" >> "$GITHUB_OUTPUT"
       - name: Compute image name
         id: meta
         run: |
@@ -114,8 +120,8 @@ jobs:
       - name: Build image to a tarball for the scan
         uses: docker/build-push-action@v6
         with:
-          context: application/${{ matrix.service }}
-          file: application/${{ matrix.service }}/Dockerfile
+          context: ${{ steps.context.outputs.dir }}
+          file: ${{ steps.context.outputs.dir }}/Dockerfile
           push: false
           tags: ${{ steps.meta.outputs.image }}
           outputs: type=docker,dest=${{ runner.temp }}/image-${{ matrix.service }}.tar
@@ -137,8 +143,8 @@ jobs:
         if: env.PUSH_IMAGE == 'true'
         uses: docker/build-push-action@v6
         with:
-          context: application/${{ matrix.service }}
-          file: application/${{ matrix.service }}/Dockerfile
+          context: ${{ steps.context.outputs.dir }}
+          file: ${{ steps.context.outputs.dir }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.image }}
       - name: Record image digest
@@ -163,7 +169,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [producer, inference-api, forecaster]
+        service: [producer, inference-api, forecaster, mlflow]
     steps:
       - uses: actions/checkout@v4
       - name: Download image tarball
@@ -392,6 +398,7 @@ jobs:
             python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-${svc}"
           done
           python infrastructure/scripts/update_image_tag.py --file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-inference-api"
+          python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-mlops.yaml" --parent mlflow --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-mlflow"
       - name: Commit and push (ArgoCD then syncs)
         run: |
           short_sha="${GITHUB_SHA::7}"

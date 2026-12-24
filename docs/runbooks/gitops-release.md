@@ -30,7 +30,7 @@ Jobs 2, 4, 5, 6, 7 and 8 call a gate through `infrastructure/ci/run-gate.sh`. Th
 
 ### Conditional jobs 5 and 6
 
-`cleanlab` and `modelscan` run their gate only when `infrastructure/ci/detect-changes.sh` reports changes under the data, model or MLOps folders, or when the workflow is started manually with the `retraining` input set to true. When the gate is not needed, the job still succeeds, so the chain continues to job 7. The job is not skipped, which keeps `cosign-sign` reachable.
+`cleanlab` and `modelscan` run their gate only when `infrastructure/ci/detect-changes.sh` reports changes under the data, model or MLOps folders since the last released commit (the newest `deploy: <sha> [skip ci]` commit), or when the workflow is started manually with the `retraining` input set to true. When the gate is not needed, the job still succeeds, so the chain continues to job 7. The job is not skipped, which keeps `cosign-sign` reachable.
 
 ### Merge requests and pushes
 
@@ -43,9 +43,10 @@ On a pull request the jobs 1 to 8 run, but images are built without pushing, so 
 | Producer image | `ghcr.io/<owner>/chronosml-producer` | Git short SHA (first 7 characters of the commit) |
 | Inference API image | `ghcr.io/<owner>/chronosml-inference-api` | Git short SHA |
 | Forecaster image | `ghcr.io/<owner>/chronosml-forecaster` | Git short SHA |
+| MLflow server image | `ghcr.io/<owner>/chronosml-mlflow` | Git short SHA |
 | Model artifact | `model.json` (MLflow model `chronosml-fraud`) | MLflow integer version, alias `champion` |
 
-- `<owner>` is the lowercase GitHub owner. Until it is known, the placeholder `CHANGE_ME_OWNER` stays in `gitops/` (ADR-0008).
+- `<owner>` is the lowercase GitHub owner. It is `fatima-achbout` (ADR-0008).
 - The `build` job records one line per image in the `digest-<service>` CI artifact: image reference and registry digest (`sha256:<digest>`).
 - A tag can move, a digest cannot. Signing and verification therefore use `<image>@sha256:<digest>`.
 - Images are never tagged only `latest` (CONTRACT section 8 rule 7).
@@ -54,7 +55,7 @@ On a pull request the jobs 1 to 8 run, but images are built without pushing, so 
 
 The signed artifacts are:
 
-1. The three service images, signed by digest: `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster`.
+1. The three service images and the MLflow server image, signed by digest: `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster`, `chronosml-mlflow`.
 2. The model artifact `model.json`, with the signature stored next to it as `model.json.sig` (CONTRACT section 7).
 
 Nothing else is signed. Companion files such as `model.json.sha256` and `metadata.json` are not signed.
@@ -87,7 +88,7 @@ If E3 chooses a key pair instead, replace the two certificate options with `--ke
 ## Deploy
 
 1. The `deploy` job runs after `verify` succeeded, on a push to `main` only.
-2. It runs `infrastructure/scripts/update_image_tag.py` on the three files `gitops/envs/local/values-<service>.yaml`, writing the Git short SHA as the image tag.
+2. It runs `infrastructure/scripts/update_image_tag.py` on the three files `gitops/envs/local/values-<service>.yaml`, and on `values-mlops.yaml` (`--parent mlflow`), writing the Git short SHA as the image tag.
 3. If nothing changed, no commit is made. Otherwise it commits `deploy: <short sha> [skip ci]` and pushes it to `main`.
 4. ArgoCD (`gitops/argocd/`, auto-sync with prune and self-heal) detects the new commit and syncs the application.
 5. The inference API is rolled out by Argo Rollouts as a canary (ADR-0015). The steps are:
