@@ -6,6 +6,8 @@ never contains a literal that looks like a secret. Live tests inspect the built 
 inference-api images and run the gate through infrastructure/ci/run-gate.sh in the pinned python
 image on a copy of the tracked files (no git in that image: the walk fallback is used).
 """
+import base64
+import os
 import re
 import secrets
 import shutil
@@ -142,6 +144,28 @@ def test_clean_repository_with_allowed_constructs_passes(tmp_path):
     }
     code, out = scan(make_repo(tmp_path, files))
     assert code == 0, out
+
+
+def _sealed(value, kind="SealedSecret", extra=""):
+    return (f"---\napiVersion: bitnami.com/v1alpha1\nkind: {kind}\nmetadata:\n  name: x\nspec:\n  encryptedData:\n"
+            f"    POSTGRES_PASSWORD: {value}\n  template:\n    metadata:\n      name: x\n{extra}")
+
+
+def test_only_real_ciphertext_of_a_sealed_secret_is_skipped(tmp_path):
+    cipher = base64.b64encode((512).to_bytes(2, "big") + os.urandom(512 + 40)).decode()
+    literal = fake_secret()
+    path = "gitops/secrets/ns/x.sealed.yaml"
+    assert scan(make_repo(tmp_path, {path: _sealed(cipher)}))[0] == 0
+    blocked = {
+        "plaintext": {path: _sealed(literal)},
+        "encoded plaintext": {path: _sealed(base64.b64encode((literal * 30).encode()).decode())},
+        "outside encryptedData": {path: _sealed(cipher, extra=f"      POSTGRES_PASSWORD: {literal}\n")},
+        "other kind": {path: _sealed(cipher, kind="ConfigMap")},
+        "other folder": {"gitops/envs/local/x.sealed.yaml": _sealed(cipher)},
+    }
+    for name, files in blocked.items():
+        code, out = scan(make_repo(tmp_path, files))
+        assert code == 1 and "POSTGRES_PASSWORD" in out and literal not in out, (name, out)
 
 
 def test_only_tracked_files_are_scanned_in_a_git_repository(tmp_path):

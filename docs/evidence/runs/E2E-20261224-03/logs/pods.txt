@@ -1,0 +1,16 @@
+NAME                      STATUS   ROLES           AGE   VERSION
+chronosml-control-plane   Ready    control-plane   24m   v1.30.8
+chronosml-worker          Ready    <none>          23m   v1.30.8
+NS                   POD                                                         IMAGE                                                         READY   RESTARTS
+chronosml-app        console-8446494777-jkmf6                                    ghcr.io/fatima-achbout/chronosml-console:d8303c1              true    1
+chronosml-app        forecaster-d9db6487b-wrqnc                                  ghcr.io/fatima-achbout/chronosml-forecaster:d8303c1           true    0
+chronosml-app        inference-api-85fcc8658-xggjv                               ghcr.io/fatima-achbout/chronosml-inference-api:d8303c1        true    0
+chronosml-app        producer-74d4cc8d86-pl6bp                                   ghcr.io/fatima-achbout/chronosml-producer:d8303c1             true    0
+chronosml-data       minio-0                                                     pgsty/minio:RELEASE.2026-08-04T00-00-00Z                      true    0
+chronosml-data       postgres-0                                                  postgres:16-alpine                                            true    0
+chronosml-data       redpanda-0                                                  redpandadata/redpanda:v24.2.7                                 true    0
+chronosml-mlops      mlflow-86c6f4db6d-twwd8                                     ghcr.io/fatima-achbout/chronosml-mlflow:d8303c1               true    3
+chronosml-mlops      prefect-86c4584d9f-trq9s                                    prefecthq/prefect:3.6.25-python3.12                           true    4
+chronosml-obs        grafana-85d9b945f4-jr2f7                                    grafana/grafana:11.2.2                                        true    2
+chronosml-obs        victoriametrics-0                                           victoriametrics/victoria-metrics:v1.102.1                     true    0
+chronosml-obs        vmalert-7d497fc8b6-f2xdk                                    victoriametrics/vmalert:v1.102.1                              true    0

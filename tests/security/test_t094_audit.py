@@ -10,6 +10,7 @@ import importlib.util
 import json
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 
@@ -118,8 +119,12 @@ def test_a_tool_that_cannot_run_is_a_blocking_finding():
     assert a.finish("semgrep", "semgrep", 0, [], "", [])["status"] == "passed"
 
 
-def test_sealed_pending_lines_become_pending_findings():
-    res = subprocess.run([sys.executable, str(CHECK_SEALED), "--root", str(REPO_ROOT)], capture_output=True,
+def test_sealed_pending_lines_become_pending_findings(tmp_path):
+    # A repository whose secrets are not sealed yet.
+    shutil.copy(REPO_ROOT / ".env.example", tmp_path)
+    shutil.copytree(REPO_ROOT / "gitops", tmp_path / "gitops", ignore=shutil.ignore_patterns("*.sealed.yaml"))
+    shutil.copytree(REPO_ROOT / "infrastructure" / "helm", tmp_path / "infrastructure" / "helm")
+    res = subprocess.run([sys.executable, str(CHECK_SEALED), "--root", str(tmp_path)], capture_output=True,
                          text=True, timeout=120, encoding="utf-8", errors="replace")
     assert res.returncode == 0, res.stdout + res.stderr
     pending_lines = [ln for ln in res.stdout.splitlines() if ln.startswith("PENDING")]
