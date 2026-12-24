@@ -46,3 +46,18 @@ Run on 2026-12-24 with the commands above (seed 42, threshold 0.5, xgboost 2.1.4
 | `params.tuned.yaml` | 0.877 | 0.760 | 0.814 | 0.799 | 8 | 18 |
 
 The baseline is below the minimum precision of 0.5 in `mlops/promotion/criteria.yaml`, so it would be refused. `v2` and `tuned` are close: with 75 frauds in the test set, one fraud is 1.3 points of recall, and the difference between them is not significant. `v2` is the default because it raises the fewest false alerts. These numbers come from one split of one public dataset and are not a claim about a real bank.
+
+## The Cleanlab gate refuses this dataset
+
+`bash infrastructure/ci/run-gate.sh cleanlab --data <train.csv>` in the runner image, on the train split above (2026-12-24), exits 1:
+
+| Measure | Value | Limit |
+|---|---|---|
+| Rows checked (stratified subsample) | 20000 of 227846, with 37 frauds | |
+| Issue fraction, all rows | 0.00035 | 0.004 |
+| Issue fraction, class 0 | 0.00005 (1 row) | 0.002 |
+| Issue fraction, class 1 | 0.162 (6 rows) | 0.01 |
+
+The limits in `security/cleanlab/thresholds.yaml` were calibrated on the synthetic data, where fraud is easy to separate. In the public data some frauds look like normal payments, so the check reports 6 of the 37 frauds as suspicious. This does not show that the labels are wrong, and it does not show that they are right.
+
+Consequence: the retraining pipeline cannot promote a model trained on this file. The limits were not raised to make it pass. Using the public data in the pipeline needs its own calibration (clean and deliberately poisoned copies of this file, several seeds) and a reviewed threshold file; this is open. Model comparisons above were made with `train.py` directly, outside the promotion gates.
