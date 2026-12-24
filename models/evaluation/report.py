@@ -341,4 +341,19 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    import os
+
+    if len(sys.argv) == 1 and os.environ.get("CHRONOSML_IDE_RUN") == "1":
+        _root = Path(__file__).resolve().parent.parent.parent
+        _v1 = _root / "reports" / "senior-benchmark" / "model"
+        _v2 = _root / "reports" / "senior-benchmark" / "model-v2"
+        _argv = [
+            "--model", str(_v1 if _v1.exists() else _v2),
+            "--test", str(_root / "reports" / "time-split" / "test.csv"),
+            "--id", "v1-vs-v2" if (_v1.exists() and _v2.exists()) else "real-v2",
+            "--out-root", str(_root / "reports" / "senior-benchmark" / "eval"),
+        ]
+        if _v1.exists() and _v2.exists():
+            _argv += ["--candidate", str(_v2)]
+        sys.exit(main(_argv))
     sys.exit(main())

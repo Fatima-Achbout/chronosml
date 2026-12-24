@@ -1,0 +1,18 @@
+# v2 Regularized XGBoost parameters (CV winner on chronological Kaggle split).
+# Fixes overfitting (Train->Val gap +0.03), aligns optimal F1 threshold with 0.50,
+# produces a compact ~0.39 MB native model.json (no pickle, deterministic).
+objective: binary:logistic
+eval_metric: aucpr
+tree_method: hist
+scale_pos_weight: 2.5
+max_delta_step: 1
+max_depth: 4
+min_child_weight: 10
+gamma: 0.2
+subsample: 0.8
+colsample_bytree: 0.7
+reg_lambda: 10.0
+reg_alpha: 1.0
+eta: 0.03
+n_estimators: 385
+nthread: 1

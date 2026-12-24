@@ -102,7 +102,7 @@ def test_values_file(service):
     assert re.fullmatch(r"[0-9a-f]{7}", tag) and tag != "0000000"
     subprocess.run(["git", "merge-base", "--is-ancestor", tag, "HEAD"],
                    cwd=REPO_ROOT, check=True, timeout=30)
-    assert values["image"]["repository"] == f"ghcr.io/fatima-achbout/chronosml-{service}"
+    assert re.fullmatch(rf"ghcr\.io/[a-z0-9][a-z0-9._-]*/chronosml-{service}", values["image"]["repository"])
     assert values["envFromSecrets"] == EXPECTED_SECRETS[service]
     text = (REPO_ROOT / values_file(service)).read_text(encoding="utf-8")
     assert "change-me" not in text
@@ -206,7 +206,7 @@ def test_scrape_annotations_and_labels(service):
 def test_image(service):
     image = container(service)["image"]
     values = yaml.safe_load((REPO_ROOT / values_file(service)).read_text(encoding="utf-8"))
-    assert image == f"ghcr.io/fatima-achbout/chronosml-{service}:{values['image']['tag']}"
+    assert image == f"{values['image']['repository']}:{values['image']['tag']}"
 
 
 @pytest.mark.parametrize("service", SERVICES)

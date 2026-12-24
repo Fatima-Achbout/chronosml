@@ -1,0 +1,14 @@
+# Tuned, regularized XGBoost parameters for ChronosML fraud detection.
+# Safe native JSON export (no pickle), deterministic hist tree_method.
+objective: binary:logistic
+eval_metric: aucpr
+tree_method: hist
+max_depth: 6
+eta: 0.05
+n_estimators: 300
+subsample: 0.8
+colsample_bytree: 0.8
+min_child_weight: 3
+reg_lambda: 2.0
+scale_pos_weight: auto
+nthread: 1
