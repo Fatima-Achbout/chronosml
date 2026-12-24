@@ -4,7 +4,6 @@ Real runs need a cluster with Chaos Mesh and are manual (docs/runbooks/chaos.md)
 """
 import json
 import re
-import urllib.request
 
 import pytest
 import yaml
@@ -77,8 +76,7 @@ def _chaos_mesh_schemas(target):
     The datreeio CRDs-catalog (k8s.CRD_SCHEMA_LOCATION) has no chaos-mesh.org entry, so the
     schemas come from the CRDs of the same release Terraform installs (addons.tf, 2.7.0).
     """
-    with urllib.request.urlopen(CHAOS_MESH_CRDS, timeout=120) as resp:
-        crds = [d for d in yaml.safe_load_all(resp.read().decode("utf-8")) if d]
+    crds = [d for d in yaml.safe_load_all(k8s.download(CHAOS_MESH_CRDS).decode("utf-8")) if d]
     written = set()
     for crd in crds:
         if crd.get("kind") != "CustomResourceDefinition":
@@ -101,15 +99,13 @@ def test_chaos_manifests_pass_kubeconform_with_crds(tmp_path):
             "-schema-location", "default", "-schema-location", k8s.CRD_SCHEMA_LOCATION,
             "-schema-location", "/schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"]
     targets = ["/repo/" + f.relative_to(REPO_ROOT).as_posix() for f in sorted(CHAOS_DIR.glob("*.yaml"))]
-    res = tools.docker_run("kubeconform", args + targets,
-                           mounts=[(REPO_ROOT, "/repo", "ro"), (schemas, "/schemas", "ro")])
+    res = k8s.run_kubeconform(args + targets, mounts=[(schemas, "/schemas", "ro")])
     assert res.returncode == 0, res.stdout + res.stderr
     assert "Valid: 2" in res.stdout and "Invalid: 0" in res.stdout and "Errors: 0" in res.stdout, res.stdout
     assert "Skipped: 0" in res.stdout, res.stdout
     bad = yaml.safe_load((CHAOS_DIR / "pod-kill.yaml").read_text(encoding="utf-8"))
     bad["spec"]["unknownField"] = 1
-    res = tools.docker_run("kubeconform", args + ["-"], stdin=yaml.safe_dump(bad),
-                           mounts=[(REPO_ROOT, "/repo", "ro"), (schemas, "/schemas", "ro")])
+    res = k8s.run_kubeconform(args + ["-"], stdin=yaml.safe_dump(bad), mounts=[(schemas, "/schemas", "ro")])
     assert res.returncode != 0, "schemas must reject unknown fields"
 
 

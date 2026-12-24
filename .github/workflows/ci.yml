@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Engineer 2 and 3 host test dependencies
-        run: pip install -r tests/requirements-app.txt
+        run: bash infrastructure/ci/retry.sh pip install -r tests/requirements-app.txt
       - name: Repository, static and stub tests
         run: python -m pytest tests/repo tests/static tests/stubs
       - name: Engineer 2 and 3 host tests (not live)
@@ -63,7 +63,7 @@ jobs:
       - name: Install semgrep (version pinned in security/semgrep/requirements.txt)
         # Semgrep 1.95's OpenTelemetry instrumentation imports pkg_resources.
         run: |
-          python -m pip install -r security/semgrep/requirements.txt setuptools==80.9.0
+          bash infrastructure/ci/retry.sh python -m pip install -r security/semgrep/requirements.txt setuptools==80.9.0
           python -c "import pkg_resources"
       - name: Semgrep gate
         run: bash infrastructure/ci/run-gate.sh semgrep
@@ -116,15 +116,17 @@ jobs:
         run: |
           owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           echo "image=ghcr.io/${owner}/chronosml-${{ matrix.service }}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Pull the BuildKit image (the next step then works without Docker Hub)
+        run: bash infrastructure/ci/retry.sh docker pull --quiet moby/buildkit:buildx-stable-1
       - uses: docker/setup-buildx-action@v3
       - name: Build image to a tarball for the scan
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ steps.context.outputs.dir }}
-          file: ${{ steps.context.outputs.dir }}/Dockerfile
-          push: false
-          tags: ${{ steps.meta.outputs.image }}
-          outputs: type=docker,dest=${{ runner.temp }}/image-${{ matrix.service }}.tar
+        env:
+          CONTEXT: ${{ steps.context.outputs.dir }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TARBALL: ${{ runner.temp }}/image-${{ matrix.service }}.tar
+        run: |
+          bash infrastructure/ci/retry.sh docker buildx build --provenance=false \
+            --file "${CONTEXT}/Dockerfile" --tag "${IMAGE}" --output "type=docker,dest=${TARBALL}" "${CONTEXT}"
       - name: Upload image tarball
         uses: actions/upload-artifact@v4
         with:
@@ -133,20 +135,28 @@ jobs:
           retention-days: 1
       - name: Log in to ghcr.io
         if: env.PUSH_IMAGE == 'true'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash infrastructure/ci/registry-login.sh ghcr.io
       - name: Push image
         id: push
         if: env.PUSH_IMAGE == 'true'
-        uses: docker/build-push-action@v6
-        with:
-          context: ${{ steps.context.outputs.dir }}
-          file: ${{ steps.context.outputs.dir }}/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.image }}
+        env:
+          CONTEXT: ${{ steps.context.outputs.dir }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          METADATA: ${{ runner.temp }}/push-${{ matrix.service }}.json
+          BUILDER_ID: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          bash infrastructure/ci/retry.sh docker buildx build --push --metadata-file "${METADATA}" \
+            --attest "type=provenance,mode=max,builder-id=${BUILDER_ID}" \
+            --file "${CONTEXT}/Dockerfile" --tag "${IMAGE}" "${CONTEXT}"
+          digest="$(jq -r '."containerimage.digest"' "${METADATA}")"
+          if ! [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::no digest for the pushed image ${IMAGE}. Failing closed."
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
       - name: Record image digest
         if: env.PUSH_IMAGE == 'true'
         env:
@@ -183,10 +193,14 @@ jobs:
           docker load --input "${RUNNER_TEMP}/image-${{ matrix.service }}.tar"
           owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           echo "ref=ghcr.io/${owner}/chronosml-${{ matrix.service }}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Make curl retry (the installer below downloads without retries)
+        run: printf 'retry = 5\nretry-all-errors\nconnect-timeout = 20\n' >> "${HOME}/.curlrc"
       - name: Install trivy (version of PINNED_IMAGES trivy)
         uses: aquasecurity/setup-trivy@v0.3.1
         with:
           version: v0.77.0
+      - name: Download the vulnerability database
+        run: bash infrastructure/ci/retry.sh trivy image --download-db-only
       - name: Trivy gate
         run: bash infrastructure/ci/run-gate.sh trivy "${{ steps.image.outputs.ref }}"
       - name: Upload trivy report
@@ -228,7 +242,7 @@ jobs:
         run: bash infrastructure/ci/detect-changes.sh
       - name: Install cleanlab (versions pinned in security/cleanlab/requirements.txt)
         if: steps.changes.outputs.run == 'true'
-        run: python -m pip install -r security/cleanlab/requirements.txt
+        run: bash infrastructure/ci/retry.sh python -m pip install -r security/cleanlab/requirements.txt
       - name: Regenerate the synthetic dataset and check its DVC md5 (CI has no MinIO)
         if: steps.changes.outputs.run == 'true'
         run: |
@@ -272,7 +286,7 @@ jobs:
         run: bash infrastructure/ci/detect-changes.sh
       - name: Install modelscan (versions pinned in security/modelscan/requirements.txt)
         if: steps.changes.outputs.run == 'true'
-        run: python -m pip install -r security/modelscan/requirements.txt
+        run: bash infrastructure/ci/retry.sh python -m pip install -r security/modelscan/requirements.txt
       - name: ModelScan gate
         if: steps.changes.outputs.run == 'true'
         env:
@@ -299,6 +313,8 @@ jobs:
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Make curl retry (the installer below downloads without retries)
+        run: printf 'retry = 5\nretry-all-errors\nconnect-timeout = 20\n' >> "${HOME}/.curlrc"
       - uses: sigstore/cosign-installer@v3.7.0
         with:
           cosign-release: v2.4.1
@@ -310,11 +326,10 @@ jobs:
           path: digests
           merge-multiple: true
       - name: Log in to ghcr.io
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash infrastructure/ci/registry-login.sh ghcr.io
       - name: Cosign sign gate (keyless, ADR-0010 proposal)
         run: |
           refs=()
@@ -323,7 +338,7 @@ jobs:
               refs+=("${image%:*}@${digest}")
             done < <(cat digests/*.txt)
           fi
-          bash infrastructure/ci/run-gate.sh cosign-sign "${refs[@]}"
+          RETRY_ATTEMPTS=3 bash infrastructure/ci/retry.sh bash infrastructure/ci/run-gate.sh cosign-sign "${refs[@]}"
       - name: Upload cosign-sign report
         if: always()
         uses: actions/upload-artifact@v4
@@ -345,6 +360,8 @@ jobs:
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Make curl retry (the installer below downloads without retries)
+        run: printf 'retry = 5\nretry-all-errors\nconnect-timeout = 20\n' >> "${HOME}/.curlrc"
       - uses: sigstore/cosign-installer@v3.7.0
         with:
           cosign-release: v2.4.1
@@ -356,11 +373,10 @@ jobs:
           path: digests
           merge-multiple: true
       - name: Log in to ghcr.io
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash infrastructure/ci/registry-login.sh ghcr.io
       - name: Cosign verify gate
         run: |
           refs=()
@@ -369,7 +385,7 @@ jobs:
               refs+=("${image%:*}@${digest}")
             done < <(cat digests/*.txt)
           fi
-          bash infrastructure/ci/run-gate.sh verify "${refs[@]}"
+          RETRY_ATTEMPTS=3 bash infrastructure/ci/retry.sh bash infrastructure/ci/run-gate.sh verify "${refs[@]}"
       - name: Upload verify report
         if: always()
         uses: actions/upload-artifact@v4
@@ -410,4 +426,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gitops/envs/local gitops/envs/test/values-inference-api.yaml
           git commit -m "deploy: ${short_sha} [skip ci]"
-          git push origin HEAD:main
+          bash infrastructure/ci/retry.sh git push origin HEAD:main

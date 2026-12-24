@@ -83,11 +83,10 @@ def test_build_job_contract():
     assert (REPO_ROOT / "infrastructure" / "images" / "mlflow" / "Dockerfile").is_file()
     assert wf["jobs"]["trivy"]["strategy"]["matrix"]["service"] == build["strategy"]["matrix"]["service"]
     uses = [s["uses"] for s in build["steps"] if "uses" in s]
-    for action in ("docker/setup-buildx-action", "docker/login-action", "docker/build-push-action"):
-        matching = [u for u in uses if u.startswith(action + "@")]
-        assert matching, action
-        for u in matching:
-            assert u.split("@")[1].startswith("v") and "." not in u.split("@")[1], u
+    matching = [u for u in uses if u.startswith("docker/setup-buildx-action@")]
+    assert matching
+    for u in matching:
+        assert u.split("@")[1].startswith("v") and "." not in u.split("@")[1], u
     assert "ghcr.io/${owner}/chronosml-${{ matrix.service }}:${GITHUB_SHA::7}" in text
     assert "github.ref == 'refs/heads/main'" in text and "github.event_name == 'push'" in text
 
@@ -171,3 +170,84 @@ def test_run_gate_failure_propagates_exit_code(tmp_path):
     res = _run_gate(tmp_path, "#!/usr/bin/env bash\necho gate-fail\nexit 1\n")
     assert res.returncode == 1, res.stdout + res.stderr
     assert "gate-fail" in (tmp_path / "reports" / "demo" / "report.txt").read_text(encoding="utf-8")
+
+
+# ---- network failures: retried, and never hidden ----
+
+RETRY = REPO_ROOT / "infrastructure" / "ci" / "retry.sh"
+LOGIN = REPO_ROOT / "infrastructure" / "ci" / "registry-login.sh"
+
+
+def test_network_steps_are_retried():
+    """The registry login, builds, pushes, installs and signatures survive a short network failure."""
+    network = ("docker pull", "docker buildx build", "pip install", "--download-db-only", "git push",
+               "run-gate.sh cosign-sign", "run-gate.sh verify")
+    seen = set()
+    for job_id, job in _wf()["jobs"].items():
+        for step in job["steps"]:
+            assert not str(step.get("uses", "")).startswith(("docker/login-action", "docker/build-push-action")), job_id
+            for line in step.get("run", "").splitlines():
+                for call in network:
+                    if call in line:
+                        seen.add(call)
+                        assert "infrastructure/ci/retry.sh" in line, (job_id, line)
+    assert seen == set(network)
+    assert CI.read_text(encoding="utf-8").count("infrastructure/ci/registry-login.sh ghcr.io") == 3
+
+
+def test_tests_and_scan_gates_are_not_retried():
+    """A failed test or a finding is a result: running it again must not turn it into a pass."""
+    gates = ("pytest", "run-gate.sh semgrep", "run-gate.sh secrets", "run-gate.sh trivy",
+             "run-gate.sh cleanlab", "run-gate.sh modelscan")
+    for job_id, job in _wf()["jobs"].items():
+        for step in job["steps"]:
+            for line in step.get("run", "").splitlines():
+                if any(gate in line for gate in gates):
+                    assert "retry.sh" not in line, (job_id, line)
+
+
+def test_installers_without_retries_get_a_curl_configuration():
+    for job_id, action in (("trivy", "aquasecurity/setup-trivy"), ("cosign-sign", "sigstore/cosign-installer"),
+                           ("verify", "sigstore/cosign-installer")):
+        steps = _wf()["jobs"][job_id]["steps"]
+        install = next(i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith(action + "@"))
+        assert any(".curlrc" in s.get("run", "") and "retry" in s["run"] for s in steps[:install]), job_id
+
+
+def _bash(tmp_path, script):
+    return tools.docker_run("bash", ["bash", "-c", "cd /work && " + script],
+                            mounts=[(REPO_ROOT, "/repo", "ro"), (tmp_path, "/work", "rw")], timeout=300)
+
+
+def test_retry_scripts_are_lf():
+    for path in (RETRY, LOGIN):
+        assert b"\r" not in path.read_bytes(), path
+
+
+def test_retry_recovers_after_two_failures(tmp_path):
+    tools.require_docker()
+    res = _bash(tmp_path, "RETRY_DELAY=0 bash /repo/infrastructure/ci/retry.sh "
+                          "bash -c 'echo x >> n; [ $(wc -l < n) -ge 3 ]'; echo code=$?; wc -l < n")
+    assert "code=0" in res.stdout and res.stdout.split()[-1] == "3", res.stdout + res.stderr
+    assert res.stderr.count("::warning::") == 2
+
+
+def test_retry_gives_up_with_the_exit_code_of_the_command(tmp_path):
+    tools.require_docker()
+    res = _bash(tmp_path, "RETRY_ATTEMPTS=3 RETRY_DELAY=0 bash /repo/infrastructure/ci/retry.sh "
+                          "bash -c 'echo try; exit 7'")
+    assert res.returncode == 7, res.stdout + res.stderr
+    assert res.stdout.count("try") == 3 and "::error::" in res.stderr
+
+
+def test_registry_login_retries_and_keeps_the_token_off_the_command_line(tmp_path):
+    tools.require_docker()
+    fake = ("mkdir bin; printf '#!/usr/bin/env bash\\necho \"$*\" >> /work/args; cat > /work/stdin; "
+            "[ $(wc -l < /work/args) -ge 2 ]\\n' > bin/docker; chmod +x bin/docker; ")
+    res = _bash(tmp_path, fake + "PATH=/work/bin:$PATH RETRY_DELAY=0 REGISTRY_USER=someone REGISTRY_TOKEN=tok-value "
+                                 "bash /repo/infrastructure/ci/registry-login.sh ghcr.io")
+    assert res.returncode == 0, res.stdout + res.stderr
+    args = (tmp_path / "args").read_text(encoding="utf-8")
+    assert args.splitlines() == ["login ghcr.io --username someone --password-stdin"] * 2
+    assert (tmp_path / "stdin").read_text(encoding="utf-8") == "tok-value"
+    assert "tok-value" not in args + res.stdout + res.stderr
