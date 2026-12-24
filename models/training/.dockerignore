@@ -8,4 +8,5 @@
 !metrics.py
 !evaluate.py
 !params.yaml
+!params.v2.yaml
 !params.fixture.yaml

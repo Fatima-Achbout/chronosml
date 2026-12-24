@@ -4,7 +4,7 @@
 
 ChronosML is a demonstration platform that combines DevOps, MLOps, DevSecOps/SecMLOps and AIOps around one use case: real-time bank card fraud detection on **simulated** transactions. It receives simulated transactions, estimates their fraud risk with an ML model, traces every decision and model version, manages the model lifecycle, and manages infrastructure capacity (including predictive scaling).
 
-This is a demo only. It uses a public credit-card dataset and simulated data. It involves no real banking systems, payments or personal data, and it is not a production or certified system.
+This is a demo only. CI, tests and scenarios 1 and 2 use a synthetic dataset; the model parameters were chosen on the public Kaggle credit-card dataset ([data/KAGGLE.md](data/KAGGLE.md)). It involves no real banking systems, payments or personal data, and it is not a production or certified system.
 
 The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). Nothing in this repository records a real measurement: evidence stays a placeholder until an operator runs the demo.
 

@@ -271,6 +271,7 @@ def test_commands_are_argv_lists(config):
     assert commands["approve"][:2] == ["python", "security/policy/approve.py"]
     assert commands["train"][1] == "models/training/train.py"
     assert commands["prepare"][1] == "data/prepare.py"
+    assert commands["prepare"][-2:] == ["--split-mode", "time"]  # never evaluate on the past
 
 
 def test_shell_strings_are_rejected(tmp_path):

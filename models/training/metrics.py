@@ -1,15 +1,28 @@
-"""Classification metrics for the SYNTHETIC fraud dataset (numpy and scikit-learn only).
+"""Classification metrics for the fraud dataset (numpy and scikit-learn only).
 
-Host testable: no xgboost import here. The numbers describe the synthetic demo
+Host testable: no xgboost import here. The numbers describe the demo
 data and never real-world performance.
 """
 import json
+import os
+import re
 
 import numpy as np
 
 FEATURES = ["Time"] + ["V%d" % i for i in range(1, 29)] + ["Amount"]
 COLUMNS = FEATURES + ["Class"]
-DATASET = "synthetic"
+DATASET_ENV = "CHRONOSML_DATASET_NAME"  # recorded in metadata.json, metrics.json and the MLflow tags
+
+
+def dataset_name(env=None):
+    """Name of the dataset the metrics describe: 'synthetic' unless CHRONOSML_DATASET_NAME says otherwise."""
+    name = (os.environ if env is None else env).get(DATASET_ENV, "").strip() or "synthetic"
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", name):
+        raise ValueError("%s must be a short lowercase name, got %r" % (DATASET_ENV, name))
+    return name
+
+
+DATASET = dataset_name()
 DEFAULT_THRESHOLD = 0.5
 
 

@@ -546,12 +546,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 1 and os.environ.get("CHRONOSML_IDE_RUN") == "1":
-        _root = Path(__file__).resolve().parent.parent.parent
-        sys.exit(main([
-            "--train", str(_root / "reports" / "time-split" / "train.csv"),
-            "--val", str(_root / "reports" / "time-split" / "val.csv"),
-            "--test", str(_root / "reports" / "time-split" / "test.csv"),
-            "--out-dir", str(_root / "reports" / "senior-benchmark"),
-        ]))
     sys.exit(main())

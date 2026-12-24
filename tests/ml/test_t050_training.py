@@ -222,3 +222,10 @@ def test_fixture_is_reproduced_byte_for_byte(image, tmp_path):
     train(image, work, "model", extra=("--params", "/app/params.fixture.yaml"))
     for name in ("model.json", "model.json.sha256", "metadata.json"):
         assert (work / "model" / name).read_bytes() == (FIXTURE_MODEL / name).read_bytes(), name
+
+
+def test_dataset_name_is_synthetic_unless_declared():
+    assert mx.dataset_name({}) == mx.dataset_name({"CHRONOSML_DATASET_NAME": " "}) == "synthetic"
+    assert mx.dataset_name({"CHRONOSML_DATASET_NAME": "kaggle-creditcard"}) == "kaggle-creditcard"
+    with pytest.raises(ValueError):
+        mx.dataset_name({"CHRONOSML_DATASET_NAME": "Not Valid"})

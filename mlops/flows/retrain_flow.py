@@ -110,7 +110,7 @@ def build_parser():
     parser.add_argument("--cosign-mode", default="keyless", choices=core.COSIGN_MODES)
     parser.add_argument("--cosign-key", help="cosign private key file (key mode; the password is COSIGN_PASSWORD)")
     parser.add_argument("--cosign-public-key", help="cosign public key file (key mode)")
-    parser.add_argument("--params-path", help="XGBoost parameters YAML (default models/training/params.yaml)")
+    parser.add_argument("--params-path", help="XGBoost parameters YAML (default models/training/params.v2.yaml)")
     parser.add_argument("--output-dir", help="work directory of the run (default reports/pipeline)")
     parser.add_argument("--approval-policy", help="policy file for security/policy/approve.py")
     parser.add_argument("--artifact-root", help="MLflow artifact root of a new experiment (default env MLFLOW_ARTIFACT_ROOT)")

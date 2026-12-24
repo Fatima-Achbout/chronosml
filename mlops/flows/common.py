@@ -13,7 +13,7 @@ from mlops.pipeline.lineage import md5_file
 
 ROOT = Path(os.environ.get("CHRONOSML_ROOT") or Path(__file__).resolve().parents[2])
 DEFAULT_DATA_PATH = "data/creditcard.csv"
-DEFAULT_PARAMS_PATH = "models/training/params.yaml"
+DEFAULT_PARAMS_PATH = "models/training/params.v2.yaml"
 DEFAULT_WORK_DIR = "reports/pipeline"
 DEFAULT_DRIFT_DIR = "reports/drift"
 COSIGN_MODES = ("keyless", "key")

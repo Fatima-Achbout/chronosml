@@ -5,12 +5,13 @@ MinIO credentials. Registration creates a new version of 'chronosml-fraud' and n
 alias: promotion to 'champion' is a separate, gated step. The mlflow client is imported lazily
 and can be injected (tests on the host use a fake).
 """
+import os
 import time
 
 EXPERIMENT = "chronosml-fraud"
 MODEL_NAME = "chronosml-fraud"
 ARTIFACT_PATH = "model"
-DATASET_TAG = "synthetic"
+DATASET_TAG = os.environ.get("CHRONOSML_DATASET_NAME", "").strip() or "synthetic"  # same rule as metrics.dataset_name
 UNKNOWN_SHA = "unknown"
 
 
