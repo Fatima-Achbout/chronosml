@@ -3,6 +3,7 @@
 Static checks only (kustomize build, helm lint/template, kubeconform, VictoriaMetrics -dryRun).
 Real deployment and scraping on a cluster are manual steps, not verified here.
 """
+import json
 import re
 from functools import lru_cache
 
@@ -170,6 +171,31 @@ def test_scrape_config_discovers_annotated_pods_only_in_allowed_namespaces():
     assert jobs["victoriametrics"]["static_configs"][0]["labels"]["service"] == "victoriametrics"
 
 
+def test_cadvisor_job_keeps_only_cpu_and_memory_of_chronosml_namespaces():
+    cfg = yaml.safe_load((REPO_ROOT / SCRAPE_FILE).read_text(encoding="utf-8"))
+    job = {j["job_name"]: j for j in cfg["scrape_configs"]}["kubernetes-cadvisor"]
+    assert job["metrics_path"] == "/metrics/cadvisor" and job["scheme"] == "https"
+    assert job["authorization"] == {"credentials_file": "/var/run/secrets/kubernetes.io/serviceaccount/token"}
+    keep = {r["source_labels"][0]: r["regex"] for r in job["metric_relabel_configs"] if r["action"] == "keep"}
+    assert set(keep) == {"__name__", "namespace", "container"}
+    for name in ("container_cpu_usage_seconds_total", "container_memory_working_set_bytes"):
+        assert re.fullmatch(keep["__name__"], name)
+    assert not re.fullmatch(keep["__name__"], "container_fs_reads_total")
+    assert re.fullmatch(keep["namespace"], "chronosml-app") and not re.fullmatch(keep["namespace"], "kube-system")
+    assert not re.fullmatch(keep["container"], "")
+
+
+def test_resources_dashboard_reads_the_cadvisor_series_and_is_delivered():
+    path = REPO_ROOT / "observability" / "grafana" / "dashboards" / "chronosml-resources.json"
+    dash = json.loads(path.read_text(encoding="utf-8"))
+    assert dash["uid"] == "chronosml-resources"
+    exprs = [t["expr"] for p in dash["panels"] for t in p.get("targets", [])]
+    assert any("container_cpu_usage_seconds_total" in e for e in exprs)
+    assert any("container_memory_working_set_bytes" in e for e in exprs)
+    cm = {d["metadata"]["name"]: d["data"] for d in kustomize_docs()}["chronosml-grafana-dashboards"]
+    assert json.loads(cm["chronosml-resources.json"]) == dash
+
+
 # ---------------------------------------------------------------- Helm chart
 
 def test_chart_metadata():
@@ -290,7 +316,7 @@ def test_images_match_compose():
 
 # ---------------------------------------------------------------- RBAC
 
-def test_rbac_is_read_only_on_pods_services_endpoints():
+def test_rbac_is_read_only_on_discovery_and_node_metrics():
     role = named("ClusterRole", "chronosml-obs-victoriametrics-discovery")
     assert role["rules"], "no rule"
     verbs, resources = set(), set()
@@ -300,7 +326,9 @@ def test_rbac_is_read_only_on_pods_services_endpoints():
         verbs.update(rule["verbs"])
         resources.update(rule["resources"])
     assert verbs == {"get", "list", "watch"}
-    assert resources == {"pods", "services", "endpoints"}
+    assert resources == {"pods", "services", "endpoints", "nodes", "nodes/metrics"}
+    # ADR-0020: nodes/metrics is enough for cAdvisor and is only read with get.
+    assert [r["verbs"] for r in role["rules"] if "nodes/metrics" in r["resources"]] == [["get"]]
     assert "*" not in verbs | resources
     binding = named("ClusterRoleBinding", "chronosml-obs-victoriametrics-discovery")
     assert binding["roleRef"] == {
@@ -344,7 +372,10 @@ def test_argocd_applications():
     cfg_app = load_app("obs-config.yaml")
     assert cfg_app["metadata"]["name"] == "chronosml-obs-config"
     assert cfg_app["spec"]["source"]["path"] == "observability"
-    assert "kustomize" in cfg_app["spec"]["source"]
+    # ArgoCD finds kustomization.yaml itself. The API server drops an empty "kustomize: {}", and the root
+    # application then stays OutOfSync for ever.
+    assert "kustomize" not in cfg_app["spec"]["source"]
+    assert (REPO_ROOT / "observability" / "kustomization.yaml").is_file()
     assert (OBS_DIR / "kustomization.yaml").is_file()
     for app in (chart_app, cfg_app):
         assert app["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"] == "1"

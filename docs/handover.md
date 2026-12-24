@@ -100,6 +100,7 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0017 | [Producer traffic profile and rate schedule variables](decisions/0017-producer-traffic-profile.md) | Proposed |
 | ADR-0018 | [ML lifecycle metrics pushed by the drift monitor](decisions/0018-ml-lifecycle-metrics.md) | Proposed |
 | ADR-0019 | [Promotion freeze during an incident](decisions/0019-promotion-freeze-during-incident.md) | Proposed |
+| ADR-0020 | [Container CPU and memory metrics from cAdvisor](decisions/0020-container-resource-metrics.md) | Proposed |
 
 ### Contract pull requests needed
 

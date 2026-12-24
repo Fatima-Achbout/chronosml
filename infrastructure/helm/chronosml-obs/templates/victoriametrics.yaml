@@ -18,8 +18,12 @@ metadata:
     {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
 rules:
   - apiGroups: [""]
-    resources: ["pods", "services", "endpoints"]
+    resources: ["pods", "services", "endpoints", "nodes"]
     verbs: ["get", "list", "watch"]
+  # cAdvisor metrics of the kubelet (ADR-0020). Not nodes/proxy, which would give access to the whole kubelet API.
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
