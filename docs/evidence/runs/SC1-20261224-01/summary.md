@@ -3,7 +3,7 @@
 - Test ID: SC1-20261224-01
 - Start (UTC): 2026-12-24T11:33:57Z
 - End (UTC): 2026-12-24T11:35:21Z
-- Environment: Docker Compose stack, SYNTHETIC data, commit 15764c0
+- Environment: Docker Compose stack, SYNTHETIC data, commit c24b989
 
 ## Precondition
 

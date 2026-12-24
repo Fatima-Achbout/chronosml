@@ -60,3 +60,14 @@ docs/evidence/runs/<test-id>/
 ## Verdicts
 
 `PASS`, `FAIL` or `NOT RUN`. Templates start at `NOT RUN`.
+
+## Commit ids in the logs of 2026-12-24
+
+These runs were made before the branch was published. The author e-mail and the message trailers of its commits were then changed, which changed the ids but not the files. The raw logs were not edited and keep the old ids:
+
+| Id in the logs | Published commit |
+|---|---|
+| `15764c0` | `c24b989` |
+| `352ce83` | `4b55861` |
+| `9d26962` | `4875acc` |
+| `31eba1a` | `5d04a48` |

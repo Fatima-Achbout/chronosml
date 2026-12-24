@@ -22,7 +22,7 @@ All applications become Synced and Healthy. A new version receives 25 percent, t
 
 - The 8 ArgoCD applications were Synced and Healthy 13 minutes after the bootstrap. Most of this time was the download of the images; some controllers restarted during it because the machine was short of memory.
 - First canary: the analysis ended in error, because its query filtered on a label that does not exist. Argo Rollouts aborted the update after 4 minutes and the old version kept serving. This is a real automatic rollback, caused by a defect of the analysis and not by the new version.
-- The query was corrected (commit 352ce83).
+- The query was corrected (commit 4b55861).
 - Second canary: Healthy after 3 min 41 s. Error ratio 0 in the 4 measurements, p99 between 4.1 and 4.3 ms.
 - During the second canary k6 sent 8400 requests at 20 per second: 0 failed, p50 2.29 ms, p95 3.52 ms, p99 4.39 ms.
 
