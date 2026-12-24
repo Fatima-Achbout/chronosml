@@ -179,4 +179,13 @@ def main(argv=None, tracker_factory=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 1 and os.environ.get("CHRONOSML_IDE_RUN") == "1":
+        _root = Path(__file__).resolve().parent.parent.parent
+        sys.exit(main([
+            "--train", str(_root / "reports" / "time-split" / "train.csv"),
+            "--test", str(_root / "reports" / "time-split" / "test.csv"),
+            "--out", str(_root / "reports" / "senior-benchmark" / "model-v2"),
+            "--params", str(_root / "models" / "training" / "params.v2.yaml"),
+            "--seed", "42",
+        ]))
     sys.exit(main())

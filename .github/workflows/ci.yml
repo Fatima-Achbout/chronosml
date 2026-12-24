@@ -335,7 +335,7 @@ jobs:
       contents: read
       packages: read
     env:
-      CHRONOSML_SIGNER_IDENTITY_REGEXP: '^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
+      CHRONOSML_SIGNER_IDENTITY_REGEXP: '^https://github\.com/${{ github.repository }}/\.github/workflows/ci\.yml@refs/heads/main$'
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
@@ -387,10 +387,11 @@ jobs:
       - name: Update image tags in gitops/
         run: |
           short_sha="${GITHUB_SHA::7}"
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           for svc in producer inference-api forecaster; do
-            python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}"
+            python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-${svc}"
           done
-          python infrastructure/scripts/update_image_tag.py --file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}"
+          python infrastructure/scripts/update_image_tag.py --file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-inference-api"
       - name: Commit and push (ArgoCD then syncs)
         run: |
           short_sha="${GITHUB_SHA::7}"
