@@ -13,6 +13,7 @@ from tests._lib import dockerfile_policy, paths
 ROOT = paths.REPO_ROOT
 TESTS = ROOT / "tests"
 FIRST_TASK, LAST_TASK = 46, 95
+RUN_ID = re.compile(r"^(SC1|SC2|SC3|LOAD|CHAOS|E2E)-[0-9]{8}-[0-9]{2}$")
 PICKLE_SUFFIXES = (".pkl", ".pickle", ".joblib", ".dill")
 
 
@@ -34,8 +35,24 @@ def test_every_task_has_a_test_file(number):
     assert found, "no tests/**/test_t%03d_*.py for task T-%03d" % (number, number)
 
 
-def test_no_evidence_runs_and_no_tracked_reports():
-    assert not (ROOT / "docs" / "evidence" / "runs").exists()
+def test_evidence_runs_are_complete_and_no_report_is_tracked():
+    """A committed run has a valid id, a filled summary with a verdict, and only files that it lists."""
+    runs = ROOT / "docs" / "evidence" / "runs"
+    problems = []
+    for run in sorted(runs.iterdir()) if runs.is_dir() else []:
+        if not RUN_ID.match(run.name) or not (run / "summary.md").is_file():
+            problems.append("%s: bad id or no summary.md" % run.name)
+            continue
+        text = (run / "summary.md").read_text(encoding="utf-8")
+        if run.name not in text or "TODO(" in text:
+            problems.append("%s: summary.md does not name the run or is not filled" % run.name)
+        if not re.search(r"^## Verdict\s*\n+(PASS|FAIL)\b", text, re.M):
+            problems.append("%s: no PASS or FAIL verdict" % run.name)
+        for f in run.rglob("*"):
+            rel = f.relative_to(run).as_posix()
+            if f.is_file() and rel != "summary.md" and rel not in text:
+                problems.append("%s: %s is not listed in summary.md" % (run.name, rel))
+    assert not problems, problems
     reports = [f for f in _tracked() if f.startswith("reports/")]
     assert not reports, reports
 
