@@ -23,6 +23,46 @@ spec:
   {{- end }}
   securityContext:
     {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  {{- if .Values.datasetInit.enabled }}
+  {{- $d := .Values.datasetInit }}
+  # Copies the dataset from MinIO to a pod volume before the service starts. It fails, and Kubernetes
+  # retries it, until the object exists (infrastructure/scripts/upload-dataset.ps1).
+  initContainers:
+    - name: fetch-dataset
+      image: {{ required "datasetInit.image is required" $d.image | quote }}
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          set -e
+          mc alias set src "$MINIO_ENDPOINT" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" >/dev/null
+          mc cp --quiet "src/$DATASET_OBJECT" "$DATASET_PATH"
+          test -s "$DATASET_PATH"
+      env:
+        - name: MC_CONFIG_DIR
+          value: /tmp/.mc
+        - name: MINIO_ENDPOINT
+          value: {{ required "datasetInit.endpointUrl is required" $d.endpointUrl | quote }}
+        - name: DATASET_OBJECT
+          value: {{ required "datasetInit.object is required" $d.object | quote }}
+        - name: DATASET_PATH
+          value: {{ required "env.DATASET_PATH is required with datasetInit" .Values.env.DATASET_PATH | quote }}
+        {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+        - name: {{ . }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $d.existingSecret }}
+              key: {{ . }}
+        {{- end }}
+      resources:
+        {{- toYaml $d.resources | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: dataset
+          mountPath: {{ dir .Values.env.DATASET_PATH }}
+  {{- end }}
   containers:
     - name: {{ include "chronosml-service.name" . }}
       image: {{ include "chronosml-service.image" . | quote }}
@@ -61,6 +101,11 @@ spec:
       volumeMounts:
         - name: tmp
           mountPath: /tmp
+        {{- if .Values.datasetInit.enabled }}
+        - name: dataset
+          mountPath: {{ dir .Values.env.DATASET_PATH }}
+          readOnly: true
+        {{- end }}
         {{- with .Values.extraVolumeMounts }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -68,6 +113,11 @@ spec:
     - name: tmp
       emptyDir:
         sizeLimit: {{ .Values.tmpVolume.sizeLimit }}
+    {{- if .Values.datasetInit.enabled }}
+    - name: dataset
+      emptyDir:
+        sizeLimit: {{ .Values.datasetInit.sizeLimit }}
+    {{- end }}
     {{- with .Values.extraVolumes }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

@@ -11,8 +11,8 @@ port: 0
 replicaCount: 1
 
 image:
-  # ADR-0008: replace CHANGE_ME_OWNER once the GitHub owner is known.
-  # Default is ghcr.io/CHANGE_ME_OWNER/chronosml-<name> when left empty.
+  # Registry owner of ADR-0008.
+  # Default is ghcr.io/fatima-achbout/chronosml-<name> when left empty.
   repository: ""
   # Required. Git short SHA written by the CI deploy job. Empty or "latest" fails the render.
   tag: ""
@@ -81,6 +81,26 @@ tmpVolume:
 # Optional extra volumes (for example a dataset or model volume). Empty by default.
 extraVolumes: []
 extraVolumeMounts: []
+
+# Optional init container that copies a dataset from MinIO to the directory of env.DATASET_PATH.
+# Used by the producer. A dataset of about 150 MB does not fit in a ConfigMap (limit 1 MiB).
+datasetInit:
+  enabled: false
+  # Same helper image as the bucket hook of chronosml-data.
+  image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+  endpointUrl: http://minio.chronosml-data.svc.cluster.local:9000
+  # <bucket>/<object>, uploaded once with infrastructure/scripts/upload-dataset.ps1.
+  object: data/producer/creditcard.csv
+  # Existing Secret with keys AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+  existingSecret: chronosml-minio
+  sizeLimit: 512Mi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
 
 podAnnotations: {}
 nodeSelector: {}
