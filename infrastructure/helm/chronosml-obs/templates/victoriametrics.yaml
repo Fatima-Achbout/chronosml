@@ -92,6 +92,8 @@ spec:
             - -httpListenAddr=:8428
             - -retentionPeriod={{ $v.retentionPeriod }}
             - -promscrape.config=/etc/victoriametrics/scrape-k8s.yml
+            # A change of the ConfigMap in Git is applied without a restart.
+            - -promscrape.configCheckInterval=1m
           ports:
             - name: http
               containerPort: 8428
