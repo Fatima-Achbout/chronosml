@@ -53,8 +53,8 @@ $forwardArgs = @('--context', $KubeContext, '-n', $Namespace, 'port-forward', 's
 $forward = Start-Process -FilePath 'kubectl' -ArgumentList $forwardArgs -PassThru -WindowStyle Hidden
 $code = 1
 try {
-    $script = 'i=0; until mc alias set m http://host.docker.internal:' + $LocalPort + ' $MC_USER $MC_PASS >/dev/null 2>&1; do ' +
-        'i=$((i+1)); [ $i -ge 30 ] && echo minio not reachable && exit 1; sleep 1; done; ' +
+    $script = 'i=0; until mc alias set m http://host.docker.internal:' + $LocalPort + ' $MC_USER $MC_PASS >/dev/null 2>&1 && mc ls m/' + $Object.Split('/')[0] + ' >/dev/null 2>&1; do ' +
+        'i=$((i+1)); [ $i -ge 90 ] && echo MinIO or its bucket is not ready && exit 1; sleep 1; done; ' +
         'mc cp --quiet /in/dataset.csv m/' + $Object + ' && mc stat m/' + $Object
     & docker run --rm -e MC_USER -e MC_PASS -e MC_CONFIG_DIR=/tmp/.mc -v ($path + ':/in/dataset.csv:ro') --entrypoint /bin/sh $McImage -c $script
     $code = $LASTEXITCODE
