@@ -22,8 +22,8 @@ minio:
 mlflow:
   enabled: true
   image:
-    # Built from infrastructure/images/mlflow (ADR-0008 registry). Replace CHANGE_ME_OWNER.
-    repository: ghcr.io/CHANGE_ME_OWNER/chronosml-mlflow
+    # Built from infrastructure/images/mlflow (ADR-0008 registry).
+    repository: ghcr.io/fatima-achbout/chronosml-mlflow
     # REQUIRED: the CI deploy job writes the Git short SHA. Never 'latest'.
     tag: ""
   # PostgreSQL database used as backend store (CONTRACT section 7, created by chronosml-data).

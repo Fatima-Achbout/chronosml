@@ -74,5 +74,7 @@ def test_gitignore_and_outputs():
 
 
 def test_no_state_or_terraform_dir_in_repo(results):
-    assert not list(REPO_ROOT.rglob("*.tfstate*"))
-    assert not [p for p in REPO_ROOT.rglob(".terraform") if p.is_dir()]
+    # A deployed cluster leaves its state in the working copy: it must be ignored, never committed.
+    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                         cwd=str(REPO_ROOT), capture_output=True, text=True, check=True).stdout
+    assert not [f for f in out.splitlines() if ".tfstate" in f or ".terraform/" in f]

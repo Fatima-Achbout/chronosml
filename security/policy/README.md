@@ -13,7 +13,7 @@ Owner: Engineer 3. Promotion policy for a candidate model (project.txt section 1
 2. Model identity: the sha256 of the candidate `model.json` must equal `model_sha256` of the modelscan summary (the scanned model), `model.json.sha256` (the signed bytes), any `model_sha256:` line a sign or verify report names, and `model.json.sig` must exist.
 3. Data provenance: `lineage.json` `data_version` equals `metadata.json` `data_version` and the dataset hash (md5 or sha256) in the cleanlab summary.
 4. Freshness: a report older than `max_report_age_seconds` (file modification time) is stale and denies the approval. A report dated more than `max_clock_skew_seconds` in the future is denied.
-5. Signer identity (from [`../cosign/SIGNING.md`](../cosign/SIGNING.md)): the verify report must show an allowed mode (`keyless` only) with the pinned issuer and identity regexp of the policy. Key mode never satisfies the policy. Replace `CHANGE_ME_OWNER` once the owner is known (ADR-0008).
+5. Signer identity (from [`../cosign/SIGNING.md`](../cosign/SIGNING.md)): the verify report must show an allowed mode (`keyless` only) with the pinned issuer and identity regexp of the policy. Key mode never satisfies the policy.
 6. No exceptions: `allow_exceptions_for_model_gates` must stay `false` (any other value makes the policy invalid). `security/exceptions.json` is not read.
 
 A policy that lacks one of the four mandatory gates, has an unknown key or a wrong type is invalid (exit 2).

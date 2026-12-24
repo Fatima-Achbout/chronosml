@@ -1,0 +1,69 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"keda.sh/v1alpha1","kind":"ScaledObject","metadata":{"annotations":{},"labels":{"app":"inference-api","app.kubernetes.io/component":"inference-api","app.kubernetes.io/instance":"chronosml-inference-api","app.kubernetes.io/managed-by":"Helm","app.kubernetes.io/name":"inference-api","app.kubernetes.io/part-of":"chronosml","app.kubernetes.io/version":"07a2f93","argocd.argoproj.io/instance":"chronosml-inference-api","helm.sh/chart":"chronosml-service-0.1.0"},"name":"inference-api","namespace":"chronosml-app"},"spec":{"cooldownPeriod":120,"maxReplicaCount":4,"minReplicaCount":1,"pollingInterval":15,"scaleTargetRef":{"apiVersion":"argoproj.io/v1alpha1","kind":"Rollout","name":"inference-api"},"triggers":[{"metadata":{"ignoreNullValues":"true","query":"max(chronosml_consumer_lag{topic=\"transactions\",group=\"inference-api\"})","serverAddress":"http://victoriametrics.chronosml-obs.svc.cluster.local:8428","threshold":"100"},"name":"lag","type":"prometheus"}]}}
+  creationTimestamp: "2026-12-24T12:08:38Z"
+  finalizers:
+  - finalizer.keda.sh
+  generation: 4
+  labels:
+    app: inference-api
+    app.kubernetes.io/component: inference-api
+    app.kubernetes.io/instance: chronosml-inference-api
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: chronosml
+    app.kubernetes.io/version: 07a2f93
+    argocd.argoproj.io/instance: chronosml-inference-api
+    helm.sh/chart: chronosml-service-0.1.0
+    scaledobject.keda.sh/name: inference-api
+  name: inference-api
+  namespace: chronosml-app
+  resourceVersion: "18233"
+  uid: a839023f-1e1a-4d17-9042-507a0055e1bf
+spec:
+  cooldownPeriod: 120
+  maxReplicaCount: 4
+  minReplicaCount: 1
+  pollingInterval: 15
+  scaleTargetRef:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
+    name: inference-api
+  triggers:
+  - metadata:
+      ignoreNullValues: "true"
+      query: max(chronosml_consumer_lag{topic="transactions",group="inference-api"})
+      serverAddress: http://victoriametrics.chronosml-obs.svc.cluster.local:8428
+      threshold: "100"
+    name: lag
+    type: prometheus
+status:
+  conditions:
+  - message: ScaledObject is defined correctly and is ready for scaling
+    reason: ScaledObjectReady
+    status: "True"
+    type: Ready
+  - message: Scaling is not performed because triggers are not active
+    reason: ScalerNotActive
+    status: "False"
+    type: Active
+  - message: No fallbacks are active on this scaled object
+    reason: NoFallbackFound
+    status: "False"
+    type: Fallback
+  - status: Unknown
+    type: Paused
+  externalMetricNames:
+  - s0-prometheus
+  hpaName: keda-hpa-inference-api
+  lastActiveTime: "2026-12-24T13:39:35Z"
+  originalReplicaCount: 1
+  scaleTargetGVKR:
+    group: argoproj.io
+    kind: Rollout
+    resource: rollouts
+    version: v1alpha1
+  scaleTargetKind: argoproj.io/v1alpha1.Rollout

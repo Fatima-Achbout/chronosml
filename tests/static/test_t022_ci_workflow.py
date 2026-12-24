@@ -75,9 +75,13 @@ def test_no_latest_tags():
 def test_build_job_contract():
     wf = _wf()
     build = wf["jobs"]["build"]
-    assert build["strategy"]["matrix"]["service"] == ["producer", "inference-api", "forecaster"]
+    assert build["strategy"]["matrix"]["service"] == ["producer", "inference-api", "forecaster", "console", "mlflow"]
     text = CI.read_text(encoding="utf-8")
     assert "is missing" in text and "exit 1" in text
+    # The MLflow server image has its own context: the chart cannot start without a published image.
+    assert 'mlflow) context="infrastructure/images/mlflow"' in text
+    assert (REPO_ROOT / "infrastructure" / "images" / "mlflow" / "Dockerfile").is_file()
+    assert wf["jobs"]["trivy"]["strategy"]["matrix"]["service"] == build["strategy"]["matrix"]["service"]
     uses = [s["uses"] for s in build["steps"] if "uses" in s]
     for action in ("docker/setup-buildx-action", "docker/login-action", "docker/build-push-action"):
         matching = [u for u in uses if u.startswith(action + "@")]

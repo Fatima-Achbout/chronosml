@@ -4,6 +4,10 @@
 # Canary health analysis (ADR-0015): abort on 5xx ratio only; p99 latency is recorded, not enforced.
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
+# Selector labels: the scrape job (observability/victoriametrics/scrape-k8s.yml) writes the pod label
+# "app" as "service". A selector on a label that no series has returns an empty vector, the analysis ends
+# in Error and every canary is aborted. Only /predict counts: a starting pod answers 503 on /ready.
+# Without /predict traffic the ratio is 0, so the canary passes without having been judged.
 metadata:
   name: {{ $a.templateName }}
   namespace: {{ .Release.Namespace }}
@@ -20,8 +24,8 @@ spec:
         prometheus:
           address: {{ $a.address }}
           query: >-
-            (sum(rate(chronosml_http_requests_total{app="{{ $app }}",status=~"5.."}[{{ $a.window }}])) or vector(0))
-            / clamp_min(sum(rate(chronosml_http_requests_total{app="{{ $app }}"}[{{ $a.window }}])), 1e-9)
+            (sum(rate(chronosml_http_requests_total{service="{{ $app }}",path="/predict",status=~"5.."}[{{ $a.window }}])) or vector(0))
+            / clamp_min(sum(rate(chronosml_http_requests_total{service="{{ $app }}",path="/predict"}[{{ $a.window }}])) or vector(0), 1e-9)
     - name: p99-latency
       interval: {{ $a.interval }}
       count: {{ $a.count }}
@@ -30,5 +34,5 @@ spec:
         prometheus:
           address: {{ $a.address }}
           query: >-
-            histogram_quantile(0.99, sum by (le) (rate(chronosml_http_request_duration_seconds_bucket{app="{{ $app }}"}[{{ $a.window }}])))
+            histogram_quantile(0.99, sum by (le) (rate(chronosml_http_request_duration_seconds_bucket{service="{{ $app }}",path="/predict"}[{{ $a.window }}])))
 {{- end }}

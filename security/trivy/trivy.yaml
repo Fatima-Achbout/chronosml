@@ -6,6 +6,8 @@ severity:
   - CRITICAL
   - HIGH
 exit-code: 1
+# The default of 5 minutes is too short for the runner image (3 GB) on a laptop.
+timeout: 20m
 scan:
   scanners:
     - vuln

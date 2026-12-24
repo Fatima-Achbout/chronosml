@@ -14,9 +14,11 @@ image:
 
 env:
   KAFKA_BOOTSTRAP_SERVERS: redpanda.chronosml-data.svc.cluster.local:9092
-  TOPIC_TRANSACTIONS: transactions
+  # Own topic and group: with the names of the application, the pods under test would take Kafka
+  # partitions from it, and the fault would delay the real decisions.
+  TOPIC_TRANSACTIONS: transactions.test
   TOPIC_TRANSACTIONS_DLQ: transactions.dlq
-  KAFKA_CONSUMER_GROUP: inference-api
+  KAFKA_CONSUMER_GROUP: inference-api-test
   POSTGRES_HOST: postgres.chronosml-data.svc.cluster.local
   POSTGRES_PORT: '5432'
   POSTGRES_DB: chronosml

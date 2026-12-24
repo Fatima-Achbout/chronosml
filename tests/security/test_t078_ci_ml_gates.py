@@ -165,3 +165,32 @@ def test_detect_changes_trigger_paths(tmp_path, path, expected):
     assert res.returncode == 0, res.stdout + res.stderr
     lines = [ln for ln in res.stdout.splitlines() if ln.startswith("run=")]
     assert lines == ["run=" + expected], res.stdout + res.stderr
+
+
+# A push whose pipeline failed is not released: the next push must still see its data change.
+RELEASE_SHIM = """#!/usr/bin/env bash
+case "$1" in
+  log) echo 'deploy: aaaaaaa [skip ci]' ;;
+  merge-base) [ "$3" = aaaaaaa ] && exit %d ;;
+  diff) if [ "$3" = aaaaaaa ]; then echo data/creditcard.csv.dvc; else echo docs/x.md; fi ;;
+  *) exit 1 ;;
+esac
+"""
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("event,ancestor_rc,expected", [
+    ("push", 0, "true"),          # diff against the last release: the unreleased data change is seen
+    ("push", 1, "false"),         # release commit not in the history: falls back to BASE_SHA
+    ("pull_request", 0, "false"),  # a pull request always compares with its own base
+])
+def test_detect_changes_push_compares_with_last_release(tmp_path, event, ancestor_rc, expected):
+    tools.require_docker()
+    (tmp_path / "git").write_text(RELEASE_SHIM % ancestor_rc, encoding="utf-8", newline="\n")
+    (tmp_path / "detect-changes.sh").write_bytes(
+        (REPO_ROOT / "infrastructure" / "ci" / "detect-changes.sh").read_bytes())
+    inner = ("mkdir -p /tmp/bin && cp /work/git /tmp/bin/git && chmod +x /tmp/bin/git && "
+             "PATH=/tmp/bin:$PATH EVENT_NAME=%s BASE_SHA=bbbbbbb HEAD_SHA=ccccccc bash /work/detect-changes.sh" % event)
+    res = tools.docker_run("bash", ["bash", "-c", inner], mounts=[(tmp_path, "/work", "ro")], timeout=300)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "run=" + expected in res.stdout.splitlines(), res.stdout + res.stderr

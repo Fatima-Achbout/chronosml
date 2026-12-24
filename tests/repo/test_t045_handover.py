@@ -106,8 +106,7 @@ def test_no_pass_verdict_in_evidence_templates():
         text = p.read_text(encoding="utf-8")
         assert not re.search(r"\bPASS\b", text), p.name
         assert "NOT RUN" in text, p.name
-    assert not (EVIDENCE / "runs").exists()
-
+    # Recorded runs are separate files, checked by test_t096_final.py.
 
 
 def _tables(text):

@@ -9,7 +9,7 @@ ARGOCD = REPO_ROOT / "gitops" / "argocd"
 APPS_DIR = ARGOCD / "apps"
 PROJECT_FILE = ARGOCD / "project.yaml"
 ROOT_FILE = ARGOCD / "root.yaml"
-REPO_URL = "https://github.com/CHANGE_ME_OWNER/chronosml.git"
+REPO_URL = "https://github.com/Fatima-Achbout/chronosml.git"
 INIT_SQL = "application/db/init.sql"
 LOCAL_SERVER = "https://kubernetes.default.svc"
 CHRONOSML_NAMESPACES = {"chronosml-app", "chronosml-data", "chronosml-mlops", "chronosml-obs", "chronosml-test"}
@@ -47,7 +47,7 @@ def test_expected_applications_exist():
     assert names == {
         "chronosml-secrets", "chronosml-data", "chronosml-producer",
         "chronosml-inference-api", "chronosml-forecaster", "chronosml-obs", "chronosml-obs-config",
-        "chronosml-mlops",
+        "chronosml-mlops", "chronosml-console",
     }
     assert load_app(ROOT_FILE)["metadata"]["name"] == "chronosml-root"
 

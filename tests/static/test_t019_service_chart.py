@@ -146,6 +146,12 @@ def test_probes(service):
 
 
 @pytest.mark.parametrize("service", SERVICES)
+def test_stopping_pod_keeps_answering_for_a_moment(service):
+    command = container(service)["lifecycle"]["preStop"]["exec"]["command"]
+    assert command[0] == "sleep" and 0 < int(command[1]) < 30
+
+
+@pytest.mark.parametrize("service", SERVICES)
 def test_resources_match_contract(service):
     cpu_limit, mem_limit = contract.resource_budget()[service]
     res = container(service)["resources"]
@@ -239,6 +245,33 @@ def test_secret_names_configurable():
     secrets = [e["secretRef"]["name"] for d in yaml.safe_load_all(text) if d and d["kind"] in ("Deployment", "Rollout")
                for e in d["spec"]["template"]["spec"]["containers"][0]["envFrom"] if "secretRef" in e]
     assert secrets == ["other-pg", "other-minio"]
+
+
+def test_producer_dataset_is_fetched_from_minio():
+    """DATASET_PATH must exist in the pod: an init container fills a volume mounted read-only by the producer."""
+    pod = workload("producer")["spec"]["template"]["spec"]
+    assert [c["name"] for c in pod["initContainers"]] == ["fetch-dataset"]
+    init = pod["initContainers"][0]
+    data = yaml.safe_load((REPO_ROOT / "infrastructure/helm/chronosml-data/values.yaml").read_text(encoding="utf-8"))
+    assert init["image"] == data["minio"]["mcImage"]
+    env = {e["name"]: e for e in init["env"]}
+    bucket = env["DATASET_OBJECT"]["value"].split("/")[0]
+    assert bucket in data["minio"]["buckets"]
+    path = kind("producer", "ConfigMap")["data"]["DATASET_PATH"]
+    assert env["DATASET_PATH"]["value"] == path
+    for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        assert env[key]["valueFrom"]["secretKeyRef"] == {"name": "chronosml-minio", "key": key}
+    assert init["securityContext"] == container("producer")["securityContext"]
+    folder = path.rsplit("/", 1)[0]
+    init_mount = next(m for m in init["volumeMounts"] if m["mountPath"] == folder)
+    main_mount = next(m for m in container("producer")["volumeMounts"] if m["mountPath"] == folder)
+    assert main_mount["name"] == init_mount["name"] and main_mount["readOnly"] is True
+    assert any(v["name"] == main_mount["name"] and "emptyDir" in v for v in pod["volumes"])
+
+
+@pytest.mark.parametrize("service", ["inference-api", "forecaster"])
+def test_other_services_have_no_dataset_init(service):
+    assert "initContainers" not in workload(service)["spec"]["template"]["spec"]
 
 
 def test_empty_image_tag_fails():

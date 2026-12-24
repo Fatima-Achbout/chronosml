@@ -779,7 +779,7 @@ def parse_args(argv):
                    help="fraud share of the SYNTHETIC data; the test split needs enough positives, and the drift monitor "
                         "raises a data-quality alert above 0.05 (mlops/drift/thresholds.yaml)")
     p.add_argument("--params", choices=("demo", "repo"), default="demo",
-                   help="demo: small XGBoost model (20 trees, depth 3); repo: models/training/params.yaml")
+                   help="demo: small XGBoost model (20 trees, depth 3); repo: models/training/params.v2.yaml")
     p.add_argument("--network", default="chronosml", help="stack mode: the Compose network")
     p.add_argument("--mlflow-uri", default=None, help="stack mode: MLflow tracking URI (default http://mlflow:5000)")
     p.add_argument("--prefect-api", default="http://prefect:4200/api", help="stack mode: Prefect API URL")

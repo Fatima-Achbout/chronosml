@@ -183,7 +183,6 @@ def test_refuses_to_write_into_docs_evidence(capsys):
     assert code == 2
     assert "docs/evidence" in capsys.readouterr().err
     assert _evidence_digest() == before
-    assert not (EVIDENCE / "runs").exists()
 
 
 # ---------------------------------------------------------------- run against an in-process app
@@ -229,6 +228,18 @@ def test_run_against_delayed_app_writes_result(server, tmp_path):
     md = (runs[0] / "result.md").read_text(encoding="utf-8")
     assert result["evidence_id"] in md and "ESTIMATES" in md and "objective not met" in md and "SYNTHETIC" in md
     assert _evidence_digest() == before
+
+
+def test_saturated_target_does_not_block_the_generator(server):
+    """Two connections and a 50 ms answer serve about 40 req/s: at 400 req/s the rest is reported as failed."""
+    schedule = mi.build_schedule("baseline", 400.0, 2.0)
+    payloads = mi.load_payloads(REPO_ROOT / "tests" / "fixtures" / "events" / "sample.jsonl")
+    out = asyncio.run(mi.run_load(server, schedule, payloads, timeout=1.0, max_connections=2))
+    statuses = [r[2] for r in out["records"]]
+    assert len(statuses) == out["sent"] and out["sent"] > 700
+    assert statuses.count(200) > 10
+    assert {r[3] for r in out["records"] if r[2] == 0} == {"PoolTimeout"}
+    assert out["elapsed_s"] < 6
 
 
 def test_unreachable_target_is_reported_not_hidden(tmp_path):

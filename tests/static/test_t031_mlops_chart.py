@@ -239,7 +239,7 @@ def test_values_file():
 
 def test_mlflow_image_from_repository_and_tag():
     image = container("mlflow")["image"]
-    assert image == "ghcr.io/CHANGE_ME_OWNER/chronosml-mlflow:0000000"
+    assert image == "ghcr.io/fatima-achbout/chronosml-mlflow:0000000"
     assert not image.endswith(":latest")
 
 

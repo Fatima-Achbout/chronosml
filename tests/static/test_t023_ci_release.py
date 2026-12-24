@@ -146,10 +146,11 @@ def test_no_continue_on_error():
 def test_deploy_steps_update_tags_and_push():
     steps = _wf()["jobs"]["deploy"]["steps"]
     runs = "\n".join(s.get("run", "") for s in steps)
-    assert "for svc in producer inference-api forecaster" in runs
+    assert "for svc in producer inference-api forecaster console" in runs
     assert ("python infrastructure/scripts/update_image_tag.py "
             '--file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}"') in runs
     assert ('--file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}"') in runs
+    assert ('--file "gitops/envs/local/values-mlops.yaml" --parent mlflow --tag "${short_sha}"') in runs
     assert "git add gitops/envs/local gitops/envs/test/values-inference-api.yaml" in runs
     assert 'git commit -m "deploy: ${short_sha} [skip ci]"' in runs
     assert "git push" in runs
@@ -251,3 +252,48 @@ def test_real_gitops_values_files_accept_a_tag(tmp_path):
         res = _run(["--file", str(copy), "--tag", "abc1234", "--dry-run"])
         assert res.returncode == 0, (svc, res.stderr)
         assert "abc1234" in res.stdout or "no change" in res.stdout
+
+
+NESTED = """\
+image:
+  tag: '1111111'
+mlflow:
+  enabled: true
+  image:
+    # comment
+    repository: ghcr.io/o/chronosml-mlflow
+    tag: '0000000'
+  database: mlflow
+prefect:
+  image:
+    tag: '2222222'
+"""
+
+
+def test_parent_updates_only_the_nested_image(tmp_path):
+    path = _values(tmp_path, NESTED)
+    res = _run(["--file", str(path), "--parent", "mlflow", "--tag", "abc1234", "--repository", "ghcr.io/p/chronosml-mlflow"])
+    assert res.returncode == 0, res.stderr
+    assert path.read_text(encoding="utf-8") == NESTED.replace("0000000", "abc1234").replace("ghcr.io/o/", "ghcr.io/p/")
+
+
+@pytest.mark.parametrize("parent", ["absent", "enabled"])
+def test_unknown_parent_fails_without_change(tmp_path, parent):
+    path = _values(tmp_path, NESTED)
+    res = _run(["--file", str(path), "--parent", parent, "--tag", "abc1234"])
+    assert res.returncode == 2 and "not found" in res.stderr
+    assert path.read_text(encoding="utf-8") == NESTED
+
+
+def test_parent_without_image_does_not_reach_the_next_block(tmp_path):
+    text = "mlflow:\n  enabled: true\nprefect:\n  image:\n    tag: '2222222'\n"
+    path = _values(tmp_path, text)
+    assert _run(["--file", str(path), "--parent", "mlflow", "--tag", "abc1234"]).returncode == 2
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_real_mlops_values_accept_a_tag(tmp_path):
+    src = REPO_ROOT / "gitops" / "envs" / "local" / "values-mlops.yaml"
+    res = _run(["--file", str(src), "--parent", "mlflow", "--tag", "abc1234", "--dry-run"])
+    assert res.returncode == 0, res.stderr
+    assert "abc1234" in res.stdout or "no change" in res.stdout

@@ -19,14 +19,15 @@ Identity: model version, model sha256 (of `model.json`) and the `data_version` t
 | Section | JSON key | Content |
 |---|---|---|
 | Confusion matrix | `confusion_matrix` | tn, fp, fn, tp at the threshold (`score >= threshold` is fraud) |
-| Metrics | `precision`, `recall`, `f1`, `pr_auc`, `roc_auc`, `brier` | PR-AUC is average precision; `null` when a class is missing; Brier is the mean squared error of the score |
+| Metrics | `precision`, `recall`, `f1`, `pr_auc`, `roc_auc`, `brier`, `mcc`, `confidence_95` | PR-AUC is average precision; `null` when a class is missing; Brier is the mean squared error of the score; MCC uses the four cells of the confusion matrix; the 95 percent intervals of precision, recall and PR-AUC come from 200 bootstrap resamples |
+| Review zone | `review_zone` | transactions with a score from 0.1 to the threshold, the frauds among them and the recall when a person reads them |
 | Accuracy versus the majority-class baseline | `accuracy`, `accuracy_vs_baseline` | accuracy next to the accuracy and recall of always predicting the larger class: shows why accuracy misleads when fraud is rare |
 | Precision at fixed recall | `precision_at_recall` | best precision over all thresholds with recall >= 0.5, 0.8, 0.9, 0.95, 0.99 (`null` if unreachable) |
 | Threshold sweep | `threshold_sweep` | precision, recall, F1 and confusion matrix at thresholds 0.1 to 0.9 |
 
 ## Champion / candidate comparison
 
-Only when `--candidate` is given (`comparison`): champion value, candidate value and delta (candidate minus champion) for precision, recall, F1, PR-AUC, ROC-AUC, Brier and accuracy. A negative Brier delta is an improvement. The report decides nothing: promotion criteria live in `mlops/promotion/criteria.yaml`.
+Only when `--candidate` is given (`comparison`): champion value, candidate value and delta (candidate minus champion) for precision, recall, F1, PR-AUC, ROC-AUC, Brier, MCC and accuracy. `pr_auc_gain` gives the 95 percent interval of the PR-AUC delta on the same resampled rows; when it contains 0, the test set does not show a difference. A negative Brier delta is an improvement. The report decides nothing: promotion criteria live in `mlops/promotion/criteria.yaml`.
 
 ## Usage
 

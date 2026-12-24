@@ -212,3 +212,61 @@ def test_generation_100000_rows_under_30_seconds(tmp_path):
     start = time.monotonic()
     gen.generate(tmp_path / "t.csv", rows=100000)
     assert time.monotonic() - start < 30
+
+
+# ------------------------------------------------------------ quoted CSV (public dataset) and chronological split
+
+
+def _timed_rows(n=100, frauds=(3, 40, 81, 97)):
+    rows = []
+    for i in range(n):
+        row = _good_row("1" if i in frauds else "0")
+        row[0] = str((i * 37) % n)  # not sorted by Time
+        rows.append(row)
+    return rows
+
+
+def _write_quoted(path, header, rows):
+    lines = [",".join('"%s"' % c for c in header)] + [",".join(r[:-1] + ['"%s"' % r[-1]]) for r in rows]
+    path.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
+    return path
+
+
+@pytest.mark.parametrize("mode", ["stratified", "time"])
+def test_quoted_file_gives_the_same_split_as_the_plain_file(tmp_path, mode):
+    rows = _timed_rows()
+    plain = _write(tmp_path / "plain.csv", COLUMNS, rows)
+    quoted = _write_quoted(tmp_path / "quoted.csv", COLUMNS, rows)
+    assert prep.validate(quoted) == []
+    assert prep.count_rows(quoted) == prep.count_rows(plain) == (100, 4)
+    for a, b in zip(prep.split(plain, tmp_path / "p", split_mode=mode), prep.split(quoted, tmp_path / "q", split_mode=mode)):
+        assert a.read_bytes() == b.read_bytes()
+        assert a.read_text(encoding="utf-8").split("\n")[0] == ",".join(COLUMNS)
+
+
+def test_time_split_never_trains_on_the_future(tmp_path):
+    source = _write(tmp_path / "t.csv", COLUMNS, _timed_rows())
+    train, test = prep.split(source, tmp_path / "o", split_mode="time", test_fraction=0.2, val_fraction=0.1)
+
+    def times(path):
+        return [float(l.split(",")[0]) for l in path.read_text(encoding="utf-8").splitlines()[1:]]
+
+    parts = [times(train), times(tmp_path / "o" / "val.csv"), times(test)]
+    assert [len(p) for p in parts] == [70, 10, 20]
+    assert max(parts[0]) < min(parts[1]) and max(parts[1]) < min(parts[2])
+    assert sorted(sum(parts, [])) == sorted(times(source))
+
+
+def test_deduplicate_removes_only_exact_duplicates(tmp_path):
+    rows = _timed_rows()
+    source = _write(tmp_path / "d.csv", COLUMNS, rows + rows[:7])
+    result = prep.stats(source, tmp_path / "o", split_mode="time", deduplicate=True)
+    assert result["duplicates_removed"] == 7 and result["rows_after_dedup"] == 100
+    assert sum(s["rows"] for s in result["splits"].values()) == 100
+
+
+def test_unknown_split_mode_and_fractions_are_rejected(tmp_path):
+    source = _write(tmp_path / "e.csv", COLUMNS, _timed_rows())
+    for kwargs in ({"split_mode": "random"}, {"test_fraction": 0.6, "val_fraction": 0.4}):
+        with pytest.raises(ValueError):
+            prep.split(source, tmp_path / "o", **kwargs)

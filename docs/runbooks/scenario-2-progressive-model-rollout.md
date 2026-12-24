@@ -107,6 +107,7 @@ The new version reaches 100 percent through the canary steps, the analysis `chro
 ### Platform steps
 
 1. New image or model version through CI: the new commit passes the 9 jobs of `.github/workflows/ci.yml` (`test`, `semgrep`, `build`, `trivy`, `cleanlab`, `modelscan`, `cosign-sign`, `verify`, `deploy`). On success the `deploy` job writes the new tag in `gitops/envs/local/values-inference-api.yaml` and pushes the commit `deploy: <short sha>`. If `verify` fails the scenario is the blocked release of [scenario-1-blocked-release.md](scenario-1-blocked-release.md).
+   To release a new model with the same image, commit its version number: set `MODEL_URI: models:/chronosml-fraud/<version>` in the same file. With `models:/chronosml-fraud@champion` nothing changes in Git, so no canary starts, and every pod that restarts or is added by KEDA loads the new champion at once. A pinned version is also rolled back with a Git revert.
 2. ArgoCD detects the commit and syncs. Watch it:
 
    ```bash
@@ -133,11 +134,11 @@ The new version reaches 100 percent through the canary steps, the analysis `chro
 
    ```bash
    curl -s "http://127.0.0.1:8428/api/v1/query" \
-     --data-urlencode 'query=sum(increase(chronosml_http_requests_total{app="inference-api",status=~"5.."}[15m]))' \
+     --data-urlencode 'query=sum(increase(chronosml_http_requests_total{service="inference-api",status=~"5.."}[15m]))' \
      --data-urlencode 'time=<END_TIME_UTC>'
    ```
 
-   Set the range (`15m` above) to cover the window from the start to the end of the rollout. An empty result means no 5xx series exists in the window. Together with `availability.log` (no code other than 200 while ready) this is the evidence for "zero 5xx".
+   Set the range (`15m` above) to cover the window from the start to the end of the rollout. An empty result means no 5xx series exists in the window. Check first that the same query without the `status` selector returns a value, otherwise the selector itself matches nothing. Together with `availability.log` (no code other than 200 while ready) this is the evidence for "zero 5xx".
 
 ## Verification
 

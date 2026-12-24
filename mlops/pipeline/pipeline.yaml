@@ -12,14 +12,18 @@ version: 1
 paths:
   dataset: data/creditcard.csv
   dvc_file: data/creditcard.csv.dvc
-  params: models/training/params.yaml
+  params: models/training/params.v2.yaml
   criteria: mlops/promotion/criteria.yaml
   work_dir: reports/pipeline        # a run writes to <work_dir>/<run_id>/ (reports/ is gitignored)
 
 seed: 42
 
+# prepare: the split is chronological (the last 20 percent of the time range is the test set), so the model is
+# always evaluated on transactions later than the ones it learned from. Exact duplicate rows share their Time and
+# stay on the same side.
 commands:
-  prepare: [python, data/prepare.py, --input, "{dataset}", --out-dir, "{split_dir}", --seed, "{seed}"]
+  prepare: [python, data/prepare.py, --input, "{dataset}", --out-dir, "{split_dir}", --seed, "{seed}",
+            --split-mode, time]
   validate_data: [bash, infrastructure/ci/run-gate.sh, cleanlab, --data, "{train_csv}"]
   train: [python, models/training/train.py, --train, "{train_csv}", --test, "{test_csv}",
           --out, "{model_dir}", --params, "{params}", --seed, "{seed}", --threshold, "{threshold}",

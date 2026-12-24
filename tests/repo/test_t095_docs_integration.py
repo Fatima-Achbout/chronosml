@@ -118,6 +118,7 @@ PS_DRY_RUN_ARGS = {
     "infrastructure/scripts/compose.ps1": [["-Action", "init", "-DryRun"], ["-Action", "up", "-Stubs", "-DryRun"]],
     "infrastructure/scripts/demo.ps1": [["-Target", "compose", "-Action", "reset", "-Stubs", "-Force", "-DryRun"]],
     "infrastructure/scripts/kind.ps1": [["-Action", "create", "-DryRun"]],
+    "infrastructure/scripts/upload-dataset.ps1": [["-DryRun"]],
     "infrastructure/scripts/seal-secrets.ps1": [
         ["-DryRun", "-EnvFile", str(ROOT / ".env.example"), "-AllowDevPlaceholders"]],
     "mlops/demo/scenario2.ps1": [["-Mode", "local", "-DryRun"], ["-Mode", "stack", "-DryRun"]],
@@ -333,7 +334,6 @@ def test_no_evidence_template_contains_pass():
         assert not re.search(r"\bPASS\b", text), p.name
         assert "Verdict" in text and "NOT RUN" in text, p.name
         assert "TODO(measure)" in text, p.name
-    assert not (EVIDENCE / "runs").exists()
 
 
 def test_runbooks_do_not_record_a_pass_verdict():

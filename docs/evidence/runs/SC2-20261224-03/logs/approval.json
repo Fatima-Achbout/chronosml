@@ -1,0 +1,160 @@
+{
+  "approved": true,
+  "candidate_version": "2",
+  "checks": [
+    {
+      "detail": "lineage candidate_version '2'",
+      "name": "candidate version known",
+      "passed": true
+    },
+    {
+      "detail": "step validate_data passed with exit code 0",
+      "name": "gate cleanlab: lineage step",
+      "passed": true
+    },
+    {
+      "detail": "reports/cleanlab/report.txt",
+      "name": "gate cleanlab: report present",
+      "passed": true
+    },
+    {
+      "detail": "047b3db73c7a715c11ba94bdd8dc64ef79e86e4bb97c1726f962d7b33167cd56",
+      "name": "gate cleanlab: report sha256 recorded",
+      "passed": true
+    },
+    {
+      "detail": "report age 8 s",
+      "name": "gate cleanlab: freshness",
+      "passed": true
+    },
+    {
+      "detail": "step sign passed with exit code 0",
+      "name": "gate cosign-sign: lineage step",
+      "passed": true
+    },
+    {
+      "detail": "reports/cosign-sign/report.txt",
+      "name": "gate cosign-sign: report present",
+      "passed": true
+    },
+    {
+      "detail": "d1f8a753bc6dc11ed24ca2d23ebb6c89bd2a97dcfa1c20fd97d63df408d30026",
+      "name": "gate cosign-sign: report sha256 recorded",
+      "passed": true
+    },
+    {
+      "detail": "report age 0 s",
+      "name": "gate cosign-sign: freshness",
+      "passed": true
+    },
+    {
+      "detail": "step scan_model passed with exit code 0",
+      "name": "gate modelscan: lineage step",
+      "passed": true
+    },
+    {
+      "detail": "reports/modelscan/report.txt",
+      "name": "gate modelscan: report present",
+      "passed": true
+    },
+    {
+      "detail": "a774482d1b49679fd9e9b046e1f76e6aa2de05dbd836151c60aab3182497be6b",
+      "name": "gate modelscan: report sha256 recorded",
+      "passed": true
+    },
+    {
+      "detail": "report age 0 s",
+      "name": "gate modelscan: freshness",
+      "passed": true
+    },
+    {
+      "detail": "step verify passed with exit code 0",
+      "name": "gate verify: lineage step",
+      "passed": true
+    },
+    {
+      "detail": "reports/verify/report.txt",
+      "name": "gate verify: report present",
+      "passed": true
+    },
+    {
+      "detail": "74c5481cfabae3c2237fc12384daa4970a7d3db0b13e860ce87f516bfc5d7ea4",
+      "name": "gate verify: report sha256 recorded",
+      "passed": true
+    },
+    {
+      "detail": "report age 0 s",
+      "name": "gate verify: freshness",
+      "passed": true
+    },
+    {
+      "detail": "decision='pass' exit_code=0",
+      "name": "gate cleanlab: status",
+      "passed": true
+    },
+    {
+      "detail": "result='PASSED' exit_code=0",
+      "name": "gate modelscan: status",
+      "passed": true
+    },
+    {
+      "detail": "candidate 41eb78583875dc4bc670bcea3258e4e4162ab76ab04c8dfb02c8c00dafb5b7fd, scanned 41eb78583875dc4bc670bcea3258e4e4162ab76ab04c8dfb02c8c00dafb5b7fd",
+      "name": "model sha256 equals sha scanned by modelscan",
+      "passed": true
+    },
+    {
+      "detail": "report shows the model signed",
+      "name": "gate cosign-sign: status",
+      "passed": true
+    },
+    {
+      "detail": "report shows the model verified",
+      "name": "gate verify: status",
+      "passed": true
+    },
+    {
+      "detail": "mode 'key', allowed ['key']",
+      "name": "signer: mode allowed",
+      "passed": true
+    },
+    {
+      "detail": "sign mode 'key', verify mode 'key'",
+      "name": "signer: sign and verify use the same mode",
+      "passed": true
+    },
+    {
+      "detail": "candidate 41eb78583875dc4bc670bcea3258e4e4162ab76ab04c8dfb02c8c00dafb5b7fd, model.json.sha256 41eb78583875dc4bc670bcea3258e4e4162ab76ab04c8dfb02c8c00dafb5b7fd",
+      "name": "model.json.sha256 equals the candidate sha256 (the signed bytes)",
+      "passed": true
+    },
+    {
+      "detail": "model.json.sig found",
+      "name": "signature file model.json.sig present",
+      "passed": true
+    },
+    {
+      "detail": "lineage 'f29380e50cacb4ce7a2ca0ac98609bea', metadata 'f29380e50cacb4ce7a2ca0ac98609bea'",
+      "name": "data_version: lineage equals metadata.json",
+      "passed": true
+    },
+    {
+      "detail": "data_version 'f29380e50cacb4ce7a2ca0ac98609bea', cleanlab md5 'f29380e50cacb4ce7a2ca0ac98609bea', sha256 '9326ab1bd81b873478b150dfc37a270c262d5dd31d512af9da8863fdbc575587'",
+      "name": "data_version equals the dataset hash of the cleanlab report",
+      "passed": true
+    },
+    {
+      "detail": "lineage '9326ab1bd81b873478b150dfc37a270c262d5dd31d512af9da8863fdbc575587', cleanlab '9326ab1bd81b873478b150dfc37a270c262d5dd31d512af9da8863fdbc575587'",
+      "name": "lineage data_sha256 equals the cleanlab dataset sha256",
+      "passed": true
+    },
+    {
+      "detail": "no incident alert firing (InferenceHighErrorRate, InferenceLatencyP99AboveObjective, ConsumerLagHigh)",
+      "name": "incident freeze",
+      "passed": true
+    }
+  ],
+  "decided_at": "2026-12-24T13:10:11Z",
+  "model_sha256": "41eb78583875dc4bc670bcea3258e4e4162ab76ab04c8dfb02c8c00dafb5b7fd",
+  "policy_sha256": "cde71edcae456a39139bc1f5bb3bbc557d8cff968398ffdb7a5204e532ae865f",
+  "reasons": []
+}

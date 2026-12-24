@@ -80,7 +80,10 @@ This removes the cluster and everything deployed in it. The Compose volumes are 
 - Cluster creation hangs or nodes stay `NotReady`: raise Docker Desktop memory, delete the cluster and recreate it.
 - Pods killed with `OOMKilled`: lower the number of simultaneous components or inference replicas.
 - Image pull failure for `kindest/node`: check network access and that the tag exists on Docker Hub.
+- `terraform destroy` waits several minutes on KEDA: a ScaledObject still has a finalizer and its operator is gone. In another terminal, run `kubectl patch scaledobject inference-api -n chronosml-app --type=merge -p '{"metadata":{"finalizers":null}}'`. Deleting the ArgoCD applications before the destroy avoids it.
 - `cluster already exists`: run `-Action delete` first.
+- `terraform apply` fails with `no cached repo found`: a Helm repository of your own configuration has no cache any more. Run `helm repo update`, or set `HELM_REPOSITORY_CONFIG` and `HELM_REPOSITORY_CACHE` to empty temporary paths for this command.
+- Argo Rollouts, KEDA or `kube-scheduler` restart during the first minutes: the images are being downloaded and the API server answers slowly. On a machine with 7.6 GiB for Docker everything was stable after about 10 minutes.
 - Wrong cluster targeted: the script always passes `--context kind-chronosml`.
 - A pod is rejected in `chronosml-app` or `chronosml-test`: these namespaces enforce Pod Security `restricted` (non-root, no privilege escalation, dropped capabilities, seccomp RuntimeDefault).
 

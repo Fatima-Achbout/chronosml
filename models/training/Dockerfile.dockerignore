@@ -9,4 +9,5 @@
 !training/metrics.py
 !training/evaluate.py
 !training/params.yaml
+!training/params.v2.yaml
 !training/params.fixture.yaml

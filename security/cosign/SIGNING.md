@@ -9,12 +9,13 @@ Owner: Engineer 3. Decision: [ADR-0010](../../docs/decisions/0010-cosign-mode.md
 | Image `chronosml-producer` | `ghcr.io/<owner>/chronosml-producer@sha256:<digest>` | `cosign-sign` job | Signature object in the registry (tag `sha256-<digest>.sig`, next to the image in ghcr.io) |
 | Image `chronosml-inference-api` | `ghcr.io/<owner>/chronosml-inference-api@sha256:<digest>` | `cosign-sign` job | same |
 | Image `chronosml-forecaster` | `ghcr.io/<owner>/chronosml-forecaster@sha256:<digest>` | `cosign-sign` job | same |
+| Image `chronosml-console` | `ghcr.io/<owner>/chronosml-console@sha256:<digest>` | `cosign-sign` job | same |
 | `model.json` of every candidate that passed the gates (Cleanlab, ModelScan) | the MLflow artifact `model.json` | `cosign-sign` gate with `--model <dir>` | `model.json.sig` next to the model in the MLflow artifacts (CONTRACT section 7); in keyless mode also `model.json.bundle` and `model.json.pem` |
 | `provenance.json` (T-092) | next to the model (`<run>/provenance.json`) | `security/ci/cosign-sign.sh` (as a blob, by `security/provenance/collect.py`) | `provenance.json.sig` (and `provenance.json.pem`, `provenance.json.bundle` in keyless mode) next to it |
 
-Images are always signed and verified by digest (`repo@sha256:<64 hex>`). The gates reject tag-only references (exit 2) because a tag can be moved to another image after signing. The three services are `producer`, `inference-api` and `forecaster`; the digests come from the `build` job (artifacts `digest-<service>`).
+Images are always signed and verified by digest (`repo@sha256:<64 hex>`). The gates reject tag-only references (exit 2) because a tag can be moved to another image after signing. The four services are `producer`, `inference-api`, `forecaster` and `console`; the digests come from the `build` job (artifacts `digest-<service>`).
 
-The owner in the image path follows ADR-0008 (placeholder `CHANGE_ME_OWNER` until it is known).
+The owner in the image path follows ADR-0008 (`fatima-achbout`).
 
 ## Not signed
 
@@ -27,7 +28,7 @@ The owner in the image path follows ADR-0008 (placeholder `CHANGE_ME_OWNER` unti
 
 `COSIGN_MODE` selects the mode (default `keyless`).
 
-- `keyless` (CI): the `cosign-sign` job signs with its GitHub OIDC identity (`id-token: write`, only in that job). The signing certificate comes from Fulcio and the entry goes to the Rekor transparency log. The `verify` gate pins the issuer `https://token.actions.githubusercontent.com` and the identity regexp `^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$`. Set `CHRONOSML_SIGNER_IDENTITY_REGEXP` to change it once the owner is known (ADR-0008). Only artifacts signed by `ci.yml` on `refs/heads/main` verify.
+- `keyless` (CI): the `cosign-sign` job signs with its GitHub OIDC identity (`id-token: write`, only in that job). The signing certificate comes from Fulcio and the entry goes to the Rekor transparency log. The `verify` gate pins the issuer `https://token.actions.githubusercontent.com` and the identity regexp `^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$`. Set `CHRONOSML_SIGNER_IDENTITY_REGEXP` to change it if the repository moves (ADR-0008). Only artifacts signed by `ci.yml` on `refs/heads/main` verify.
 - `key` (local, offline, tests): `COSIGN_KEY` is a private key file and `COSIGN_PASSWORD` its password. `verify` uses `COSIGN_PUBLIC_KEY`. The transparency log is not used (upload disabled on signing, ignored on verification), so such signatures never satisfy the keyless CI policy.
 
 Key handling in key mode:

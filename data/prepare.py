@@ -1,4 +1,4 @@
-"""Validation, stratified split and statistics of the SYNTHETIC credit-card dataset.
+"""Validation, split (stratified or chronological) and statistics of a credit-card dataset.
 
 Usage:
   python data/prepare.py --input data/creditcard.csv --out-dir data/prepared
@@ -8,6 +8,7 @@ Usage:
 import argparse
 import csv
 import hashlib
+import io
 import json
 import math
 import random
@@ -90,7 +91,12 @@ def sha256_file(path):
 def _load_body(path, deduplicate=False):
     """Read CSV into (header, rows, duplicates_removed)."""
     with open(path, newline="", encoding="utf-8") as f:
-        lines = f.read().split("\n")
+        text = f.read()
+    if '"' in text or "\r" in text:
+        # The public Kaggle file quotes its header and the Class column. The split works on raw lines and
+        # train.py expects an unquoted header, so write the fields the way csv.reader (used by validate) sees them.
+        text = "\n".join(",".join(row) for row in csv.reader(io.StringIO(text, newline="")))
+    lines = text.split("\n")
     header = lines[0]
     raw_body = [x for x in lines[1:] if x]
     if not deduplicate:
@@ -160,11 +166,11 @@ def count_rows(path):
     with open(path, newline="", encoding="utf-8") as f:
         next(f, None)
         for line in f:
-            line = line.rstrip("\n")
+            line = line.rstrip("\r\n")
             if not line:
                 continue
             rows += 1
-            positives += line.rsplit(",", 1)[1] == "1"
+            positives += line.rsplit(",", 1)[1].strip('"') == "1"
     return rows, positives
 
 
@@ -253,17 +259,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    import os
-
-    if len(sys.argv) == 1 and os.environ.get("CHRONOSML_IDE_RUN") == "1":
-        _root = Path(__file__).resolve().parent.parent
-        sys.exit(main([
-            "--input", str(_root / "data" / "creditcard.csv"),
-            "--out-dir", str(_root / "reports" / "time-split"),
-            "--split-mode", "time",
-            "--deduplicate",
-            "--val-fraction", "0.15",
-            "--test-fraction", "0.15",
-            "--stats",
-        ]))
     sys.exit(main())

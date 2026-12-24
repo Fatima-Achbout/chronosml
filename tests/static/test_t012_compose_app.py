@@ -15,7 +15,8 @@ CUSTOM = ["producer", "inference-api", "forecaster"]
 SECRET_VARS = ["POSTGRES_PASSWORD", "AWS_SECRET_ACCESS_KEY", "GRAFANA_ADMIN_PASSWORD"]
 INIT_SERVICES = ["redpanda-init", "minio-init"]
 # vmalert is an E1 proposal (ADR-0012, T-029), not in CONTRACT section 1 yet.
-EXTRA_SERVICES = ["vmalert"]
+# console is a proposal too (ADR-0021); its tests are in test_t098_console_platform.py.
+EXTRA_SERVICES = ["vmalert", "console"]
 HEALTH_PATH = {"producer": "/health", "inference-api": "/health", "forecaster": "/health",
                "mlflow": "/health", "prefect": "/api/health"}
 

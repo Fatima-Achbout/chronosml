@@ -1,0 +1,23 @@
+2026-12-24T12:22:22Z phase=Healthy step=6 weight= stable=6c9d7f966d current=6c9d7f966d replicas=4 updated=4 available=4 
+2026-12-24T12:22:32Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:22:43Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:22:53Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:23:12Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:23:22Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:23:32Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:23:42Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:23:53Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:24:03Z phase=Progressing step=0 weight= stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:24:20Z phase=Progressing step=0 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T12:24:31Z phase=Paused step=1 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 CanaryPauseStep
+2026-12-24T12:24:42Z phase=Paused step=1 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 CanaryPauseStep
+2026-12-24T12:24:54Z phase=Paused step=1 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 CanaryPauseStep
+2026-12-24T12:25:05Z phase=Paused step=1 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 CanaryPauseStep
+2026-12-24T12:25:16Z phase=Paused step=1 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 CanaryPauseStep
+2026-12-24T12:25:27Z phase=Progressing step=2 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 more replicas need to be updated
+2026-12-24T12:25:38Z phase=Progressing step=2 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 more replicas need to be updated
+2026-12-24T12:25:50Z phase=Progressing step=2 stable=6c9d7f966d current=96976f77d replicas=4 updated=1 available=4 more replicas need to be updated
+2026-12-24T12:26:15Z phase=Degraded step=0 stable=6c9d7f966d current=96976f77d replicas=4 updated= available=4 RolloutAborted: Rollout aborted update to revision 2: Metric "error-ratio" assessed Error due to consecutiveErrors (5) > consecutiveErrorLimit (4): "Error Message: reflect: slice index out of range"
+2026-12-24T12:26:23Z phase=Degraded step=0 stable=6c9d7f966d current=96976f77d replicas=4 updated= available=4 RolloutAborted: Rollout aborted update to revision 2: Metric "error-ratio" assessed Error due to consecutiveErrors (5) > consecutiveErrorLimit (4): "Error Message: reflect: slice index out of range"
+2026-12-24T12:26:32Z phase=Degraded step=0 stable=6c9d7f966d current=96976f77d replicas=4 updated= available=4 RolloutAborted: Rollout aborted update to revision 2: Metric "error-ratio" assessed Error due to consecutiveErrors (5) > consecutiveErrorLimit (4): "Error Message: reflect: slice index out of range"
+2026-12-24T12:26:40Z phase=Degraded step=0 stable=6c9d7f966d current=96976f77d replicas=4 updated= available=4 RolloutAborted: Rollout aborted update to revision 2: Metric "error-ratio" assessed Error due to consecutiveErrors (5) > consecutiveErrorLimit (4): "Error Message: reflect: slice index out of range"

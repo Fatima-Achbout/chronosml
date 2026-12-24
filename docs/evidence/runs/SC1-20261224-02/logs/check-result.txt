@@ -1,0 +1,15 @@
+ChronosML cleanlab gate. SYNTHETIC data only: no real-world performance or security claim.
+decision: BLOCK (exit code 1)
+reason: overall issue_fraction 0.013125 > max_issue_fraction 0.004000
+reason: class 0 issue_fraction 0.005295 > limit 0.002000
+reason: class 1 issue_fraction 0.183499 > limit 0.010000
+data: /app/reports/pipeline/c7751575-e776-4707-a53f-7e2cc6b987e9/data/train.csv
+data md5 (DVC): 9aa1016bc1c0101d0608747d853a7b55
+data sha256: c6755498ceadbec85e1a849e8cd3825a496ac03e5ffd543c3a99dd587dd30d7c
+thresholds: max_issue_fraction=0.004 per_class=0:0.002, 1:0.01
+parameters: n_splits=5 seed=42 max_rows=20000 filter_by=prune_by_noise_rate
+rows: total=16000 checked=16000
+label issues: 210, issue_fraction=0.013125
+  class 0: rows=15297 issues=81 issue_fraction=0.005295
+  class 1: rows=703 issues=129 issue_fraction=0.183499
+top suspicious row indices (0-based data rows, most suspicious first): 10028, 11877, 2787, 7836, 11628, 7666, 4010, 7913, 15107, 6665, 10255, 11568, 11504, 14139, 11377, 2291, 1906, 11522, 3941, 12914

@@ -104,6 +104,7 @@ function Get-ComposeBase {
 
 function Show-ComposeUrls {
     Write-Step 'URLs (all bound to 127.0.0.1)'
+    Write-Host '  Web console      http://127.0.0.1:8080   (start here, no login)'
     Write-Host '  Grafana          http://127.0.0.1:3000   (admin password: GRAFANA_ADMIN_PASSWORD from .env)'
     Write-Host '  MLflow           http://127.0.0.1:5000'
     Write-Host '  Prefect          http://127.0.0.1:4200'
@@ -113,6 +114,7 @@ function Show-ComposeUrls {
 
 function Show-KindUrls {
     Write-Step ('Port-forward commands (run each in its own terminal, stop with Ctrl+C), then open the http://127.0.0.1 URL')
+    Write-Host ('  kubectl --context ' + $KubeContext + ' port-forward -n chronosml-app svc/console 8080:8080      # http://127.0.0.1:8080')
     Write-Host ('  kubectl --context ' + $KubeContext + ' port-forward -n chronosml-obs svc/grafana 3000:3000      # http://127.0.0.1:3000')
     Write-Host ('  kubectl --context ' + $KubeContext + ' port-forward -n chronosml-mlops svc/mlflow 5000:5000      # http://127.0.0.1:5000')
     Write-Host ('  kubectl --context ' + $KubeContext + ' port-forward -n chronosml-mlops svc/prefect 4200:4200     # http://127.0.0.1:4200')

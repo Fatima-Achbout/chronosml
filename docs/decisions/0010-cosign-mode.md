@@ -26,7 +26,7 @@ CONTRACT section 9 has the cosign-sign and verify jobs. E3 sets the key or keyle
 
 Both modes, selected by the environment variable `COSIGN_MODE`, implemented in `security/ci/cosign-sign.sh` and `security/ci/verify.sh`:
 
-- `keyless` (default, used in CI): signing uses the GitHub OIDC token of the `cosign-sign` job (the only job with `id-token: write`). Verification pins the issuer `https://token.actions.githubusercontent.com` and a certificate identity regexp for `.github/workflows/ci.yml` of this repository on `refs/heads/main` (override with `CHRONOSML_SIGNER_IDENTITY_REGEXP`). The repository URL keeps the ADR-0008 placeholder `CHANGE_ME_OWNER` until the owner is known.
+- `keyless` (default, used in CI): signing uses the GitHub OIDC token of the `cosign-sign` job (the only job with `id-token: write`). Verification pins the issuer `https://token.actions.githubusercontent.com` and a certificate identity regexp for `.github/workflows/ci.yml` of this repository on `refs/heads/main` (override with `CHRONOSML_SIGNER_IDENTITY_REGEXP`). The repository URL is the one of ADR-0008.
 - `key` (local, offline and test use): `COSIGN_KEY` (private key file) and `COSIGN_PASSWORD` (from a secret) sign, `COSIGN_PUBLIC_KEY` verifies. Transparency log upload is disabled. Keys are generated per environment and never committed.
 
 What is signed, what is not, where signatures live and where they are verified: `security/cosign/SIGNING.md`.

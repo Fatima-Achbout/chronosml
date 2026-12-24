@@ -22,6 +22,10 @@ env:
 
 envFromSecrets: []
 
+# DATASET_PATH is filled from MinIO before the producer starts (see the chart README).
+datasetInit:
+  enabled: true
+
 resources:
   requests:
     cpu: 100m

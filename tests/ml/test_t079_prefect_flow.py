@@ -161,6 +161,22 @@ def test_drift_argv_and_lineage_path():
     assert core.lineage_path("/app", "/out", "r1") == Path("/out/r1/lineage.json")
 
 
+def test_drift_metrics_are_pushed_and_a_failed_push_is_only_reported():
+    root = Path(core.__file__).resolve().parents[2]
+    summary = {"share_drifted_columns": 0.5, "drift_detected": True, "data_quality_alerts": []}
+    calls = []
+    note = core.push_drift_metrics(summary, root, "http://vm:8428/", lambda url, data: calls.append((url, data)) or 204)
+    assert note == "drift metrics pushed to http://vm:8428/api/v1/import/prometheus"
+    assert calls[0][0] == "http://vm:8428/api/v1/import/prometheus"
+    assert "chronosml_drift_detected 1 " in calls[0][1] and "chronosml_data_quality_alerts 0 " in calls[0][1]
+
+    def refuse(url, data):
+        raise OSError("connection refused")
+    assert "connection refused" in core.push_drift_metrics(summary, root, "http://vm:8428", refuse)
+    assert "HTTP 500" in core.push_drift_metrics(summary, root, "http://vm:8428", lambda url, data: 500)
+    assert "VM_URL is not set" in core.push_drift_metrics(summary, root, None)
+
+
 # ================================================================== host: files
 
 

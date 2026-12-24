@@ -40,8 +40,8 @@ The command copies the tracked and not ignored files of the repository (or of `-
 | `sealed-secrets` | `security/sealed-secrets/check_sealed.py`. Manifests it reports as `PENDING` become findings with status `pending`. | Config-scan image. |
 | `config-scan` | `run-gate.sh config-scan` (offline). | `security/ci/images/config-scan`. |
 | `trivy-fs` | `run-gate.sh trivy --fs .` | `security/ci/images/trivy`, network on, vulnerability database in the volume `chronosml-audit-trivy-cache`. |
-| `trivy-image` | Builds the producer, inference-api, forecaster, training and runner images from the copy, saves each and runs `run-gate.sh trivy --input <archive>`. | Same Trivy image. |
-| `secrets-image` | `security/secrets/check_secrets.py --image <ref>` on the same five images. Runs on the host because it needs the Docker daemon. | Host. |
+| `trivy-image` | Builds the producer, inference-api, forecaster, console, training and runner images from the copy, saves each and runs `run-gate.sh trivy --input <archive>`. | Same Trivy image. |
+| `secrets-image` | `security/secrets/check_secrets.py --image <ref>` on the same six images. Runs on the host because it needs the Docker daemon. | Host. |
 | `cosign-verify` | `run-gate.sh verify` for each `--verify-image <repo>@sha256:<digest>` and `--verify-model <dir>`. Key mode: needs `--cosign-public-key <file>`. Runs only when an input is given. | `security/ci/images/cosign`. |
 | `provenance-verify` | `security/provenance/verify.py --root <--provenance-root>` in key mode. Runs only when the input is given. | `security/provenance`. |
 

@@ -22,8 +22,8 @@ Kind and ArgoCD path:
 - `kind`, `kubectl`, Terraform 1.6 or newer, `kubeseal`, the `argocd` CLI and the `kubectl argo rollouts` plugin.
 - The Compose stack stopped (`docker compose down`) to free memory.
 - A real `.env` for sealing secrets (not `.env.example`).
-- The image repository owner decided (ADR-0008, `image.repository` of `gitops/envs/local/values-inference-api.yaml` still contains a placeholder owner until then).
-- The application images (producer, inference-api, forecaster) are built from `application/` and the CI gates come from `security/`. A real run on Kind still needs the images pushed to a registry that the cluster can pull from (ADR-0008). For a quick runnable demo use Compose.
+- The images published by a CI run on `main` (owner `fatima-achbout`, ADR-0008), including `chronosml-mlflow`.
+- The application images (producer, inference-api, forecaster, console) are built from `application/` and the CI gates come from `security/`. A real run on Kind still needs the images pushed to a registry that the cluster can pull from (ADR-0008). For a quick runnable demo use Compose.
 
 ## Steps
 
@@ -81,8 +81,14 @@ Details and troubleshooting: [local-compose.md](local-compose.md).
    kubectl apply -n argocd -f gitops/argocd/project.yaml -f gitops/argocd/root.yaml
    ```
 
-4. Let ArgoCD sync the applications defined under `gitops/argocd/apps/`: `chronosml-data`, `chronosml-secrets`, `chronosml-obs`, `chronosml-obs-config`, `chronosml-mlops`, `chronosml-producer`, `chronosml-inference-api` and `chronosml-forecaster`.
-5. A release after the first deploy follows the CI flow of [gitops-release.md](gitops-release.md): CI updates `image.tag` in `gitops/envs/local/values-<service>.yaml` with `infrastructure/scripts/update_image_tag.py`, ArgoCD syncs, Argo Rollouts runs the canary (25, 50, 100 percent). Upgrade and rollback: [upgrade-rollback.md](upgrade-rollback.md).
+4. Let ArgoCD sync the applications defined under `gitops/argocd/apps/`: `chronosml-data`, `chronosml-secrets`, `chronosml-obs`, `chronosml-obs-config`, `chronosml-mlops`, `chronosml-producer`, `chronosml-inference-api`, `chronosml-forecaster` and `chronosml-console`.
+5. Upload the dataset that the producer replays. Its pod waits in `Init` until this is done:
+
+   ```powershell
+   .\infrastructure\scripts\upload-dataset.ps1 -KubeContext kind-chronosml
+   ```
+
+6. A release after the first deploy follows the CI flow of [gitops-release.md](gitops-release.md): CI updates `image.tag` in `gitops/envs/local/values-<service>.yaml` with `infrastructure/scripts/update_image_tag.py`, ArgoCD syncs, Argo Rollouts runs the canary (25, 50, 100 percent). Upgrade and rollback: [upgrade-rollback.md](upgrade-rollback.md).
 
 ## Verification
 

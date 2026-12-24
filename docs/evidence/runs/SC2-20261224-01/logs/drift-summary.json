@@ -1,0 +1,202 @@
+{
+  "column_results": {
+    "Amount": {
+      "drift_detected": true,
+      "drift_score": 1.0768117192423136e-15,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V1": {
+      "drift_detected": false,
+      "drift_score": 0.3136800387320582,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V10": {
+      "drift_detected": false,
+      "drift_score": 0.7228251828701066,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V11": {
+      "drift_detected": false,
+      "drift_score": 0.4006338815832625,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V12": {
+      "drift_detected": false,
+      "drift_score": 0.8881734182535203,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V13": {
+      "drift_detected": false,
+      "drift_score": 0.7946637387576738,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V14": {
+      "drift_detected": false,
+      "drift_score": 0.7593695685682871,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V2": {
+      "drift_detected": true,
+      "drift_score": 3.2883325105696894e-75,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V3": {
+      "drift_detected": false,
+      "drift_score": 0.7593695685682871,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V4": {
+      "drift_detected": false,
+      "drift_score": 0.9357699014782725,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V5": {
+      "drift_detected": true,
+      "drift_score": 8.321707198856545e-45,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V6": {
+      "drift_detected": false,
+      "drift_score": 0.34112475112661245,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V7": {
+      "drift_detected": true,
+      "drift_score": 7.173678985416219e-103,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V8": {
+      "drift_detected": false,
+      "drift_score": 0.8282194040312439,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    },
+    "V9": {
+      "drift_detected": true,
+      "drift_score": 4.183999797831446e-66,
+      "stattest": "K-S p_value",
+      "threshold": 0.05
+    }
+  },
+  "columns_skipped": [],
+  "columns_tested": [
+    "Amount",
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14"
+  ],
+  "data_quality_alerts": [],
+  "data_version": "bc6f80edb76746a581a5300917714753",
+  "drift_detected": true,
+  "drifted_columns": [
+    "Amount",
+    "V2",
+    "V5",
+    "V7",
+    "V9"
+  ],
+  "generated_at": "2026-12-24T11:36:26.914Z",
+  "n_current": 1000,
+  "n_reference": 1000,
+  "outcome": "drift",
+  "retraining_candidate": true,
+  "share_drifted_columns": 0.3333333333333333,
+  "synthetic_data": true,
+  "thresholds": {
+    "drift": {
+      "columns": [
+        "Amount",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14"
+      ],
+      "dataset_share": 0.3,
+      "p_value_threshold": 0.05
+    },
+    "quality": {
+      "amount_column": "Amount",
+      "label_column": "Class",
+      "label_share_max": 0.05,
+      "label_share_min": 0.0,
+      "max_malformed_share": 0.0,
+      "max_missing_share": 0.0,
+      "max_non_finite_share": 0.0,
+      "min_amount": 0.0,
+      "required_columns": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount",
+        "Class"
+      ]
+    },
+    "version": 1,
+    "windows": {
+      "current_rows": 1000,
+      "min_current_rows": 200,
+      "reference_rows": 1000,
+      "sample_seed": 42
+    }
+  }
+}

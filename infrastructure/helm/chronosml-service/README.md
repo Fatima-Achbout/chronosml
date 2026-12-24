@@ -23,3 +23,15 @@ Triggers (KEDA uses the maximum of the per-trigger replica counts):
 2. `lag`: `max(chronosml_consumer_lag{topic="transactions",group="inference-api"})`. This reactive signal drives scaling whenever the forecast is stale or invalid.
 
 Live scaling behaviour needs a cluster with KEDA and is verified manually (scenario-3 runbook and evidence in `docs/evidence/scenario-3-predictive-scaling.md`). The chart tests only check the rendered manifests.
+
+## Dataset volume (producer)
+
+With `datasetInit.enabled: true` (set in `gitops/envs/local/values-producer.yaml`) an init container copies `datasetInit.object` from MinIO to an `emptyDir` mounted at the directory of `DATASET_PATH`. The service container mounts it read-only. The dataset (about 30 MB synthetic, 150 MB for the public one) is far above the 1 MiB limit of a ConfigMap, and it must not be in Git or in the image.
+
+Upload the object once per cluster, after the `chronosml-data` application is healthy:
+
+```powershell
+.\infrastructure\scripts\upload-dataset.ps1 -KubeContext kind-chronosml
+```
+
+Until the object exists the init container fails and Kubernetes retries it, so the producer pod stays in `Init` and starts by itself after the upload.

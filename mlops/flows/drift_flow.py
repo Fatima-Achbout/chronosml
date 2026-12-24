@@ -8,10 +8,12 @@ calls the flow 'chronosml-retrain' as a subflow if, and only if, drift_detected 
 window has no data-quality alert (core.should_retrain). A data-quality alert never triggers a
 retraining, even when drift is also detected. The promotion rules stay those of the retraining flow:
 the candidate is compared with the champion on the same test set and needs the gates and the approval.
+When VM_URL is set, the drift gauges are pushed to VictoriaMetrics (dashboard ML lifecycle, alert DriftDetected).
 All data is SYNTHETIC.
 """
 import argparse
 import json
+import os
 import sys
 import uuid
 from pathlib import Path
@@ -66,6 +68,7 @@ def drift_check_flow(reference_path: str, current_path: str, retrain_data_path: 
     out_dir = root_path / (output_dir or "reports/drift/%s" % run_id)  # an absolute output_dir stays as is
     argv = core.drift_argv(root_path, reference_path, current_path, out_dir, thresholds_path, data_version)
     summary = run_drift_check(str(root_path), argv, str(out_dir))
+    logger.info(core.push_drift_metrics(summary, root_path, os.environ.get("VM_URL")))
     retrain, reason = core.should_retrain(summary)
     logger.info("drift_detected=%s, data_quality_alerts=%d, retrain=%s: %s", summary.get("drift_detected"),
                 len(summary.get("data_quality_alerts") or []), retrain, reason)
@@ -99,7 +102,7 @@ def build_parser():
     parser.add_argument("--cosign-mode", default="keyless", choices=core.COSIGN_MODES)
     parser.add_argument("--cosign-key", help="cosign private key file (key mode; the password is COSIGN_PASSWORD)")
     parser.add_argument("--cosign-public-key", help="cosign public key file (key mode)")
-    parser.add_argument("--params-path", help="XGBoost parameters YAML (default models/training/params.yaml)")
+    parser.add_argument("--params-path", help="XGBoost parameters YAML (default models/training/params.v2.yaml)")
     parser.add_argument("--approval-policy", help="policy file for security/policy/approve.py")
     parser.add_argument("--artifact-root", help="MLflow artifact root of a new experiment (default env MLFLOW_ARTIFACT_ROOT)")
     return parser

@@ -19,7 +19,7 @@ import yaml
 
 from tests._lib import compose, contract, helm
 from tests._lib.paths import REPO_ROOT
-from tests._lib.platform import CUSTOM_SERVICES, VMALERT_BUDGET
+from tests._lib.platform import CONSOLE_BUDGET, CUSTOM_SERVICES, VMALERT_BUDGET
 
 ENVS = REPO_ROOT / "gitops" / "envs"
 COMPOSE_FILES = [REPO_ROOT / "docker-compose.yml", REPO_ROOT / "infrastructure" / "stubs" / "compose.stubs.yml"]
@@ -43,6 +43,7 @@ CHART_OF_VALUES = {
     "values-inference-api.yaml": "chronosml-service",
     "values-producer.yaml": "chronosml-service",
     "values-forecaster.yaml": "chronosml-service",
+    "values-console.yaml": "chronosml-service",
 }
 PERSISTENT = ("postgres", "redpanda", "minio", "victoriametrics", "grafana")
 # Compose service -> Kubernetes container with the same third-party image.
@@ -130,11 +131,15 @@ def k8s_containers():
             if pod is None:
                 continue
             name = doc["metadata"]["name"]
-            long_running = doc["kind"] in LONG_RUNNING_KINDS
+            workload_runs = doc["kind"] in LONG_RUNNING_KINDS
             replicas = 1
-            if long_running:
+            if workload_runs:
                 replicas = max_replicas.get(name, doc["spec"].get("replicas", 1))
-            for container in pod.get("containers", []) + pod.get("initContainers", []):
+            main = pod.get("containers", [])
+            for container in main + pod.get("initContainers", []):
+                # An init container ends before the service starts: it follows the init job rules
+                # (small budget, no probes) and is not added to the running total.
+                long_running = workload_runs and container in main
                 items.append({
                     "id": "%s:%s/%s" % (rel(path), doc["kind"], container["name"]),
                     "service": name if long_running else container["name"],
@@ -244,6 +249,7 @@ def compose_one_shot(svc):
 def budget():
     result = {name: (cpu, mem) for name, (cpu, mem) in contract.resource_budget().items()}
     result["vmalert"] = VMALERT_BUDGET
+    result["console"] = CONSOLE_BUDGET  # ADR-0021
     return result
 
 
@@ -326,9 +332,9 @@ def test_resource_review_documents_every_exception():
 def test_kubernetes_renders_cover_all_workloads():
     names = {c["service"] for c in long_running()}
     expected = {"producer", "inference-api", "forecaster", "redpanda", "postgres", "minio", "mlflow", "prefect",
-                "victoriametrics", "grafana", "vmalert"}
+                "victoriametrics", "grafana", "vmalert", "console"}
     assert expected <= names, sorted(expected - names)
-    assert {c["service"] for c in init_jobs()} == {"create-topics", "create-buckets"}
+    assert {c["service"] for c in init_jobs()} == {"create-topics", "create-buckets", "fetch-dataset"}
 
 
 def test_kubernetes_requests_and_limits_present_and_consistent():

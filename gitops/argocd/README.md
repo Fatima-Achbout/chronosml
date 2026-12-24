@@ -14,7 +14,7 @@ All Applications use project `chronosml`, `targetRevision: main`, automated sync
 
 ## Placeholder
 
-The repository URL is `https://github.com/CHANGE_ME_OWNER/chronosml.git` until the owner is known (ADR-0008). Replace it in this folder with a single search and replace.
+The repository URL is `https://github.com/Fatima-Achbout/chronosml.git` (ADR-0008).
 
 ## Bootstrap
 

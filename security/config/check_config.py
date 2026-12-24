@@ -9,7 +9,7 @@ Checks (rule ids in brackets, each violation names rule, file, resource and a sp
   Rendered Kubernetes manifests (*.rendered.yaml in --rendered)
     every pod:    [k8s-privileged] [k8s-host-path] [k8s-host-namespace] [k8s-limits] [k8s-image-pin]
     custom pods:  [k8s-non-root] [k8s-read-only-root] [k8s-privilege-escalation] [k8s-capabilities]
-                  (custom = producer, inference-api, forecaster, mlflow or an image named chronosml-*)
+                  (custom = producer, inference-api, forecaster, console, mlflow or an image named chronosml-*)
     secret rules: [k8s-secret-literal] [k8s-secret-ref] [k8s-secret-object] [k8s-secret-url]
   Compose files (--compose; the first file is the base file, the others are overrides)
                   [compose-port-binding] [compose-secret-literal] [compose-secret-url] [compose-privileged]
@@ -42,7 +42,7 @@ EXIT_OK, EXIT_BLOCK, EXIT_INPUT = 0, 1, 2
 
 TEST_NAMESPACE = "chronosml-test"  # ADR-0011 (proposed): the only namespace chaos may target
 CUSTOM_UID = 10001
-CUSTOM_WORKLOADS = ("producer", "inference-api", "forecaster", "mlflow")
+CUSTOM_WORKLOADS = ("producer", "inference-api", "forecaster", "console", "mlflow")
 MAX_CHAOS_SECONDS = 600
 REQUIRED_FIELDS = ("tool", "rule_id", "path", "justification", "owner", "expires")
 OPTIONAL_FIELDS = ("resource",)

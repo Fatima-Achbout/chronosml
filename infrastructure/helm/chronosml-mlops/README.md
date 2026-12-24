@@ -9,7 +9,7 @@ MLOps runtime for namespace `chronosml-mlops` (CONTRACT sections 1, 3, 7, 8). Ow
 
 ## Images
 
-- `mlflow`: built from `infrastructure/images/mlflow`, `ghcr.io/CHANGE_ME_OWNER/chronosml-mlflow`. `mlflow.image.tag` is required (empty fails the render, `latest` is refused). The CI deploy job writes the Git short SHA.
+- `mlflow`: built from `infrastructure/images/mlflow`, `ghcr.io/fatima-achbout/chronosml-mlflow`. `mlflow.image.tag` is required (empty fails the render, `latest` is refused). The CI deploy job writes the Git short SHA.
 - `prefect`: `prefecthq/prefect:3.6.25-python3.12`, the same image as `docker-compose.yml`.
 
 ## Upgrading existing databases

@@ -4,7 +4,7 @@ Owner: Engineer 2 (ML / MLOps / AIOps). See section 10 of [docs/CONTRACT.md](../
 
 ## Purpose
 
-Datasets and data versioning for the fraud model. All data is synthetic: it is produced by a generator and contains no real transactions or personal data. Any metric computed on it says nothing about real-world fraud detection.
+Datasets and data versioning for the fraud model. The versioned dataset is synthetic: it is produced by a generator and contains no real transactions or personal data. Any metric computed on it says nothing about real-world fraud detection. The model parameters were chosen on the public Kaggle dataset, which stays outside Git: see [KAGGLE.md](KAGGLE.md).
 
 ## Contents
 
@@ -12,7 +12,8 @@ Datasets and data versioning for the fraud model. All data is synthetic: it is p
 |---|---|
 | `generate_dataset.py` | Deterministic synthetic generator (stdlib + numpy). Options `--rows` (100000), `--seed` (42), `--fraud-rate` (0.0017), `--profile` (`normal`, `seasonal`, `poisoned`), `--poison-rate` (0.05, `poisoned` only; writes the sidecar `<out>.poison.json`, never read by training), `--out`. |
 | `schema.json` | Ordered columns `Time,V1..V28,Amount,Class`, types and constraints. |
-| `prepare.py` | `validate(path)` returns readable errors; stratified train/test split (`--seed`, `--test-fraction` 0.2); `--stats` prints JSON (counts and sha256). |
+| `prepare.py` | `validate(path)` returns readable errors; train/test split (`--seed`, `--test-fraction` 0.2, optional `--val-fraction`), stratified by default or chronological with `--split-mode time` (used by the pipeline); `--deduplicate`; accepts the quoted CSV of Kaggle; `--stats` prints JSON (counts and sha256). |
+| `KAGGLE.md` | Public dataset: origin, use, measured comparison of the parameter files. |
 | `DATASET.md` | Datasheet: origin, features, imbalance, limits, statistics table. |
 | `creditcard.csv.dvc` | DVC pointer to the default generated dataset (md5, size). The CSV itself is not in Git; it lives in the MinIO bucket `data`. |
 | `.gitignore` | Written by DVC: ignores `/creditcard.csv`. |

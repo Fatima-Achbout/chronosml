@@ -1,0 +1,63 @@
+{
+  "candidate_metrics": {
+    "pr_auc": 0.9939183065809141,
+    "precision": 0.989010989010989,
+    "recall": 0.9278350515463918
+  },
+  "champion_metrics": {
+    "pr_auc": 0.9846043465605624,
+    "precision": 1.0,
+    "recall": 0.7216494845360825
+  },
+  "champion_present": true,
+  "checks": [
+    {
+      "name": "absolute_pr_auc",
+      "passed": true,
+      "threshold": 0.5,
+      "value": 0.9939183065809141
+    },
+    {
+      "name": "absolute_recall",
+      "passed": true,
+      "threshold": 0.5,
+      "value": 0.9278350515463918
+    },
+    {
+      "name": "absolute_precision",
+      "passed": true,
+      "threshold": 0.5,
+      "value": 0.989010989010989
+    },
+    {
+      "name": "relative_pr_auc",
+      "passed": true,
+      "threshold": 0.9646043465605624,
+      "value": 0.9939183065809141
+    },
+    {
+      "name": "relative_recall",
+      "passed": true,
+      "threshold": 0.7016494845360824,
+      "value": 0.9278350515463918
+    }
+  ],
+  "criteria": {
+    "absolute": {
+      "min_pr_auc": 0.5,
+      "min_precision": 0.5,
+      "min_recall": 0.5
+    },
+    "relative": {
+      "pr_auc_tolerance": 0.02,
+      "recall_tolerance": 0.02
+    },
+    "threshold": 0.5,
+    "version": 1
+  },
+  "generated_at": "2026-12-24T13:09:58Z",
+  "note": "necessary but not sufficient: promotion also needs the E3 approval (T-077)",
+  "passed": true,
+  "reasons": [],
+  "synthetic_data": true
+}

@@ -1,0 +1,19 @@
+2026-12-24T14:22:41Z fault applied
+2026-12-24T14:22:50Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:23:05Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:23:21Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:23:36Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:23:51Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:24:07Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:24:22Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:24:37Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:24:53Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:25:08Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:25:24Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:25:39Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:25:54Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:26:10Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:26:25Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:26:40Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;
+2026-12-24T14:28:26Z fault removed by its own duration
+2026-12-24T14:28:26Z inference-api-7657c7f9d-dc46p 1/1 Running 0;inference-api-7657c7f9d-hbqsq 1/1 Running 0;

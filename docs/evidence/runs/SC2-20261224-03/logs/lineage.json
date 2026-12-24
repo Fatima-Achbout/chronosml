@@ -1,0 +1,111 @@
+{
+  "candidate_version": "2",
+  "champion_after": "2",
+  "champion_before": "1",
+  "data_path": "/work/data/retrain.csv",
+  "data_sha256": "9326ab1bd81b873478b150dfc37a270c262d5dd31d512af9da8863fdbc575587",
+  "data_version": "f29380e50cacb4ce7a2ca0ac98609bea",
+  "decision": "promote",
+  "finished_at": "2026-12-24T13:10:11Z",
+  "git_sha": "31eba1a8ecbf4f7dca061618f11fd6f3fd8931f6",
+  "params": {
+    "colsample_bytree": 0.7,
+    "dataset_path": "/work/data/retrain.csv",
+    "dataset_sha256": "2c6a46cdefa675b01ffa0dbcc1b6f55a8589179f5f41a6a1e9f59a480df8f064",
+    "dataset_version": "8196233015150ac54305f7a70d1e4a54",
+    "eta": 0.03,
+    "eval_metric": "aucpr",
+    "gamma": 0.2,
+    "max_delta_step": 1,
+    "max_depth": 4,
+    "min_child_weight": 10,
+    "n_estimators": 385,
+    "nthread": 1,
+    "objective": "binary:logistic",
+    "reg_alpha": 1.0,
+    "reg_lambda": 10.0,
+    "scale_pos_weight": 2.5,
+    "seed": 42,
+    "subsample": 0.8,
+    "tree_method": "hist"
+  },
+  "reasons": [
+    "all steps passed"
+  ],
+  "run_id": "371aec29-fad2-4471-a639-fb7883dc01c0",
+  "started_at": "2026-12-24T13:09:58Z",
+  "status": "promoted",
+  "steps": [
+    {
+      "exit_code": 0,
+      "name": "prepare_clean_data",
+      "reason": null,
+      "report_sha256": null,
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "validate_data",
+      "reason": null,
+      "report_sha256": "047b3db73c7a715c11ba94bdd8dc64ef79e86e4bb97c1726f962d7b33167cd56",
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "train",
+      "reason": null,
+      "report_sha256": null,
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "evaluate",
+      "reason": null,
+      "report_sha256": "9b592acbebbf44e3c896a39dbe339621f424c631d223967787872f2caf04e674",
+      "status": "passed"
+    },
+    {
+      "exit_code": null,
+      "name": "register_candidate",
+      "reason": null,
+      "report_sha256": null,
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "scan_model",
+      "reason": null,
+      "report_sha256": "a774482d1b49679fd9e9b046e1f76e6aa2de05dbd836151c60aab3182497be6b",
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "sign",
+      "reason": null,
+      "report_sha256": "d1f8a753bc6dc11ed24ca2d23ebb6c89bd2a97dcfa1c20fd97d63df408d30026",
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "verify",
+      "reason": null,
+      "report_sha256": "74c5481cfabae3c2237fc12384daa4970a7d3db0b13e860ce87f516bfc5d7ea4",
+      "status": "passed"
+    },
+    {
+      "exit_code": 0,
+      "name": "request_approval",
+      "reason": null,
+      "report_sha256": "06ebed3f8c39c535332eba9589700561609ace5fd266f0fa665404178c9cd380",
+      "status": "passed"
+    },
+    {
+      "exit_code": null,
+      "name": "promote",
+      "reason": null,
+      "report_sha256": null,
+      "status": "passed"
+    }
+  ],
+  "synthetic_data": true
+}

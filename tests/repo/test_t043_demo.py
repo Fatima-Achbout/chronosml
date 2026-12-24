@@ -51,7 +51,7 @@ def test_compose_reset_force_prints_reset_wait_seed_in_order():
     seed = _index_of(out, "--from-jsonl /events/sample.jsonl", wait_cmd)
     assert "infrastructure/stubs/compose.stubs.yml" in out
     assert "tests/fixtures/events" in out[wait_cmd:seed]
-    for url in ("127.0.0.1:3000", "127.0.0.1:5000", "127.0.0.1:4200", "127.0.0.1:9001", "127.0.0.1:8880"):
+    for url in ("127.0.0.1:8080", "127.0.0.1:3000", "127.0.0.1:5000", "127.0.0.1:4200", "127.0.0.1:9001", "127.0.0.1:8880"):
         assert url in out[seed:], url
     assert len(TIMESTAMP.findall(out)) >= 4
 

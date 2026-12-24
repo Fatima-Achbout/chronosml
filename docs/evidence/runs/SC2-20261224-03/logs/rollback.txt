@@ -1,0 +1,13 @@
+commit 6c35a40d03aef841ba550dcc58412a2cac499fe5 rollback: model 2 -> 1
+pushed 2026-12-24T14:15:11Z
+inference-api-647594b474-4-2    Successful
+ready after: {"status":"ready","model_version":"1","model_name":"chronosml-fraud","checks":{"model":"ok","postgres":"ok","redpanda":"ok"}}
+time="2026-12-24T14:19:38Z" level=warning msg="Request Failed" error="Post \"http://inference-api.chronosml-app.svc.cluster.local:8000/predict\": dial tcp 10.96.121.170:8000: connect: connection refused"
+time="2026-12-24T14:19:38Z" level=warning msg="Request Failed" error="Post \"http://inference-api.chronosml-app.svc.cluster.local:8000/predict\": dial tcp 10.96.121.170:8000: connect: connection refused"
+time="2026-12-24T14:20:08Z" level=warning msg="Request Failed" error="Post \"http://inference-api.chronosml-app.svc.cluster.local:8000/predict\": dial: i/o timeout"
+test_id: sc2-rollback
+target: http://inference-api.chronosml-app.svc.cluster.local:8000
+http_reqs: 7201 (20.00/s)
+http_req_failed rate: 0.00041660880433273156
+checks rate: 0.9995833911956673
+http_req_duration ms: p50=2.74 p95=4.60 p99=6.13

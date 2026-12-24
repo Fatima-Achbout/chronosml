@@ -1,0 +1,19 @@
+# v3 XGBoost parameters: small boosted forest (4 trees per round).
+# Chosen on the training period of the public Kaggle data only, with 4 time-ordered
+# folds and 5 seeds (data/KAGGLE.md). Averaging trees makes the result depend less on the seed.
+objective: binary:logistic
+eval_metric: aucpr
+tree_method: hist
+scale_pos_weight: 2.5
+max_delta_step: 1
+max_depth: 5
+min_child_weight: 5
+gamma: 1.0
+subsample: 0.5
+colsample_bytree: 0.7
+reg_lambda: 10.0
+reg_alpha: 0.0
+eta: 0.05
+n_estimators: 300
+num_parallel_tree: 4
+nthread: 1

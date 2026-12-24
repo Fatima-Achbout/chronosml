@@ -41,6 +41,9 @@ def iter_files():
             yield base
             continue
         for p in sorted(base.rglob("*")):
+            # terraform.tfstate holds the cluster keys: test_t017 checks that Git ignores it
+            if ".tfstate" in p.name:
+                continue
             if p.is_file() and not (set(p.relative_to(REPO_ROOT).parts) & SKIP_DIRS):
                 yield p
 

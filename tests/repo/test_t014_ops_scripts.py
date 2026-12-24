@@ -117,6 +117,16 @@ def test_init_missing_model_dir_fails(tmp_path):
     assert "model directory not found" in proc.stdout
 
 
+def test_train_dry_run_trains_then_seeds_the_same_volume():
+    proc = run_ps(SCRIPT, ["-Action", "train", "-DryRun"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    steps = ["data/prepare.py", "docker build -t chronosml/training:dev", "--params /app/params.v2.yaml",
+             "reports/local-model/model:/seed:ro"]
+    places = [proc.stdout.index(step) for step in steps]
+    assert places == sorted(places)
+    assert "chronosml_models:/models" in proc.stdout and "tests/fixtures/model" not in proc.stdout
+
+
 def test_existing_actions_unchanged_by_init():
     proc = run_ps(SCRIPT, ["-Action", "up", "-DryRun"])
     assert proc.returncode == 0, proc.stdout + proc.stderr

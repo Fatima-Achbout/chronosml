@@ -18,8 +18,12 @@ metadata:
     {{- include "chronosml-obs.labels" $ctx | nindent 4 }}
 rules:
   - apiGroups: [""]
-    resources: ["pods", "services", "endpoints"]
+    resources: ["pods", "services", "endpoints", "nodes"]
     verbs: ["get", "list", "watch"]
+  # cAdvisor metrics of the kubelet (ADR-0020). Not nodes/proxy, which would give access to the whole kubelet API.
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -88,6 +92,10 @@ spec:
             - -httpListenAddr=:8428
             - -retentionPeriod={{ $v.retentionPeriod }}
             - -promscrape.config=/etc/victoriametrics/scrape-k8s.yml
+            # A change of the ConfigMap in Git is applied without a restart.
+            - -promscrape.configCheckInterval=1m
+            # The default hides the newest 30 s of samples and repeats the last value: the forecaster and KEDA would react late.
+            - -search.latencyOffset=1s
           ports:
             - name: http
               containerPort: 8428

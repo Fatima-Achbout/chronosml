@@ -27,6 +27,7 @@ Regenerate the table after a resource change with `python -m tests.static.test_t
 
 | Service | CPU limit | Memory limit (MiB) | Replicas | Source file |
 |---|---|---|---|---|
+| `console` | 0.25 | 256 | 1 | `gitops/envs/local/values-console.yaml` |
 | `minio` | 0.5 | 512 | 1 | `gitops/envs/local/values-data.yaml` |
 | `postgres` | 0.5 | 512 | 1 | `gitops/envs/local/values-data.yaml` |
 | `redpanda` | 1 | 1024 | 1 | `gitops/envs/local/values-data.yaml` |
@@ -52,7 +53,7 @@ Regenerate the table after a resource change with `python -m tests.static.test_t
 | `keda/operator` | 0.3 | 256 | 1 | `infrastructure/terraform/values/keda.yaml` |
 | `keda/webhooks` | 0.1 | 64 | 1 | `infrastructure/terraform/values/keda.yaml` |
 | `sealed-secrets/controller` | 0.1 | 128 | 1 | `infrastructure/terraform/values/sealed-secrets.yaml` |
-| **Total (limit x replicas)** | **14.4** | **13824** (13.50 GiB) | | |
+| **Total (limit x replicas)** | **14.65** | **14080** (13.75 GiB) | | |
 
 <!-- END GENERATED TABLE -->
 

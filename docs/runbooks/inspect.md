@@ -13,6 +13,10 @@ Check that ChronosML is healthy and find out what it is doing: health and readin
 
 ## Steps
 
+### 0. Web console
+
+The [web console](../../application/console/README.md) shows the state of the services, the current alerts with the action to take, and every decision. Compose: `docker compose --profile ui up -d`, then open http://localhost:8080. Kind: `kubectl port-forward -n chronosml-app svc/console 8080:8080`. The next steps give the same information, and more, on the command line.
+
 ### 1. Health and readiness
 
 `/health` answers when the process is alive. `/ready` answers 200 only when the model is loaded and PostgreSQL and Redpanda are reachable, otherwise 503 (CONTRACT section 2).
@@ -59,13 +63,14 @@ The inference API runs as an Argo Rollout, so select its pods by label: `kubectl
 
 Compose: `docker compose --profile ui up -d`, then open http://localhost:3000 (admin password `GRAFANA_ADMIN_PASSWORD` from `.env`). Kind: `kubectl port-forward -n chronosml-obs svc/grafana 3000:3000`.
 
-The three provisioned dashboards (`observability/grafana/dashboards/`), opened by uid at `http://localhost:3000/d/<uid>`:
+The four provisioned dashboards (`observability/grafana/dashboards/`), opened by uid at `http://localhost:3000/d/<uid>`:
 
 | Dashboard | Grafana uid | Shows |
 |---|---|---|
 | Platform | uid `chronosml-platform` | service health, transaction volume, prediction distribution, latency |
 | ML lifecycle | uid `chronosml-ml-lifecycle` | model version and ML lifecycle signals |
 | Predictive autoscaling | uid `chronosml-autoscaling` | forecast, forecast age, consumer lag, ready pods, latency percentiles |
+| Container resources | uid `chronosml-resources` | CPU and memory per pod and namespace (Kind only; use `docker stats` on Compose) |
 
 Set the time range explicitly and keep the UTC range visible when taking a screenshot.
 

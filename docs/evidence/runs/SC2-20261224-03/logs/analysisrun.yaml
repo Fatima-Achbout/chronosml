@@ -1,0 +1,108 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisRun
+metadata:
+  annotations:
+    rollout.argoproj.io/revision: "3"
+  creationTimestamp: "2026-12-24T13:14:30Z"
+  generation: 5
+  labels:
+    app: inference-api
+    app.kubernetes.io/instance: chronosml-inference-api
+    app.kubernetes.io/name: inference-api
+    rollout-type: Step
+    rollouts-pod-template-hash: 97bff7858
+    step-index: "2"
+  name: inference-api-97bff7858-3-2
+  namespace: chronosml-app
+  ownerReferences:
+  - apiVersion: argoproj.io/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Rollout
+    name: inference-api
+    uid: 34c6c1b7-6138-4534-8b53-1a32b6568b7e
+  resourceVersion: "13947"
+  uid: 0d05bbda-37bd-45ed-915a-cae6996f1138
+spec:
+  metrics:
+  - count: 4
+    failureLimit: 1
+    interval: 30s
+    name: error-ratio
+    provider:
+      prometheus:
+        address: http://victoriametrics.chronosml-obs.svc.cluster.local:8428
+        authentication:
+          oauth2: {}
+          sigv4: {}
+        query: (sum(rate(chronosml_http_requests_total{service="inference-api",path="/predict",status=~"5.."}[2m]))
+          or vector(0)) / clamp_min(sum(rate(chronosml_http_requests_total{service="inference-api",path="/predict"}[2m]))
+          or vector(0), 1e-9)
+    successCondition: result[0] < 0.01
+  - count: 4
+    interval: 30s
+    name: p99-latency
+    provider:
+      prometheus:
+        address: http://victoriametrics.chronosml-obs.svc.cluster.local:8428
+        authentication:
+          oauth2: {}
+          sigv4: {}
+        query: histogram_quantile(0.99, sum by (le) (rate(chronosml_http_request_duration_seconds_bucket{service="inference-api",path="/predict"}[2m])))
+status:
+  completedAt: "2026-12-24T13:16:00Z"
+  dryRunSummary: {}
+  metricResults:
+  - count: 4
+    measurements:
+    - finishedAt: "2026-12-24T13:14:30Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:14:30Z"
+      value: '[0.004413552188552199]'
+    - finishedAt: "2026-12-24T13:15:00Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:15:00Z"
+      value: '[0.00447290167865708]'
+    - finishedAt: "2026-12-24T13:15:30Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:15:30Z"
+      value: '[0.004768510638297871]'
+    - finishedAt: "2026-12-24T13:16:00Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:16:00Z"
+      value: '[0.004794525862068964]'
+    metadata:
+      ResolvedPrometheusQuery: histogram_quantile(0.99, sum by (le) (rate(chronosml_http_request_duration_seconds_bucket{service="inference-api",path="/predict"}[2m])))
+    name: p99-latency
+    phase: Successful
+    successful: 4
+  - count: 4
+    measurements:
+    - finishedAt: "2026-12-24T13:14:30Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:14:30Z"
+      value: '[0]'
+    - finishedAt: "2026-12-24T13:15:00Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:15:00Z"
+      value: '[0]'
+    - finishedAt: "2026-12-24T13:15:30Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:15:30Z"
+      value: '[0]'
+    - finishedAt: "2026-12-24T13:16:00Z"
+      phase: Successful
+      startedAt: "2026-12-24T13:16:00Z"
+      value: '[0]'
+    metadata:
+      ResolvedPrometheusQuery: (sum(rate(chronosml_http_requests_total{service="inference-api",path="/predict",status=~"5.."}[2m]))
+        or vector(0)) / clamp_min(sum(rate(chronosml_http_requests_total{service="inference-api",path="/predict"}[2m]))
+        or vector(0), 1e-9)
+    name: error-ratio
+    phase: Successful
+    successful: 4
+  phase: Successful
+  runSummary:
+    count: 2
+    successful: 2
+  startedAt: "2026-12-24T13:14:30Z"

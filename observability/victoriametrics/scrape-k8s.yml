@@ -4,7 +4,7 @@
 # chronosml-service chart). Port and path come from prometheus.io/port and prometheus.io/path.
 # Interval 15 s (CONTRACT section 4). Rendered into the ConfigMap chronosml-vm-scrape by observability/kustomization.yaml.
 # The read rights needed by the discovery are the ClusterRole of the chart infrastructure/helm/chronosml-obs
-# (get/list/watch on pods, services, endpoints only).
+# (get/list/watch on pods, services, endpoints, plus nodes and nodes/metrics for the job kubernetes-cadvisor).
 global:
   scrape_interval: 15s
 
@@ -79,6 +79,34 @@ scrape_configs:
         target_label: pod
       - target_label: service
         replacement: keda-operator
+
+  # CPU and memory of the containers, from the cAdvisor endpoint of every kubelet (ADR-0020). The kubelet of a
+  # Kind node has a self-signed certificate, so the certificate is not verified; the request is authenticated with
+  # the token of the ServiceAccount. Only two series of the chronosml-* namespaces are kept.
+  - job_name: kubernetes-cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_name]
+        action: replace
+        target_label: node
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: (container_cpu_usage_seconds_total|container_memory_working_set_bytes)
+      - source_labels: [namespace]
+        action: keep
+        regex: chronosml-.+
+      # Rows without a container name are pod or cgroup totals: they would be counted twice.
+      - source_labels: [container]
+        action: keep
+        regex: .+
 
   # Self-scrape of VictoriaMetrics (same Service name and port as in Compose).
   - job_name: victoriametrics

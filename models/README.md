@@ -4,7 +4,7 @@ Owner: Engineer 2 (ML / MLOps / AIOps). See section 10 of [docs/CONTRACT.md](../
 
 ## Purpose
 
-Model code and metadata for the XGBoost fraud classifier. Training and evaluation use synthetic data only, so reported metrics describe the demo data and not real-world performance. Metrics are computed by code from real runs and written to `reports/` (gitignored), never committed by hand.
+Model code and metadata for the XGBoost fraud classifier. Automated training and evaluation use synthetic data; the parameters were compared on the public Kaggle dataset ([data/KAGGLE.md](../data/KAGGLE.md)). No metric is a claim about real-world performance. Metrics are computed by code from real runs and written to `reports/` (gitignored), never committed by hand.
 
 ## Contents
 
@@ -14,6 +14,7 @@ Model code and metadata for the XGBoost fraud classifier. Training and evaluatio
   - `train.py`: trains on a prepared train CSV, evaluates on the test CSV, writes the artifact (`model.json` via `Booster.save_model`, no pickle) and `metrics.json`.
   - `evaluate.py`: `metrics` recomputes metrics for a model and CSV; `predict` prints JSON scores for CSV rows or event JSON files.
   - `metrics.py`: pure numpy / scikit-learn metric functions (precision, recall, F1 at threshold 0.5, PR-AUC, ROC-AUC, confusion matrix).
+  - `params.v2.yaml`: parameters of the retraining pipeline (regularised, chosen on the Kaggle data). `params.tuned.yaml` and `params.v3.yaml`: alternative candidates, compared in [data/KAGGLE.md](../data/KAGGLE.md).
   - `params.yaml`: default parameters (`max_depth`, `eta`, `n_estimators`, `scale_pos_weight: auto` = negatives / positives, `eval_metric: aucpr`, `tree_method: hist`, `nthread: 1`). `params.fixture.yaml`: tiny parameters for the test fixture.
 
 - `evaluation/`: model evaluation report on the agreed test set (the held-out split of `data/prepare.py`, seed 42, of the DVC-versioned dataset).

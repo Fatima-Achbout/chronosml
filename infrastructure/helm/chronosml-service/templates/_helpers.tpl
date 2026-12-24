@@ -18,7 +18,7 @@
 {{- if eq (lower $tag) "latest" -}}
 {{- fail "image.tag must not be 'latest': use the Git short SHA or a semantic version (CONTRACT section 8 rule 7)" -}}
 {{- end -}}
-{{- $repo := default (printf "ghcr.io/CHANGE_ME_OWNER/chronosml-%s" (include "chronosml-service.name" .)) .Values.image.repository -}}
+{{- $repo := default (printf "ghcr.io/fatima-achbout/chronosml-%s" (include "chronosml-service.name" .)) .Values.image.repository -}}
 {{- printf "%s:%s" $repo $tag -}}
 {{- end -}}
 

@@ -1,0 +1,37 @@
+{
+  "alias": {
+    "after": "1",
+    "before": "1"
+  },
+  "inference_ready": {
+    "body": {
+      "checks": {
+        "model": "ok",
+        "postgres": "ok",
+        "redpanda": "ok"
+      },
+      "model_name": "chronosml-fraud",
+      "model_version": "1",
+      "status": "ready"
+    },
+    "http_status": 200
+  },
+  "inference_ready_before": {
+    "body": {
+      "checks": {
+        "model": "ok",
+        "postgres": "ok",
+        "redpanda": "ok"
+      },
+      "model_name": "chronosml-fraud",
+      "model_version": "1",
+      "status": "ready"
+    },
+    "http_status": 200
+  },
+  "mode": "stack",
+  "model_uri": "models:/chronosml-fraud@champion",
+  "note": "inference_ready is GET /ready of the Compose inference-api",
+  "resolver_registry": "http://mlflow:5000",
+  "schema": "chronosml-scenario1-deployment/1"
+}

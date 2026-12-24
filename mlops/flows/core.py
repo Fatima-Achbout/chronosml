@@ -5,10 +5,13 @@ pipeline configuration built from the flow parameters, the environment of the ga
 mode and keys), the command runner, the exceptions that tell Prefect whether a failed step may be
 retried, and the rule that decides whether a drift check triggers a retraining. All data is SYNTHETIC.
 """
+import importlib.util
 import os
 import sys
+import time
 from pathlib import Path
 
+from mlops.pipeline import blocked_metric as bm
 from mlops.pipeline import pipeline as pl
 from mlops.pipeline import steps as st
 
@@ -147,6 +150,28 @@ def should_retrain(summary):
     if not drift:
         return False, "no drift detected (no retraining)"
     return True, "drift detected and no data-quality alert"
+
+
+def push_drift_metrics(summary, root, vm_url, post=None):
+    """Push the drift gauges of `summary` to VictoriaMetrics for Grafana and the alert DriftDetected.
+
+    Returns a readable note. A failed push is reported and never changes the retraining decision.
+    `post(url, payload)` is injectable and returns the HTTP status.
+    """
+    if not vm_url:
+        return "drift metrics not pushed: VM_URL is not set"
+    spec = importlib.util.spec_from_file_location("chronosml_drift_policy",
+                                                  Path(root) / "mlops" / "drift" / "policy.py")
+    policy = importlib.util.module_from_spec(spec)
+    url = vm_url.rstrip("/") + bm.IMPORT_PATH
+    try:
+        spec.loader.exec_module(policy)
+        status = (post or bm._http_post)(url, policy.push_payload(summary, int(time.time() * 1000)))
+    except Exception as exc:  # noqa: BLE001 - monitoring only
+        return "drift metrics not pushed to %s: %s" % (url, exc)
+    if not 200 <= int(status) < 300:
+        return "drift metrics not pushed: %s answered HTTP %s" % (url, status)
+    return "drift metrics pushed to %s" % url
 
 
 def drift_argv(root, reference, current, out_dir, thresholds=None, data_version=None):

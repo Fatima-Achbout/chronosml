@@ -1,0 +1,415 @@
+"""T-098: web console (application/console, ADR-0021): configuration, queries, routes and interface files.
+
+Dependencies are fakes, except in the last test, which runs the image. All data is SYNTHETIC.
+"""
+import contextlib
+import json
+import re
+import sys
+import time
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from tests._lib.images import TEST_LABEL, build_image, free_port
+from tests._lib.paths import REPO_ROOT
+from tests._lib.tools import require_docker, run
+
+CONSOLE = REPO_ROOT / "application" / "console"
+STATIC = CONSOLE / "chronos_console" / "static"
+RULES = REPO_ROOT / "observability" / "alerts" / "chronosml-rules.yml"
+
+sys.path.insert(0, str(CONSOLE))
+from chronos_console import api, monitoring, store  # noqa: E402
+from chronos_console.__main__ import main  # noqa: E402
+from chronos_console.config import ConfigError, load_config  # noqa: E402
+
+ENV = {"POSTGRES_HOST": "db", "POSTGRES_PORT": "5432", "POSTGRES_USER": "chronos", "POSTGRES_PASSWORD": "test-placeholder",
+       "POSTGRES_DB": "chronosml", "VM_URL": "http://vm:8428/", "INFERENCE_URL": "http://inference-api:8000",
+       "LINK_GRAFANA": "http://localhost:3000"}
+WHEN = datetime(2026, 12, 24, 14, 5, 6, 789012, tzinfo=timezone.utc)
+ROW = (uuid.UUID("7c9e6679-7425-40de-944b-e07fc1f90ae7"), uuid.UUID("0f8fad5b-d9cb-469f-a165-70867728950e"),
+       "kafka:transactions:2:18453", 0.9132, "fraud", "3", 1, WHEN, WHEN)
+
+
+# ---------------------------------------------------------------- fakes
+class FakeDatabase:
+    """Answers psycopg.connect(); each query pops the next result."""
+
+    def __init__(self, *results, error=None):
+        self.results, self.error, self.queries, self.kwargs, self.closed = list(results), error, [], [], 0
+
+    def __call__(self, **kwargs):
+        self.kwargs.append(kwargs)
+        if self.error:
+            raise self.error
+        return self
+
+    @contextlib.contextmanager
+    def cursor(self):
+        yield self
+
+    def execute(self, sql, params):
+        self.queries.append((sql, params))
+        sql % {name: "x" for name in params}  # every placeholder has a value, every other % is doubled
+
+    def fetchall(self):
+        return self.results.pop(0)
+
+    def close(self):
+        self.closed += 1
+
+
+def vm_client(answers=None, status=200):
+    """VictoriaMetrics whose answer depends on the query; `answers` maps a part of a query to a result."""
+    seen = []
+
+    def handler(request):
+        query = request.url.params["query"]
+        seen.append(dict(request.url.params))
+        result = next((r for part, r in (answers or {}).items() if part in query), [])
+        return httpx.Response(status, json={"status": "success", "data": {"result": result}})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client.seen = seen
+    return client
+
+
+def inference_client(status=200, body=None, error=None):
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.path, request.content))
+        if error:
+            raise error
+        return httpx.Response(status, json=body)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    client.seen = seen
+    return client
+
+
+READY = {"status": "ready", "model_version": "3", "model_name": "chronosml-fraud", "checks": {"model": "ok"}}
+
+
+def make(database=None, vm=None, inference=None):
+    cfg = load_config(ENV)
+    app = api.create_app(cfg, store.DecisionStore(cfg, connect=database or FakeDatabase([(1,)])),
+                         monitoring.Monitoring(cfg.vm_url, vm or vm_client()),
+                         monitoring.Inference(cfg.inference_url, inference or inference_client(body=READY)))
+    return TestClient(app)
+
+
+def value(number, **labels):
+    return [{"metric": labels, "value": [0, str(number)]}]
+
+
+# ---------------------------------------------------------------- configuration
+def test_configuration():
+    cfg = load_config(ENV)
+    assert (cfg.vm_url, cfg.fraud_threshold, cfg.links) == ("http://vm:8428", 0.5, {"grafana": "http://localhost:3000"})
+    assert "test-placeholder" not in repr(cfg)
+
+
+def test_missing_variables_are_all_named():
+    with pytest.raises(ConfigError) as exc:
+        load_config({"POSTGRES_HOST": "db", "POSTGRES_PORT": " "})
+    for name in ("POSTGRES_PORT", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "VM_URL", "INFERENCE_URL"):
+        assert name in str(exc.value)
+    assert main(environ={}, run=lambda *a: pytest.fail("started without configuration")) == 2
+
+
+@pytest.mark.parametrize("name,bad", [
+    ("POSTGRES_PORT", "0"), ("FRAUD_THRESHOLD", "nan"), ("FRAUD_THRESHOLD", "2"), ("LOG_LEVEL", "LOUD"),
+    ("VM_URL", "file:///etc/passwd"), ("LINK_MLFLOW", "javascript:alert(1)"), ("INFERENCE_URL", "http://a:b@host")])
+def test_invalid_values_are_refused_without_being_printed(name, bad):
+    with pytest.raises(ConfigError) as exc:
+        load_config({**ENV, name: bad})
+    assert name in str(exc.value) and "a:b" not in str(exc.value)
+
+
+def test_main_starts_the_application():
+    started = []
+    assert main(environ=ENV, run=lambda app, level: started.append((app.title, level))) == 0
+    assert started == [("ChronosML console", "INFO")]
+
+
+# ---------------------------------------------------------------- store
+def test_connections_are_read_only_limited_in_time_and_closed():
+    db = FakeDatabase([(1,)])
+    assert store.DecisionStore(load_config(ENV), connect=db).ping()
+    options = db.kwargs[0]["options"]
+    assert "default_transaction_read_only=on" in options and "statement_timeout=" in options
+    assert db.closed == 1
+
+
+def test_no_query_can_write():
+    source = (CONSOLE / "chronos_console" / "store.py").read_text(encoding="utf-8")
+    assert not re.search(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE)\b", source)
+
+
+def test_id_prefix_becomes_a_primary_key_range():
+    assert store.id_range("7C9E-66") == ("7c9e6600-0000-0000-0000-000000000000", "7c9e66ff-ffff-ffff-ffff-ffffffffffff")
+    for bad in ("", "-", "xyz", "'; --", "a" * 33):
+        with pytest.raises(store.FilterError):
+            store.id_range(bad)
+
+
+def test_page_marker_round_trip():
+    assert store.decode_cursor(store.encode_cursor(WHEN, ROW[0])) == (WHEN, str(ROW[0]))
+    for bad in ("x", "1_2", "9" * 18 + "_" + "a" * 32, "1_" + "g" * 32):
+        with pytest.raises(store.FilterError):
+            store.decode_cursor(bad)
+
+
+def test_filters_are_parameters_and_never_text():
+    where, params = store.build_filter("1h", "missed", "7c9e", 0.25, store.encode_cursor(WHEN, ROW[0]))
+    assert "label = 1" in where and "7c9e" not in where and "0.25" not in where
+    assert params["seconds"] == 3600 and params["min_score"] == 0.25 and params["before_at"] == WHEN
+
+
+def test_pages():
+    db = FakeDatabase([ROW, ROW, ROW])
+    page = store.DecisionStore(load_config(ENV), connect=db).decisions("24h", limit=2)
+    assert len(page["items"]) == 2 and page["next"] == store.encode_cursor(WHEN, ROW[0])
+    assert page["items"][0]["created_at"] == "2026-12-24T14:05:06.789Z"
+    assert db.queries[0][1]["limit"] == 3
+    last = store.DecisionStore(load_config(ENV), connect=FakeDatabase([ROW])).decisions("24h", limit=2)
+    assert last["next"] is None
+
+
+def test_live_view_samples_only_the_legitimate_transactions():
+    legit = ROW[:4] + ("legit",) + ROW[5:]
+    db = FakeDatabase([(90005, 5)], [ROW], [legit])
+    result = store.DecisionStore(load_config(ENV), connect=db).live("15m")
+    assert (result["total"], result["flagged"], result["sample_step"]) == (90005, 5, 150)
+    assert "hashtext" not in db.queries[1][0] and db.queries[2][1]["step"] == 150
+    empty = store.DecisionStore(load_config(ENV), connect=FakeDatabase([(0, 0)], [], [])).live("5m")
+    assert empty["sample_step"] == 1 and empty["alerts"] == [] and empty["others"] == []
+
+
+def test_version_results():
+    db = FakeDatabase([("3", 1000, 10, 900, 8, 1, 2, WHEN, 5, 1), ("2", 50, 0, 0, 0, 0, 0, WHEN, 0, 0)])
+    new, old = store.DecisionStore(load_config(ENV), connect=db).versions("24h")
+    assert new["precision"] == pytest.approx(8 / 9) and new["recall"] == pytest.approx(0.8)
+    assert new["review"] == 5 and new["recall_with_review"] == pytest.approx(0.9)
+    assert old["precision"] is None and old["recall"] is None
+
+
+# ---------------------------------------------------------------- monitoring
+def test_old_or_invalid_forecast_is_not_shown():
+    for age, forecast, expected in ((10, 80, 80.0), (121, 80, None), (10, -1, None), (10, "NaN", None)):
+        client = vm_client({"timestamp": value(age), "chronosml_forecast_requests_per_second": value(forecast)})
+        assert monitoring.Monitoring("http://vm", client).current()["forecast"] == expected
+
+
+def test_forecast_is_placed_at_the_moment_it_announces():
+    client = vm_client({"forecast": [{"metric": {}, "values": [[1000, "5"], [1015, "NaN"]]}],
+                        "consumed": [{"metric": {}, "values": [[1000, "4"]]}]})
+    series = monitoring.Monitoring("http://vm", client).series("15m", now=2007.0)
+    assert series["forecast"] == [[1300.0, 5.0]] and series["rate"] == [[1000.0, 4.0]] and series["lag"] == []
+    rate, forecast = client.seen[0], client.seen[1]
+    assert int(rate["end"]) == 1995 and int(rate["end"]) - int(rate["start"]) == 900
+    assert int(rate["start"]) - int(forecast["start"]) == 300
+
+
+def test_chaos_namespace_is_never_counted():
+    for name in ("rate", "latency_p99", "lag", "replicas"):
+        assert 'namespace!="chronosml-test"' in monitoring.SERIES[name], name
+
+
+def test_services_and_alerts():
+    up = [{"metric": {"service": s, "namespace": n}, "value": [0, v]} for s, n, v in (
+        ("inference-api", "chronosml-app", "1"), ("inference-api", "chronosml-app", "0"),
+        ("inference-api", "chronosml-test", "0"), ("grafana", "", "0"), ("producer", "", "0"))]
+    fired = [{"metric": {"alertname": n, "severity": s, "service": "x"}, "value": [0, "1"]} for n, s in (
+        ("B", "info"), ("C", "warning"), ("A", "critical"), ("C", "warning"))]
+    vm = monitoring.Monitoring("http://vm", vm_client({"up{": up, "ALERTS": fired}))
+    assert vm.services() == [{"service": "inference-api", "up": 1, "total": 2}, {"service": "producer", "up": 0, "total": 1}]
+    assert [a["name"] for a in vm.alerts()] == ["A", "C", "B"]
+
+
+# ---------------------------------------------------------------- routes
+def test_operations_routes():
+    client = make()
+    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/ready").status_code == 200
+    assert 'chronosml_errors_total{service="console",type="db"} 0' in client.get("/metrics").text
+
+
+def test_interface_files_and_headers():
+    client = make()
+    page = client.get("/")
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"]
+    policy = page.headers["content-security-policy"]
+    assert "default-src 'none'" in policy and "unsafe" not in policy
+    assert page.headers["x-content-type-options"] == "nosniff"
+    for name in api.FILES:
+        assert client.get("/static/" + name).status_code == 200, name
+    assert {*api.FILES, "index.html"} == {p.name for p in STATIC.iterdir()}
+    for bad in ("/static/index.html", "/static/..%2Fapi.py", "/static/%2e%2e/api.py", "/nothing"):
+        assert client.get(bad).status_code == 404, bad
+
+
+def test_status_when_everything_answers():
+    vm = vm_client({"up{": value(1, service="producer"), "consumed": value(50)})
+    body = make(FakeDatabase([(1,)]), vm).get("/api/status").json()
+    assert body["inference"]["model_version"] == "3" and body["database"] is True
+    assert body["now"]["rate"] == 50 and body["services"][0]["service"] == "producer" and body["alerts"] == []
+
+
+def test_status_still_answers_when_everything_is_down():
+    client = make(FakeDatabase(error=OSError("secret detail")), vm_client(status=500), inference_client(error=httpx.ConnectError("x")))
+    response = client.get("/api/status")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["inference"]["reachable"] is False and body["database"] is False
+    assert body["now"] is body["services"] is body["alerts"] is None
+    assert 'type="db"} 1' in client.get("/metrics").text
+
+
+def test_answers_are_shared_for_a_few_seconds():
+    db = FakeDatabase([(1, 0)], [], [])
+    client = make(db)
+    assert client.get("/api/live").json() == client.get("/api/live").json()
+    assert len(db.queries) == 3
+
+
+def test_errors_are_clear_and_hide_details():
+    down = make(FakeDatabase(error=OSError("secret detail")), vm_client(status=500))
+    for path, code in (("/api/live", "database_unavailable"), ("/api/decisions", "database_unavailable"),
+                       ("/api/model", "database_unavailable"), ("/api/series", "metrics_unavailable")):
+        response = down.get(path)
+        assert response.status_code == 503 and response.json()["error"]["code"] == code, path
+        assert "secret" not in response.text
+    slow = OSError("canceled")
+    slow.sqlstate = "57014"
+    assert make(FakeDatabase(error=slow)).get("/api/decisions").json()["error"]["code"] == "too_slow"
+
+
+@pytest.mark.parametrize("path", ["/api/live?period=24h", "/api/decisions?period=1y", "/api/decisions?outcome=x", "/api/decisions?q=xyz",
+                                  "/api/decisions?min_score=2", "/api/decisions?min_score=nan", "/api/decisions?limit=0", "/api/decisions?before=x"])
+def test_invalid_filters_are_refused(path):
+    response = make(FakeDatabase([])).get(path)
+    assert response.status_code == 422 and response.json()["error"]["code"] == "validation_error"
+
+
+def test_model_page_survives_missing_metrics():
+    body = make(FakeDatabase([]), vm_client(status=500)).get("/api/model").json()
+    assert body == {"versions": [], "quality": None}
+
+
+def test_export():
+    response = make(FakeDatabase([ROW])).get("/api/decisions.csv?outcome=fraud")
+    header, line, end = response.text.split("\r\n")
+    assert header == ",".join(store.COLUMNS) and line.startswith("7c9e6679-") and end == ""
+    assert "attachment" in response.headers["content-disposition"]
+
+
+def test_score_is_sent_unchanged_to_the_inference_api():
+    answer = {"fraud_score": 0.9, "decision": "fraud"}
+    inference = inference_client(body=answer)
+    response = make(inference=inference).post("/api/score", content=b'{"amount": 1}', headers={"content-type": "application/json"})
+    assert response.status_code == 200 and response.json()["decision"] == "fraud" and response.json()["milliseconds"] >= 0
+    assert inference.seen == [("/predict", b'{"amount": 1}')]
+
+
+def test_score_errors():
+    json_type = {"content-type": "application/json"}
+    refused = {"error": {"code": "validation_error", "message": "features.V3 is missing", "request_id": "1"}}
+    response = make(inference=inference_client(422, refused)).post("/api/score", content=b"{}", headers=json_type)
+    assert response.status_code == 422 and response.json() == refused
+    down = make(inference=inference_client(error=httpx.ConnectError("x"))).post("/api/score", content=b"{}", headers=json_type)
+    assert down.status_code == 503 and down.json()["error"]["code"] == "inference_unavailable"
+    client = make()
+    assert client.post("/api/score", content=b"{}", headers={"content-type": "text/plain"}).status_code == 415
+    assert client.post("/api/score", content=b"x" * (api.MAX_BODY_BYTES + 1), headers=json_type).status_code == 413
+    assert client.get("/api/score").status_code == 405
+
+
+# ---------------------------------------------------------------- interface texts
+def _texts():
+    source = (STATIC / "i18n.js").read_text(encoding="utf-8")
+    blocks = {}
+    for name in ("fr", "en"):
+        block = re.search(r"^const %s = \{\n(.*?)^\};" % name, source, re.M | re.S).group(1)
+        blocks[name] = {k: json.loads('"%s"' % v) for k, v in re.findall(r'(\w+): "((?:[^"\\]|\\.)*)"', block)}
+    for name in ("alertsFr", "alertsEn"):
+        block = re.search(r"^const %s = \{\n(.*?)^\};" % name, source, re.M | re.S).group(1)
+        blocks[name] = re.findall(r"^  (\w+): \[", block, re.M)
+    return blocks
+
+
+def test_both_languages_have_the_same_texts():
+    texts = _texts()
+    assert len(texts["fr"]) > 150 and set(texts["fr"]) == set(texts["en"])
+    for key, text in texts["fr"].items():
+        assert sorted(re.findall(r"\{\w+\}", text)) == sorted(re.findall(r"\{\w+\}", texts["en"][key])), key
+
+
+def test_every_text_used_exists_and_every_text_is_used():
+    texts, code = _texts()["fr"], "".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.js", "charts.js"))
+    used = set(re.findall(r'\bt\("(\w+)"\s*[,)]', code))
+    assert used <= set(texts), used - set(texts)
+    prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "res_", "open_", "live_title", "live_alerts", "plat_bad")
+    unused = {k for k in texts if not re.search(r'"%s"' % k, code) and not k.startswith(prefixes)}
+    assert not unused, unused
+
+
+def test_every_alert_rule_is_explained():
+    rules = {r["alert"] for g in yaml.safe_load(RULES.read_text(encoding="utf-8"))["groups"] for r in g["rules"]}
+    texts = _texts()
+    assert set(texts["alertsFr"]) == set(texts["alertsEn"]) == rules
+
+
+def test_no_html_is_built_from_text():
+    for name in ("app.js", "charts.js"):
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|\beval\(", (STATIC / name).read_text(encoding="utf-8")), name
+
+
+def test_examples_are_complete_transactions():
+    samples = json.loads((STATIC / "samples.json").read_text(encoding="utf-8"))
+    assert {s["label"] for s in samples} == {0, 1}
+    for sample in samples:
+        assert list(sample["features"]) == ["Time"] + ["V%d" % i for i in range(1, 29)] and sample["amount"] >= 0
+
+
+# ---------------------------------------------------------------- image
+@pytest.mark.live
+def test_image_runs_hardened_without_dependencies():
+    require_docker()
+    image = build_image(CONSOLE, "console")
+    port, name = free_port(), "chronosml-test-" + uuid.uuid4().hex[:12]
+    command = ["docker", "run", "-d", "--label", TEST_LABEL, "--name", name, "--read-only", "--tmpfs", "/tmp",
+               "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--memory", "256m",
+               "-p", f"127.0.0.1:{port}:8080"]
+    for key, val in {**ENV, "POSTGRES_HOST": "127.0.0.1", "POSTGRES_PORT": "9", "VM_URL": "http://127.0.0.1:9",
+                     "INFERENCE_URL": "http://127.0.0.1:9"}.items():
+        command += ["-e", f"{key}={val}"]
+
+    def get(path):
+        return urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=20).read()
+
+    try:
+        started = run(command + [image], timeout=300)
+        assert started.returncode == 0, started.stderr
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                assert json.loads(get("/health")) == {"status": "ok"}
+                break
+            except OSError:
+                assert time.monotonic() < deadline, run(["docker", "logs", name], timeout=60).stdout
+                time.sleep(0.5)
+        body = json.loads(get("/api/status"))
+        assert body["database"] is False and body["inference"]["reachable"] is False
+        assert b"ChronosML" in get("/")
+        assert run(["docker", "exec", name, "id", "-u"], timeout=60).stdout.strip() == "10001"
+        assert "test-placeholder" not in run(["docker", "logs", name], timeout=60).stdout
+    finally:
+        run(["docker", "rm", "-f", name], timeout=120)

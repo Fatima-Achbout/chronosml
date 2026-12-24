@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Decider
 
@@ -14,7 +14,7 @@ CONTRACT.md section 11 #8; section 9
 
 ## Context
 
-CONTRACT section 9 pushes images to ghcr.io. The GitHub owner and repository are not known yet.
+CONTRACT section 9 pushes images to ghcr.io. The GitHub owner and repository were not known when this record was written. The repository is now https://github.com/Fatima-Achbout/chronosml.
 
 ## Options considered
 
@@ -23,12 +23,12 @@ CONTRACT section 9 pushes images to ghcr.io. The GitHub owner and repository are
 
 ## Decision
 
-Proposed default: ghcr.io/<owner>/chronosml-<service>. Until the owner and repository are known, gitops/ uses the placeholder CHANGE_ME_OWNER for the owner and the repository URL. This is an E1 proposal for the placeholder.
+Images are named ghcr.io/<owner>/chronosml-<service>, with the owner in lowercase: ghcr.io/fatima-achbout/chronosml-<service>. ArgoCD reads https://github.com/Fatima-Achbout/chronosml.git, and the signer identity pins the same repository with the case GitHub uses in its OIDC certificates.
 
 ## Consequences
 
-Replacing CHANGE_ME_OWNER is a single search and replace in gitops/ and CI. Images are tagged with the Git short SHA, never only latest (CONTRACT section 8).
+The placeholder CHANGE_ME_OWNER is no longer used in gitops/, the charts or the policies. security/deploy/verify_release.py still blocks it, so a new placeholder can never be deployed. Images are tagged with the Git short SHA, never only latest (CONTRACT section 8).
 
 ## How to change
 
-When the owner is known, E1 replaces CHANGE_ME_OWNER and marks this ADR Accepted.
+If the repository moves, replace the owner in gitops/, infrastructure/helm/, security/policy/promotion.yaml and security/ci/verify.sh. CI computes the owner from the repository that runs it.

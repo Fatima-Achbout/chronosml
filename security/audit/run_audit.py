@@ -83,6 +83,7 @@ AUDITED_IMAGES = (
     ("producer", "application/producer", None),
     ("inference-api", "application/inference-api", None),
     ("forecaster", "application/forecaster", None),
+    ("console", "application/console", None),
     ("training", "models", "models/training/Dockerfile"),
     ("runner", ".", "mlops/runner/Dockerfile"),
 )

@@ -1,0 +1,111 @@
+{
+  "candidate_version": null,
+  "champion_after": "1",
+  "champion_before": "1",
+  "data_path": "/work/data/poisoned.csv",
+  "data_sha256": "c6755498ceadbec85e1a849e8cd3825a496ac03e5ffd543c3a99dd587dd30d7c",
+  "data_version": "9aa1016bc1c0101d0608747d853a7b55",
+  "decision": "keep_champion",
+  "finished_at": "2026-12-24T12:37:10Z",
+  "git_sha": "9d26962dd4d6a882ed3396e9a4c53d83a98b5a6c",
+  "params": {
+    "colsample_bytree": 0.7,
+    "dataset_path": "/work/data/poisoned.csv",
+    "dataset_sha256": "7f045c1264a704086f6d48801ee657069fe827469a37bfa97f298f69eb597a0b",
+    "dataset_version": "kind-poisoned",
+    "eta": 0.03,
+    "eval_metric": "aucpr",
+    "gamma": 0.2,
+    "max_delta_step": 1,
+    "max_depth": 4,
+    "min_child_weight": 10,
+    "n_estimators": 385,
+    "nthread": 1,
+    "objective": "binary:logistic",
+    "reg_alpha": 1.0,
+    "reg_lambda": 10.0,
+    "scale_pos_weight": 2.5,
+    "seed": 42,
+    "subsample": 0.8,
+    "tree_method": "hist"
+  },
+  "reasons": [
+    "validate_data: cleanlab gate exited with 1"
+  ],
+  "run_id": "c7751575-e776-4707-a53f-7e2cc6b987e9",
+  "started_at": "2026-12-24T12:37:06Z",
+  "status": "failed",
+  "steps": [
+    {
+      "exit_code": 0,
+      "name": "prepare_clean_data",
+      "reason": null,
+      "report_sha256": null,
+      "status": "passed"
+    },
+    {
+      "exit_code": 1,
+      "name": "validate_data",
+      "reason": "cleanlab gate exited with 1",
+      "report_sha256": "f585093200a34af2cc7d534efc09df753c36705e73f1712302af4dc2d892a60b",
+      "status": "failed"
+    },
+    {
+      "exit_code": null,
+      "name": "train",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "evaluate",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "register_candidate",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "scan_model",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "sign",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "verify",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "request_approval",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    },
+    {
+      "exit_code": null,
+      "name": "promote",
+      "reason": "an earlier step failed",
+      "report_sha256": null,
+      "status": "skipped"
+    }
+  ],
+  "synthetic_data": true
+}

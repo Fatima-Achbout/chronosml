@@ -167,7 +167,7 @@ def test_keda_bounds_in_values_are_enforced(tmp_path):
 
 
 def test_committed_values_are_blocked_until_a_real_release_exists():
-    """The committed values hold the CI placeholders (tag 0000000, CHANGE_ME_OWNER): never deployable."""
+    """The MLflow values keep the CI placeholder tag 0000000 until the first release that builds it."""
     code, out = _run_main(["--env", "local"], _fake_resolver, _fake_verifier_ok)
     assert code == 1, out
     assert "placeholder" in out.lower()

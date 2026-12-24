@@ -1,0 +1,56 @@
+2026-12-24T12:21:18Z
+NAME                      STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                      CONTAINER-RUNTIME
+chronosml-control-plane   Ready    control-plane   17m   v1.30.8   172.23.0.2    <none>        Debian GNU/Linux 12 (bookworm)   6.18.33.2-microsoft-standard-WSL2   containerd://1.7.24
+chronosml-worker          Ready    <none>          17m   v1.30.8   172.23.0.3    <none>        Debian GNU/Linux 12 (bookworm)   6.18.33.2-microsoft-standard-WSL2   containerd://1.7.24
+NAME                      SYNC STATUS   HEALTH STATUS   REVISION                                   PROJECT
+chronosml-data            Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-forecaster      Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-inference-api   Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-mlops           Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-obs             Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-obs-config      Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-producer        Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+chronosml-root            Synced        Healthy         495ffe435d982a765a7403fdb69eff06de53fde2   chronosml
+NAMESPACE            NAME                                                        READY   STATUS    RESTARTS        AGE     IP            NODE                      NOMINATED NODE   READINESS GATES
+argo-rollouts        argo-rollouts-86b6b476b5-fnbmz                              1/1     Running   4 (4m55s ago)   15m     10.244.1.5    chronosml-worker          <none>           <none>
+argo-rollouts        argo-rollouts-86b6b476b5-rg9xf                              1/1     Running   4 (4m44s ago)   15m     10.244.1.6    chronosml-worker          <none>           <none>
+argocd               argo-cd-argocd-application-controller-0                     1/1     Running   0               14m     10.244.1.12   chronosml-worker          <none>           <none>
+argocd               argo-cd-argocd-applicationset-controller-54596d4757-vwd25   1/1     Running   0               14m     10.244.1.8    chronosml-worker          <none>           <none>
+argocd               argo-cd-argocd-redis-6cbdd9f9fc-w7vm8                       1/1     Running   0               14m     10.244.1.9    chronosml-worker          <none>           <none>
+argocd               argo-cd-argocd-repo-server-77495fd9f6-wxmkw                 1/1     Running   1 (5m14s ago)   14m     10.244.1.10   chronosml-worker          <none>           <none>
+argocd               argo-cd-argocd-server-d8c594677-glfxx                       1/1     Running   0               14m     10.244.1.11   chronosml-worker          <none>           <none>
+chronosml-app        forecaster-568d8b7c94-rqtcp                                 1/1     Running   0               12m     10.244.1.27   chronosml-worker          <none>           <none>
+chronosml-app        inference-api-6c9d7f966d-ssdhr                              1/1     Running   0               12m     10.244.1.29   chronosml-worker          <none>           <none>
+chronosml-app        producer-856d65f766-fqjf8                                   1/1     Running   0               3m33s   10.244.1.35   chronosml-worker          <none>           <none>
+chronosml-data       minio-0                                                     1/1     Running   0               12m     10.244.1.20   chronosml-worker          <none>           <none>
+chronosml-data       postgres-0                                                  1/1     Running   0               12m     10.244.1.21   chronosml-worker          <none>           <none>
+chronosml-data       redpanda-0                                                  1/1     Running   0               12m     10.244.1.22   chronosml-worker          <none>           <none>
+chronosml-mlops      mlflow-5c6dd9db64-ws6wg                                     1/1     Running   2 (9m4s ago)    12m     10.244.1.19   chronosml-worker          <none>           <none>
+chronosml-mlops      prefect-86c4584d9f-rkqds                                    1/1     Running   3 (10m ago)     12m     10.244.1.18   chronosml-worker          <none>           <none>
+chronosml-obs        grafana-85d9b945f4-f2kbx                                    1/1     Running   0               12m     10.244.1.23   chronosml-worker          <none>           <none>
+chronosml-obs        victoriametrics-0                                           1/1     Running   0               12m     10.244.1.28   chronosml-worker          <none>           <none>
+chronosml-obs        vmalert-64bf6bb657-4nn8f                                    1/1     Running   0               12m     10.244.1.24   chronosml-worker          <none>           <none>
+gitops-src           git-local-9d84548f5-m972h                                   1/1     Running   0               11m     10.244.1.30   chronosml-worker          <none>           <none>
+keda                 keda-admission-webhooks-85b84b8cfc-d7rjz                    1/1     Running   0               15m     10.244.1.14   chronosml-worker          <none>           <none>
+keda                 keda-operator-6669cc95b-h8j67                               1/1     Running   4 (4m38s ago)   15m     10.244.1.7    chronosml-worker          <none>           <none>
+keda                 keda-operator-metrics-apiserver-7458596997-jm78k            1/1     Running   0               15m     10.244.1.13   chronosml-worker          <none>           <none>
+kube-system          coredns-55cb58b774-2p24t                                    1/1     Running   0               17m     10.244.0.2    chronosml-control-plane   <none>           <none>
+kube-system          coredns-55cb58b774-m775v                                    1/1     Running   0               17m     10.244.0.4    chronosml-control-plane   <none>           <none>
+kube-system          etcd-chronosml-control-plane                                1/1     Running   0               17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          kindnet-2hmkp                                               1/1     Running   0               17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          kindnet-rkxrt                                               1/1     Running   0               17m     172.23.0.3    chronosml-worker          <none>           <none>
+kube-system          kube-apiserver-chronosml-control-plane                      1/1     Running   1 (4m42s ago)   17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          kube-controller-manager-chronosml-control-plane             1/1     Running   3 (6m16s ago)   17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          kube-proxy-5l8pv                                            1/1     Running   0               17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          kube-proxy-6wggh                                            1/1     Running   0               17m     172.23.0.3    chronosml-worker          <none>           <none>
+kube-system          kube-scheduler-chronosml-control-plane                      1/1     Running   4 (6m11s ago)   17m     172.23.0.2    chronosml-control-plane   <none>           <none>
+kube-system          sealed-secrets-controller-5fbc5df79-rwkll                   1/1     Running   4 (4m44s ago)   15m     10.244.1.4    chronosml-worker          <none>           <none>
+local-path-storage   local-path-provisioner-5b8547b897-5nbtk                     1/1     Running   0               17m     10.244.0.3    chronosml-control-plane   <none>           <none>
+NAMESPACE       NAME                                DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+chronosml-app   rollout.argoproj.io/inference-api   1         1         1            1           12m
+
+NAMESPACE       NAME                                 SCALETARGETKIND                SCALETARGETNAME   MIN   MAX   READY   ACTIVE   FALLBACK   PAUSED    TRIGGERS   AUTHENTICATIONS   AGE
+chronosml-app   scaledobject.keda.sh/inference-api   argoproj.io/v1alpha1.Rollout   inference-api     1     4     True    True     False      Unknown                                12m
+
+NAMESPACE       NAME                                                         REFERENCE               TARGETS                         MINPODS   MAXPODS   REPLICAS   AGE
+chronosml-app   horizontalpodautoscaler.autoscaling/keda-hpa-inference-api   Rollout/inference-api   49733m/100 (avg), 0/100 (avg)   1         4         1          12m

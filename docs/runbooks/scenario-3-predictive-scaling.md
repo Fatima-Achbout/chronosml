@@ -52,6 +52,14 @@ Run the same controlled traffic spike twice and compare the scaling behaviour (p
 3. Wait until the replica count settles at `keda.minReplicas`.
 4. Record the start time, run the same spike with the same parameters as run A, record the end time.
 
+### Traffic on the Kafka path
+
+The forecaster predicts `chronosml_events_published_total`, the rate of the producer. A k6 spike on `/predict` does not change that series: it raises the latency, not the forecast. To exercise the forecast trigger, let the producer follow a rate schedule (`PRODUCER_RATE_SCHEDULE`, ADR-0017) mounted from a ConfigMap, and restart the producer pod at the start of each run. Keep k6 at a constant low rate to measure the latency of `/predict`.
+
+The model extrapolates a trend. It cannot see an abrupt spike that nothing announces: on a jump to 10x within 30 s, `scenario3_forecast.py` computes a lead time of 0 s or less. A ramp of several minutes gives a positive lead time.
+
+The topic has 3 partitions (CONTRACT section 5), so a fourth replica consumes nothing from Kafka.
+
 ### Spike command
 
 Use the same command and the same parameters in both runs (details in `docs/runbooks/load-tests.md`). Inside the cluster is preferred, because a port-forward adds latency and bypasses the Service load balancing. With a port-forward to `svc/inference-api` on port 8000 (Docker Desktop):

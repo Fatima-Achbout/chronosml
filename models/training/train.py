@@ -8,7 +8,8 @@ the registry version replaces --version in metadata.json. See mlops/mlflow/READM
 
 Writes the artifact (model.json, model.json.sha256, metadata.json; models/artifact/ARTIFACT.md)
 into --out and metrics.json into --metrics-out (default: metrics.json in the parent of --out).
-The model is saved with Booster.save_model as JSON only. Metrics describe synthetic data.
+The model is saved with Booster.save_model as JSON only. metrics.json and
+metadata.json name the dataset: "synthetic", or the value of CHRONOSML_DATASET_NAME.
 """
 import argparse
 import hashlib
@@ -174,18 +175,10 @@ def main(argv=None, tracker_factory=None):
     if tracker is not None:
         print("tracked MLflow run %s, registered %s version %s (no alias set)" % (
             tracker.run_id, tracking.MODEL_NAME, version))
-    print("wrote artifact %s and metrics %s (SYNTHETIC data, not real-world performance)" % (out, metrics_path))
+    print("wrote artifact %s and metrics %s (dataset: %s; not real-world performance)" % (
+        out, metrics_path, mx.DATASET))
     return 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 1 and os.environ.get("CHRONOSML_IDE_RUN") == "1":
-        _root = Path(__file__).resolve().parent.parent.parent
-        sys.exit(main([
-            "--train", str(_root / "reports" / "time-split" / "train.csv"),
-            "--test", str(_root / "reports" / "time-split" / "test.csv"),
-            "--out", str(_root / "reports" / "senior-benchmark" / "model-v2"),
-            "--params", str(_root / "models" / "training" / "params.v2.yaml"),
-            "--seed", "42",
-        ]))
     sys.exit(main())
