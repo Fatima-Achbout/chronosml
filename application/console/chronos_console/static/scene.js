@@ -146,12 +146,16 @@ export function story(host, { measures, position, note }) {
   const scenes = places(measures), notes = NOTES.map((list) => list.map(([key, at]) => ({ node: note(key), at: new THREE.Vector3(...at) })));
   const matrix = new THREE.Matrix4(), color = new THREE.Color(), eye = new THREE.Vector3(), look = new THREE.Vector3(), point = new THREE.Vector3();
   const a = { x: 0, y: 0, z: 0, s: 0, c: null };
-  let width = 0, height = 0, now = position(), frame = 0, begun = performance.now(), last = begun, alive = true;
+  let width = 0, height = 0, now = position(), frame = 0, begun = performance.now(), last = begun, alive = true, held = -1, since = 0;
 
   function draw(time) {
-    const base = Math.min(scenes.length - 1, Math.floor(now)), local = now - base;
+    // The position is approached slowly from below: the small margin lets a scene begin where the scroll stops.
+    const base = Math.min(scenes.length - 1, Math.floor(now + 0.004)), local = Math.max(0, now - base);
+    if (base !== held) { held = base; since = time; }
     // A scene stays for the first 60 % of its scroll, then the cubes leave for the next one.
-    const next = Math.min(scenes.length - 1, base + 1), move = next === base ? 0 : clamp((local - 0.6) / 0.4), inside = clamp(local / 0.6);
+    const next = Math.min(scenes.length - 1, base + 1), move = next === base ? 0 : clamp((local - 0.6) / 0.4), played = still() ? 1 : (time - since) / 4;
+    // The scene also plays by itself for a reader who has stopped on it.
+    const inside = clamp(Math.max(local / 0.6, played));
     for (let i = 0; i < COUNT; i++) {
       scenes[base](i, inside, time);
       let { x, y, z, s } = out;
