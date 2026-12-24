@@ -9,7 +9,11 @@ from .series import DEFAULT_STEP_SECONDS, clean_values
 
 HORIZON_SECONDS = 300
 DEFAULT_MIN_POINTS = 60
-DEFAULT_ARIMA_ORDER = (2, 1, 1)
+# (0, 2, 1) extrapolates a local trend. With one differencing the forecast falls back to the
+# current rate, so it never announces a ramp (ADR-0004).
+DEFAULT_ARIMA_ORDER = (0, 2, 1)
+RISING_STEPS = 3
+RISING_MIN_RATIO = 0.05
 BASELINE_WINDOW = 20
 
 
@@ -29,6 +33,23 @@ def _finalize(value):
     if not math.isfinite(value):
         raise ForecastError("non-finite forecast")
     return max(0.0, value)
+
+
+def rising_trend(values, step_seconds=DEFAULT_STEP_SECONDS, horizon_seconds=HORIZON_SECONDS):
+    """Linear projection of the last steps when the demand clearly rises, else None.
+
+    "Clearly" means `RISING_STEPS` consecutive increases, each above `RISING_MIN_RATIO` of the
+    last value. A long history of flat demand makes the ARIMA fit smooth out the start of a ramp;
+    this rule reacts to it within a few samples.
+    """
+    arr = clean_values(values)
+    if arr.size <= RISING_STEPS:
+        return None
+    last = float(arr[-1])
+    increases = np.diff(arr[-(RISING_STEPS + 1):])
+    if last <= 0 or not (increases > RISING_MIN_RATIO * last).all():
+        return None
+    return _finalize(last + float(increases.mean()) * horizon_steps(horizon_seconds, step_seconds))
 
 
 class BaselineForecaster:
@@ -99,11 +120,20 @@ class ForecastResult:
     reason: str = ""
 
 
+def _with_trend(arr, value, name, reason, step_seconds, horizon_seconds):
+    trend = rising_trend(arr, step_seconds, horizon_seconds)
+    if trend is None or trend <= value:
+        return ForecastResult(value, name, reason)
+    return ForecastResult(trend, name, "; ".join(r for r in (reason, "raised to the rising trend") if r))
+
+
 def select(values, step_seconds=DEFAULT_STEP_SECONDS, horizon_seconds=HORIZON_SECONDS,
            min_points=DEFAULT_MIN_POINTS, arima=None, baseline=None):
     """ARIMA when there are at least `min_points`, the fit converges and the result is finite.
 
-    Otherwise the baseline. The value is never negative or NaN; ForecastError is raised when
+    Otherwise the baseline. A clearly rising demand raises the forecast to its linear projection
+    (`rising_trend`): too many pods for a few minutes cost less than a late scale-up; the
+    maximum number of replicas bounds the excess. The value is never negative or NaN; ForecastError is raised when
     even the baseline has no usable data (the caller must then not publish).
     """
     arr = clean_values(values)
@@ -114,10 +144,11 @@ def select(values, step_seconds=DEFAULT_STEP_SECONDS, horizon_seconds=HORIZON_SE
         reason = "series too short (%d < %d points)" % (arr.size, min_points)
     else:
         try:
-            return ForecastResult(arima.forecast(arr, step_seconds, horizon_seconds), arima.name)
+            return _with_trend(arr, arima.forecast(arr, step_seconds, horizon_seconds), arima.name, "",
+                               step_seconds, horizon_seconds)
         except ImportError as exc:
             reason = "statsmodels unavailable: %s" % exc
         except ForecastError as exc:
             reason = "arima failed: %s" % exc
     value = baseline.forecast(arr, step_seconds, horizon_seconds)
-    return ForecastResult(value, baseline.name, reason)
+    return _with_trend(arr, value, baseline.name, reason, step_seconds, horizon_seconds)

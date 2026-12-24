@@ -204,6 +204,46 @@ def test_select_clips_negative_arima_via_finalize():
         models.select([])
 
 
+class _Flat:
+    name = "arima"
+
+    def forecast(self, values, *a, **k):
+        return float(values[-1])
+
+
+def test_rising_demand_is_projected_to_the_horizon():
+    values = [50.0] * 80 + [65.0, 85.0, 105.0]
+    res = models.select(values, arima=_Flat())
+    assert res.model == "arima" and "rising trend" in res.reason
+    assert res.value == pytest.approx(105.0 + 10 * (105.0 - 50.0) / 3)
+
+
+@pytest.mark.parametrize("tail", [
+    [50.0, 50.0, 100.0],     # one isolated jump
+    [65.0, 85.0, 84.0],      # the rise has stopped
+    [50.5, 51.0, 51.5],      # increases too small to matter
+    [40.0, 30.0, 20.0],      # falling
+])
+def test_no_projection_without_a_clear_rise(tail):
+    values = [50.0] * 80 + tail
+    assert models.rising_trend(values) is None
+    assert models.select(values, arima=_Flat()).value == tail[-1]
+
+
+def test_projection_never_lowers_the_model_forecast():
+    class High(_Flat):
+        def forecast(self, *a, **k):
+            return 900.0
+
+    res = models.select([50.0] * 80 + [65.0, 85.0, 105.0], arima=High())
+    assert res.value == 900.0 and res.reason == ""
+
+
+def test_default_order_follows_a_trend():
+    # d=1 without a constant returns to the current rate: no early warning (ADR-0004).
+    assert models.ArimaForecaster().order[1] == 2
+
+
 def test_arima_config_validation():
     assert models.ArimaForecaster((1, 1, 0)).order == (1, 1, 0)
     with pytest.raises(ValueError):
