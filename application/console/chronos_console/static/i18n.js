@@ -1,5 +1,15 @@
 // Every sentence of the interface, in French and in English. {name} is replaced by a value.
 const fr = {
+  nav_home: "Accueil", platform_map: "Carte des services", open_console: "Ouvrir la console", try_one: "Tester une transaction", scroll_hint: "Faites défiler pour suivre une transaction", story_steps: "Étapes du récit", no_3d: "L’animation 3D n’est pas disponible sur cet appareil. Le texte dit la même chose.",
+  s0_title: "Chaque paiement est jugé en quelques millisecondes", s0_text: "ChronosML détecte les fraudes dans un flux de transactions simulées, protège son modèle contre les données falsifiées et prépare ses serveurs avant la montée de la charge.",
+  s1_title: "Les transactions arrivent en continu", s1_text: "Le producteur les envoie dans Redpanda, sur trois partitions. Le service de détection les lit dans l’ordre, sans en perdre.", s1_n1: "3 076", s1_l1: "transactions envoyées pendant l’essai complet", s1_n2: "3 076", s1_l2: "décisions enregistrées, aucune perte",
+  s2_title: "Le modèle donne un score à chacune", s2_text: "Plus un cube est haut, plus la fraude est probable. Au-dessus du seuil de 0,5, la transaction est signalée. Ces cubes portent de vrais scores de la plateforme.", s2_n1: "11,4 ms", s2_l1: "pour 99 % des réponses, à 50 requêtes par seconde", s2_n2: "0,5", s2_l2: "le seuil qui sépare les deux décisions",
+  s3_title: "Des données falsifiées sont arrêtées à la porte", s3_text: "Nous avons inversé 5 % des étiquettes d’entraînement. Le premier contrôle refuse le lot, aucun modèle n’est créé et l’ancien continue de servir.", s3_n1: "1,31 %", s3_l1: "de lignes jugées suspectes, pour une limite de 0,4 %", s3_n2: "4", s3_l2: "contrôles avant la mise en service",
+  s4_title: "Un nouveau modèle remplace l’ancien sans coupure", s4_text: "Quand les données changent, un modèle est réentraîné, évalué et signé. Il prend ensuite 25 % du service, puis 50 %, puis tout, si les mesures restent bonnes.", s4_n1: "0", s4_l1: "requête perdue sur 7 201 pendant le remplacement", s4_n2: "33 %", s4_l2: "des variables avaient changé",
+  s5_title: "La prévision ajoute des copies avant le pic", s5_text: "Une colonne par mesure de l’essai réel : le trafic en bleu, la prévision en orange, les copies du service en vert. La prévision passe devant le trafic d’environ 80 secondes. L’objectif de 5 minutes n’est pas atteint.", s5_n1: "462", s5_l1: "messages en attente au maximum, avec la prévision", s5_n2: "7 972", s5_l2: "sans la prévision",
+  s6_title: "Voyez la plateforme travailler", s6_text: "La console montre les décisions, le modèle et l’état de chaque service.",
+  note_producer: "Producteur", note_partitions: "Redpanda, 3 partitions", note_model: "Service de détection", note_threshold: "Seuil 0,5", note_flagged: "Signalées", note_passed: "Acceptées", note_poisoned: "Lot falsifié", note_gate: "Contrôle des données", note_active: "Modèle en service",
+  note_pod1: "25 %", note_pod2: "50 %", note_pod34: "100 %", note_forecast: "Prévision", note_rate: "Trafic mesuré", note_pods: "Copies du service",
   skip: "Aller au contenu", theme_dark: "Mode sombre", theme_light: "Mode clair", other_language: "English",
   nav_live: "En direct", nav_decisions: "Décisions", nav_test: "Tester", nav_model: "Modèle", nav_platform: "Plateforme",
   footer: "Données de démonstration. Les heures sont celles de cet ordinateur.",
@@ -33,7 +43,7 @@ const fr = {
   recent: "Dernières transactions signalées", recent_none: "Aucune transaction signalée {period}.", all_flagged: "Voir toutes les transactions signalées",
   right_now: "En ce moment", f_rate: "Débit", f_forecast: "Débit prévu dans 5 minutes", f_scoring: "Temps de calcul du modèle (p99)",
   f_lag: "Transactions en attente", f_replicas: "Copies du service", f_version: "Version du modèle",
-  per_second: "{n} par seconde", p99_help: "p99 : 99 % des calculs sont plus rapides que cette valeur.",
+  per_second: "{n}/s", p99_help: "p99 : 99 % des calculs sont plus rapides que cette valeur.",
   not_measured: "pas mesuré",
 
   dec_title: "Décisions", dec_lead: "Chaque transaction analysée, avec son score et la version du modèle qui a décidé.",
@@ -80,6 +90,16 @@ const fr = {
   r_minio: "Garde les modèles et les données", r_victoriametrics: "Garde les mesures", r_grafana: "Affiche les tableaux de bord", r_postgres: "Garde les décisions", r_console: "Cette interface", r_keda_operator: "Ajoute ou retire des copies",
 };
 const en = {
+  nav_home: "Home", platform_map: "Map of the services", open_console: "Open the console", try_one: "Test a transaction", scroll_hint: "Scroll to follow a transaction", story_steps: "Steps of the story", no_3d: "The 3D animation is not available on this device. The text says the same.",
+  s0_title: "Every payment is judged in a few milliseconds", s0_text: "ChronosML detects fraud in a stream of simulated transactions, protects its model against tampered data and prepares its servers before the load rises.",
+  s1_title: "Transactions arrive without a pause", s1_text: "The producer sends them to Redpanda, on three partitions. The detection service reads them in order and loses none.", s1_n1: "3,076", s1_l1: "transactions sent in the end-to-end run", s1_n2: "3,076", s1_l2: "decisions stored, none lost",
+  s2_title: "The model gives each one a score", s2_text: "The higher the cube, the more likely the fraud. Above the threshold of 0.5 the transaction is flagged. These cubes carry real scores of the platform.", s2_n1: "11.4 ms", s2_l1: "for 99% of the answers, at 50 requests per second", s2_n2: "0.5", s2_l2: "the threshold between the two decisions",
+  s3_title: "Tampered data stops at the gate", s3_text: "We flipped 5% of the training labels. The first check refuses the batch, no model is created and the previous one keeps serving.", s3_n1: "1.31%", s3_l1: "of the rows found suspicious, for a limit of 0.4%", s3_n2: "4", s3_l2: "checks before a model goes live",
+  s4_title: "A new model replaces the old one without a break", s4_text: "When the data changes, a model is retrained, evaluated and signed. It then takes 25% of the service, then 50%, then all of it, if the measurements stay good.", s4_n1: "0", s4_l1: "requests lost out of 7,201 during the change", s4_n2: "33%", s4_l2: "of the variables had changed",
+  s5_title: "The forecast adds copies before the peak", s5_text: "One column for each measurement of the real test: traffic in blue, forecast in orange, copies of the service in green. The forecast runs about 80 seconds ahead of the traffic. The goal of 5 minutes is not reached.", s5_n1: "462", s5_l1: "messages waiting at most, with the forecast", s5_n2: "7,972", s5_l2: "without the forecast",
+  s6_title: "See the platform at work", s6_text: "The console shows the decisions, the model and the state of every service.",
+  note_producer: "Producer", note_partitions: "Redpanda, 3 partitions", note_model: "Detection service", note_threshold: "Threshold 0.5", note_flagged: "Flagged", note_passed: "Accepted", note_poisoned: "Tampered batch", note_gate: "Data check", note_active: "Model in service",
+  note_pod1: "25%", note_pod2: "50%", note_pod34: "100%", note_forecast: "Forecast", note_rate: "Measured traffic", note_pods: "Copies of the service",
   skip: "Skip to content", theme_dark: "Dark mode", theme_light: "Light mode", other_language: "Français",
   nav_live: "Live", nav_decisions: "Decisions", nav_test: "Test", nav_model: "Model", nav_platform: "Platform",
   footer: "Demonstration data. Times are those of this computer.",
@@ -113,7 +133,7 @@ const en = {
   recent: "Latest flagged transactions", recent_none: "No flagged transactions {period}.", all_flagged: "See all flagged transactions",
   right_now: "Right now", f_rate: "Rate", f_forecast: "Rate forecast in 5 minutes", f_scoring: "Model computing time (p99)",
   f_lag: "Transactions waiting", f_replicas: "Copies of the service", f_version: "Model version",
-  per_second: "{n} per second", p99_help: "p99: 99% of the computations are faster than this value.",
+  per_second: "{n}/s", p99_help: "p99: 99% of the computations are faster than this value.",
   not_measured: "not measured",
 
   dec_title: "Decisions", dec_lead: "Every analysed transaction, with its score and the model version that decided.",

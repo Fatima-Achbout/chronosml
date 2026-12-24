@@ -6,7 +6,7 @@ ChronosML is a demonstration platform that combines DevOps, MLOps, DevSecOps/Sec
 
 This is a demo only. CI, tests and scenarios 1 and 2 use a synthetic dataset; the model parameters were chosen on the public Kaggle credit-card dataset ([data/KAGGLE.md](data/KAGGLE.md)). It involves no real banking systems, payments or personal data, and it is not a production or certified system.
 
-The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). The measurements of the recorded runs are in `docs/evidence/runs/` and the final report is [docs/RAPPORT_FINAL.md](docs/RAPPORT_FINAL.md).
+The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). The measurements of the recorded runs are in `docs/evidence/runs/`.
 
 ## Architecture summary
 
@@ -22,6 +22,8 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 ### Web console
 
 The [console](application/console/README.md) is the entry point of a demonstration: live scores and forecast, decision search, a form to test a transaction, model results and platform state. It is in French and English, and it only reads ([ADR-0021](docs/decisions/0021-web-console.md)).
+
+![Home page of the web console: the 3D story of a transaction](docs/images/console-home.png)
 
 ![Live page of the web console](docs/images/console-live.png)
 
