@@ -80,7 +80,7 @@ Rows E2-S1 to E2-S6 follow the sprints of section 14. A row is Done (automated t
 
 ### Architecture decisions still Proposed
 
-All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed files themselves are still pending a cluster) and ADR-0010 (Cosign mode, Accepted by E3 in T-067) have the status Proposed. The listed ADRs have not been accepted by their deciders. ADR-0016 to ADR-0019 were written by Engineers 2 and 3 for conventions the contract leaves open.
+All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed files themselves are still pending a cluster), ADR-0008 (registry and repository URL, now known) and ADR-0010 (Cosign mode, Accepted by E3 in T-067) have the status Proposed. The listed ADRs have not been accepted by their deciders. ADR-0016 to ADR-0019 were written by Engineers 2 and 3 for conventions the contract leaves open.
 
 | ADR | Title | Status |
 |---|---|---|
@@ -90,7 +90,6 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0005 | [Load generator: k6 vs Locust and traffic profile](decisions/0005-load-generator-k6-vs-locust.md) | Proposed |
 | ADR-0006 | [Decision table retention](decisions/0006-decision-table-retention.md) | Proposed |
 | ADR-0007 | [Fraud and drift thresholds](decisions/0007-fraud-and-drift-thresholds.md) | Proposed |
-| ADR-0008 | [Image registry and GitHub repository URL](decisions/0008-image-registry-and-repository-url.md) | Proposed |
 | ADR-0009 | [Target environment](decisions/0009-target-environment.md) | Proposed |
 | ADR-0011 | [Dedicated chaos test namespace chronosml-test](decisions/0011-chaos-test-namespace.md) | Proposed |
 | ADR-0012 | [Alert evaluation with vmalert](decisions/0012-alert-evaluation-vmalert.md) | Proposed |

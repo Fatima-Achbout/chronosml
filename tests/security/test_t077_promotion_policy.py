@@ -32,7 +32,7 @@ MODEL_SHA = hashlib.sha256(MODEL_BYTES).hexdigest()
 DATA_MD5 = "d41d8cd98f00b204e9800998ecf8427e"
 DATA_SHA = hashlib.sha256(b"synthetic dataset").hexdigest()
 ISSUER = "https://token.actions.githubusercontent.com"
-IDENTITY = r"^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$"
+IDENTITY = r"^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$"
 
 STEPS = {"cleanlab": "validate_data", "modelscan": "scan_model", "cosign-sign": "sign", "verify": "verify"}
 
@@ -326,7 +326,7 @@ def test_key_mode_signature_is_not_allowed(world, mode_line, reason):
 
 def test_other_signer_identity_is_denied(world):
     text = (world.reports / "verify" / "report.txt").read_text(encoding="utf-8").replace(
-        "CHANGE_ME_OWNER", "someone-else")
+        "Fatima-Achbout", "someone-else")
     write(world.reports / "verify" / "report.txt", text)
     world.record_steps()
     code, record = world.run()

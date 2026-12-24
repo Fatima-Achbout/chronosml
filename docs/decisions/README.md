@@ -11,7 +11,7 @@ Open decisions from project.txt section 9 and CONTRACT.md section 11, plus E1 as
 | 0005 | [Load generator: k6 vs Locust and traffic profile](0005-load-generator-k6-vs-locust.md) | Proposed | E1 | section 11 #5; section 4; project.txt sections 5 and 11 |
 | 0006 | [Decision table retention](0006-decision-table-retention.md) | Proposed | All | section 11 #6; section 6 |
 | 0007 | [Fraud and drift thresholds](0007-fraud-and-drift-thresholds.md) | Proposed | E2 | section 11 #7; section 2 |
-| 0008 | [Image registry and GitHub repository URL](0008-image-registry-and-repository-url.md) | Proposed | E1 | section 11 #8; section 9 |
+| 0008 | [Image registry and GitHub repository URL](0008-image-registry-and-repository-url.md) | Accepted | E1 | section 11 #8; section 9 |
 | 0009 | [Target environment](0009-target-environment.md) | Proposed | All | section 11 #9; project.txt section 9 |
 | 0010 | [Cosign mode: keyless vs key pair](0010-cosign-mode.md) | Accepted | E3 | section 11 #10; section 9, jobs 7 and 8 |
 | 0011 | [Dedicated chaos test namespace chronosml-test](0011-chaos-test-namespace.md) | Proposed | E1 (contract PR required) | section 8 rule 8; project.txt section 11 |

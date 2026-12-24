@@ -37,7 +37,7 @@ signature:
   allowed_modes:
     - keyless
   oidc_issuer: "https://token.actions.githubusercontent.com"
-  identity_regexp: '^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
+  identity_regexp: '^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
 
 # Incident freeze (T-087, ADR-0019). While one of these alerts (names of
 # observability/alerts/chronosml-rules.yml) fires in VictoriaMetrics (VM_URL), or env

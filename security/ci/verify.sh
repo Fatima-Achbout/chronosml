@@ -8,8 +8,8 @@
 #   COSIGN_MODE   keyless (default) or key
 #   keyless: verification pins --certificate-oidc-issuer https://token.actions.githubusercontent.com and
 #     --certificate-identity-regexp ${CHRONOSML_SIGNER_IDENTITY_REGEXP}. Default: the workflow
-#     .github/workflows/ci.yml of this repository on refs/heads/main (the repository URL keeps the ADR-0008
-#     placeholder CHANGE_ME_OWNER until the owner is known).
+#     .github/workflows/ci.yml of this repository on refs/heads/main (repository URL of ADR-0008; the
+#     match is case-sensitive).
 #   key: COSIGN_PUBLIC_KEY, a public key file; the transparency log is not consulted.
 #   PUSH_IMAGE    empty input: 'false' -> exit 0 with 'NOTHING TO VERIFY'; 'true' -> exit 1; otherwise exit 2
 #   CHRONOSML_COSIGN_EXTRA_ARGS   TEST ONLY: extra flags for the image commands (not for verify-blob), for example --allow-http-registry
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 issuer="https://token.actions.githubusercontent.com"
-default_identity='^https://github\.com/CHANGE_ME_OWNER/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
+default_identity='^https://github\.com/Fatima-Achbout/chronosml/\.github/workflows/ci\.yml@refs/heads/main$'
 identity="${CHRONOSML_SIGNER_IDENTITY_REGEXP:-$default_identity}"
 
 usage() {

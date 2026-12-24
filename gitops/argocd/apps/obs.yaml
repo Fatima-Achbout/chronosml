@@ -8,7 +8,7 @@ metadata:
 spec:
   project: chronosml
   source:
-    repoURL: https://github.com/CHANGE_ME_OWNER/chronosml.git
+    repoURL: https://github.com/Fatima-Achbout/chronosml.git
     targetRevision: main
     path: infrastructure/helm/chronosml-obs
     helm:
