@@ -146,6 +146,12 @@ def test_probes(service):
 
 
 @pytest.mark.parametrize("service", SERVICES)
+def test_stopping_pod_keeps_answering_for_a_moment(service):
+    command = container(service)["lifecycle"]["preStop"]["exec"]["command"]
+    assert command[0] == "sleep" and 0 < int(command[1]) < 30
+
+
+@pytest.mark.parametrize("service", SERVICES)
 def test_resources_match_contract(service):
     cpu_limit, mem_limit = contract.resource_budget()[service]
     res = container(service)["resources"]

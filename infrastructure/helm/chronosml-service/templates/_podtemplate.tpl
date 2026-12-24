@@ -78,6 +78,12 @@ spec:
         - secretRef:
             name: {{ . | quote }}
         {{- end }}
+      # Kubernetes removes the pod from the Service while it stops it. Without this pause, requests
+      # still sent to the pod are refused (seen in the run SC2-20261224-03).
+      lifecycle:
+        preStop:
+          exec:
+            command: ["sleep", "{{ .Values.preStopSleepSeconds }}"]
       livenessProbe:
         httpGet:
           path: {{ .Values.probes.liveness.path }}

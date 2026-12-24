@@ -49,6 +49,9 @@ metrics:
   path: /metrics
 
 # Requests and limits are required per service (CONTRACT section 8 budget for the limits).
+# Seconds a stopping pod keeps answering, below the 30 s termination grace period.
+preStopSleepSeconds: 5
+
 resources: {}
 
 podSecurityContext:
