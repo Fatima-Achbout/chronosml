@@ -81,6 +81,8 @@ This removes the cluster and everything deployed in it. The Compose volumes are 
 - Pods killed with `OOMKilled`: lower the number of simultaneous components or inference replicas.
 - Image pull failure for `kindest/node`: check network access and that the tag exists on Docker Hub.
 - `cluster already exists`: run `-Action delete` first.
+- `terraform apply` fails with `no cached repo found`: a Helm repository of your own configuration has no cache any more. Run `helm repo update`, or set `HELM_REPOSITORY_CONFIG` and `HELM_REPOSITORY_CACHE` to empty temporary paths for this command.
+- Argo Rollouts, KEDA or `kube-scheduler` restart during the first minutes: the images are being downloaded and the API server answers slowly. On a machine with 7.6 GiB for Docker everything was stable after about 10 minutes.
 - Wrong cluster targeted: the script always passes `--context kind-chronosml`.
 - A pod is rejected in `chronosml-app` or `chronosml-test`: these namespaces enforce Pod Security `restricted` (non-root, no privilege escalation, dropped capabilities, seccomp RuntimeDefault).
 

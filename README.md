@@ -6,7 +6,7 @@ ChronosML is a demonstration platform that combines DevOps, MLOps, DevSecOps/Sec
 
 This is a demo only. CI, tests and scenarios 1 and 2 use a synthetic dataset; the model parameters were chosen on the public Kaggle credit-card dataset ([data/KAGGLE.md](data/KAGGLE.md)). It involves no real banking systems, payments or personal data, and it is not a production or certified system.
 
-The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). Nothing in this repository records a real measurement: evidence stays a placeholder until an operator runs the demo.
+The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). The measurements of the recorded runs are in `docs/evidence/runs/` and the final report is [docs/RAPPORT_FINAL.md](docs/RAPPORT_FINAL.md).
 
 ## Architecture summary
 
@@ -14,9 +14,9 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 
 - [docs/architecture/deployment-view.md](docs/architecture/deployment-view.md): deployment view and minimum MVP infrastructure.
 - [docs/architecture/resource-review.md](docs/architecture/resource-review.md): resource requests and limits review.
-- [docs/decisions/README.md](docs/decisions/README.md): architecture decision records (ADRs; all Proposed except ADR-0002 and ADR-0010).
+- [docs/decisions/README.md](docs/decisions/README.md): architecture decision records (ADRs; all Proposed except ADR-0002, ADR-0008 and ADR-0010).
 - [docs/runbooks/README.md](docs/runbooks/README.md): runbook index (deploy, inspect, scale, rollback, recover and more).
-- [docs/evidence/README.md](docs/evidence/README.md): evidence pack conventions and empty templates for scenarios 1 to 3, load test and chaos.
+- [docs/evidence/README.md](docs/evidence/README.md): evidence pack conventions, templates and the recorded runs of scenarios 1 to 3, load tests and chaos.
 - [docs/handover.md](docs/handover.md): handover checklist, sprint exit milestones S1 to S6 and open items.
 
 ### Dashboards
@@ -26,6 +26,8 @@ Grafana dashboards are provisioned from `observability/`:
 - [Platform](observability/grafana/dashboards/chronosml-platform.json): service health, throughput, errors, latency.
 - [ML lifecycle](observability/grafana/dashboards/chronosml-ml-lifecycle.json): predictions by decision and model signals.
 - [Predictive autoscaling](observability/grafana/dashboards/chronosml-autoscaling.json): forecast versus actual rate, consumer lag, ready pods, latency percentiles, KEDA scaler.
+
+- [Container resources](observability/grafana/dashboards/chronosml-resources.json): CPU and memory per pod and per namespace (Kubernetes only).
 
 Alerts are described in [docs/observability/alerts.md](docs/observability/alerts.md).
 
@@ -101,7 +103,7 @@ Without the stubs, `docker compose up -d --wait` starts the real services and ne
 
 ## Kind and GitOps quick start
 
-Needs `kind`, `kubectl`, Terraform and the `argocd` CLI. Nothing here has been run by the automated tests (they only validate the files statically). Follow the runbooks and fill in the evidence templates from a real run.
+Needs `kind`, `kubectl`, Terraform and the `argocd` CLI. The automated tests only validate these files statically. The recorded Kind runs are in `docs/evidence/runs/`.
 
 ```powershell
 .\infrastructure\scripts\kind.ps1 -Action create

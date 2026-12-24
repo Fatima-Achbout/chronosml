@@ -107,6 +107,7 @@ The new version reaches 100 percent through the canary steps, the analysis `chro
 ### Platform steps
 
 1. New image or model version through CI: the new commit passes the 9 jobs of `.github/workflows/ci.yml` (`test`, `semgrep`, `build`, `trivy`, `cleanlab`, `modelscan`, `cosign-sign`, `verify`, `deploy`). On success the `deploy` job writes the new tag in `gitops/envs/local/values-inference-api.yaml` and pushes the commit `deploy: <short sha>`. If `verify` fails the scenario is the blocked release of [scenario-1-blocked-release.md](scenario-1-blocked-release.md).
+   To release a new model with the same image, commit its version number: set `MODEL_URI: models:/chronosml-fraud/<version>` in the same file. With `models:/chronosml-fraud@champion` nothing changes in Git, so no canary starts, and every pod that restarts or is added by KEDA loads the new champion at once. A pinned version is also rolled back with a Git revert.
 2. ArgoCD detects the commit and syncs. Watch it:
 
    ```bash

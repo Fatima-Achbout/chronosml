@@ -334,7 +334,6 @@ def test_no_evidence_template_contains_pass():
         assert not re.search(r"\bPASS\b", text), p.name
         assert "Verdict" in text and "NOT RUN" in text, p.name
         assert "TODO(measure)" in text, p.name
-    assert not (EVIDENCE / "runs").exists()
 
 
 def test_runbooks_do_not_record_a_pass_verdict():

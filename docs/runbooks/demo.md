@@ -120,17 +120,22 @@ The exit code is 0 when the evidence matches `mlops/demo/expected/scenario2.expe
 
 ### 4. Time budget
 
+Measured on 2026-12-24 on one laptop (15.7 GiB of RAM, 7.6 GiB for Docker). The evidence is in [evidence/runs](../evidence/README.md).
+
 | Phase | Duration |
 |---|---|
 | Reset, Compose | TODO(measure) |
-| Reset, Kind | TODO(measure) |
-| Scenario 1 | TODO(measure) |
-| Scenario 2 | TODO(measure) |
-| Scenario 3 | TODO(measure) |
+| First Kind deployment, with the download of the images | 13 min from the ArgoCD bootstrap to 8 healthy applications |
+| Scenario 1, Compose / Kind | 1 min 24 s / 1 min 9 s |
+| Scenario 2, drift to promotion, Compose / Kind | 37 s / 47 s |
+| Scenario 2, canary of the new model on Kind | 4 min |
+| Scenario 3, one run on Kind | 10 min of traffic, after about 5 min to come back to one replica |
+
+For a live demonstration, deploy Kind before the session and wait until every application is healthy. Run scenario 3 once before the session: the forecaster needs 30 minutes of history to use ARIMA.
 
 ## Verification
 
-- Compose: `demo.ps1 -Target compose -Action status` shows all services `healthy`. Grafana lists the three dashboards ([inspect.md](inspect.md)).
+- Compose: `demo.ps1 -Target compose -Action status` shows all services `healthy`. Grafana lists the four dashboards ([inspect.md](inspect.md)).
 - Kind: `demo.ps1 -Target kind -Action status` shows every Application `Synced` and `Healthy`, and the rollouts and scaled objects.
 - `python -m pytest tests/repo/test_t043_demo.py` checks the script with `-DryRun` only. It does not start Docker or a cluster. `python -m pytest tests/repo/test_t095_docs_integration.py` checks that every script named in the runbooks exists, answers `--help` or `-DryRun`. A real reset is a manual step and its timestamped output is the evidence.
 

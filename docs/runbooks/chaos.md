@@ -11,9 +11,10 @@ Experiments are bounded and recoverable, and run only in `chronosml-test` (ADR-0
   ```
 
 - Chaos Mesh installed: apply Terraform with `enable_chaos_mesh=true` (`terraform apply -var enable_chaos_mesh=true` in `infrastructure/terraform`).
-- Test release of inference-api deployed in `chronosml-test` from `gitops/envs/test/values-inference-api.yaml` (2 replicas, Rollout and KEDA disabled), with its Secrets and the data services reachable:
+- Test release of inference-api deployed in `chronosml-test` from `gitops/envs/test/values-inference-api.yaml` (2 replicas, Rollout and KEDA disabled), with its Secrets and the data services reachable. It uses its own Kafka topic and consumer group, so the experiments do not disturb the application:
 
   ```bash
+  kubectl exec -n chronosml-data redpanda-0 -- rpk topic create transactions.test -p 1 -r 1
   helm upgrade --install inference-api infrastructure/helm/chronosml-service \
     --namespace chronosml-test -f gitops/envs/test/values-inference-api.yaml
   ```
