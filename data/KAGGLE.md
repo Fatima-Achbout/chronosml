@@ -47,6 +47,38 @@ Run on 2026-12-24 with the commands above (seed 42, threshold 0.5, xgboost 2.1.4
 
 The baseline is below the minimum precision of 0.5 in `mlops/promotion/criteria.yaml`, so it would be refused. `v2` and `tuned` are close: with 75 frauds in the test set, one fraud is 1.3 points of recall, and the difference between them is not significant. `v2` is the default because it raises the fewest false alerts. These numbers come from one split of one public dataset and are not a claim about a real bank.
 
+## Search for a better model
+
+Run on 2026-12-24. The search used the training period only: 4 time-ordered folds (the model learns from the past and is judged on what follows), 176 validation frauds.
+
+| Idea | Mean PR-AUC of the folds | Result |
+|---|---|---|
+| `params.v2.yaml` | 0.778 | Reference |
+| Ignore `Time` | 0.778 | No gain |
+| Remove the duplicate rows, and ignore `Time` | 0.776 | No gain |
+| 42 other settings, tried at random | 0.792 for the best | Falls to 0.785 with five new seeds |
+| `params.v3.yaml`: 4 trees per round | 0.787 | Best with five new seeds, and the least sensitive to the seed |
+
+The chosen candidate was then compared once on the test set, with the seed of the pipeline (42):
+
+| Parameters | Precision | Recall | PR-AUC | False alerts | Size of the model |
+|---|---|---|---|---|---|
+| `params.v2.yaml` | 0.918 | 0.747 | 0.791 | 5 | 0.5 MB |
+| `params.v3.yaml` | 0.949 | 0.747 | 0.799 | 3 | 1.8 MB |
+
+The PR-AUC gain is 0.008, with a 95 percent interval from -0.008 to 0.024 (`models/evaluation/report.py`). The interval contains 0, so this test does not show a real gain. `params.v2.yaml` stays the default of the pipeline, and `params.v3.yaml` is kept as a candidate for a larger dataset. The 95 percent interval of the PR-AUC of v2 is 0.70 to 0.87: with 75 frauds, no setting can prove a small gain here.
+
+## Review zone: more frauds found with the same model
+
+A transaction with a score from 0.1 to 0.5 is accepted, but a person can read it. On the test set, with `params.v2.yaml`:
+
+| | Frauds found | Recall | Transactions to read |
+|---|---|---|---|
+| Alerts only (score of 0.5 or more) | 56 of 75 | 0.747 | 61 |
+| Alerts and review zone (score of 0.1 or more) | 60 of 75 | 0.800 | 102 of 56961 |
+
+On the validation folds of the training period, the same zone raises the recall from 0.79 to 0.85. The web console lists these transactions with the filter "To review". The automatic decision does not change. 15 of the 75 frauds have a score below 0.1: only new information, such as the history of the card, could find them, and this dataset does not contain it.
+
 ## The Cleanlab gate refuses this dataset
 
 `bash infrastructure/ci/run-gate.sh cleanlab --data <train.csv>` in the runner image, on the train split above (2026-12-24), exits 1:

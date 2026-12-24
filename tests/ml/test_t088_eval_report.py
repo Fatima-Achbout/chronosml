@@ -95,6 +95,40 @@ def test_single_class_and_invalid_input():
         rep.evaluate_scores([0, 1], [0.1, 0.2], 1.5)
 
 
+def test_mcc_matches_scikit_learn():
+    from sklearn.metrics import matthews_corrcoef
+
+    assert rep.evaluate_scores(Y, S, 0.5)["mcc"] == pytest.approx(matthews_corrcoef(Y, np.array(S) >= 0.5))
+    assert rep.evaluate_scores([0, 0, 1], [0.1, 0.1, 0.1], 0.5)["mcc"] == 0.0
+
+
+def test_review_zone_by_hand():
+    # threshold 0.5: scores 0.2 (fraud), 0.4 and 0.1 (legit) are in the zone
+    assert rep.review_zone(Y, S, 0.5) == {"from_score": 0.1, "rows": 3, "frauds": 1, "recall_with_review": 1.0}
+    assert rep.review_zone([0, 0], [0.2, 0.0], 0.5)["recall_with_review"] is None
+
+
+def test_confidence_intervals():
+    rng = np.random.default_rng(3)
+    y = (rng.random(800) < 0.1).astype(int)
+    s = np.clip(rng.random(800) * 0.6 + y * 0.35, 0, 1)
+    m = rep.evaluate_scores(y, s, 0.4)
+    for key, (low, high) in m["confidence_95"].items():
+        assert 0 <= low <= m[key] <= high <= 1 and low < high, key
+    assert rep.evaluate_scores(y, s, 0.4)["confidence_95"] == m["confidence_95"]
+    assert rep.evaluate_scores([0, 0], [0.1, 0.2], 0.5)["confidence_95"] is None
+
+
+def test_a_gain_must_be_larger_than_chance():
+    rng = np.random.default_rng(4)
+    y = (rng.random(800) < 0.1).astype(int)
+    weak = np.clip(rng.random(800) * 0.8 + y * 0.1, 0, 1)
+    strong = np.clip(rng.random(800) * 0.5 + y * 0.45, 0, 1)
+    same = rep.pr_auc_gain(y, strong, strong)
+    assert same["delta"] == 0 and same["clear"] is False
+    assert rep.pr_auc_gain(y, weak, strong)["clear"] is True
+
+
 def fake_report(with_candidate):
     entry = lambda v: ({"path": "m%s" % v, "version": v, "sha256": "ab" * 32, "data_version": "dv-%s" % v,
                         "train_date": FIXED_DATE}, v.encode())
@@ -116,9 +150,10 @@ def test_comparison_and_rendering():
         text = rep.render_markdown(report)
         assert "synthetic" in text.lower() and "no real-world performance claim" in text
         for needle in ("Confusion matrix", "Class balance", "Precision at fixed recall", "Threshold sweep",
-                       "majority-class baseline", "| brier |", "dvc-123", "ab" * 32):
+                       "majority-class baseline", "| brier |", "| mcc |", "Review zone", "dvc-123", "ab" * 32):
             assert needle in text, needle
         assert ("Champion / candidate comparison" in text) == ("candidate" in report)
+        assert ("PR-AUC gain" in text) == ("candidate" in report)
         assert json.loads(rep.dumps(report))["dataset"] == "synthetic"
 
 
