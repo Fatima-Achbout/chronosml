@@ -4,7 +4,7 @@ Owner: Engineer 1 (Platform / DevOps). Implements project.txt section 8 (Sprint 
 
 ## Purpose
 
-Map each handover item, each sprint output of Engineers 2 and 3 and each sprint exit milestone (S1 to S6) to the repository files that deliver it, with an honest status. Measured values are only in the recorded runs linked from this page and in the [final report](RAPPORT_FINAL.md). Everything runs on simulated, SYNTHETIC data.
+Map each handover item, each sprint output of Engineers 2 and 3 and each sprint exit milestone (S1 to S6) to the repository files that deliver it, with an honest status. Measured values are only in the recorded runs linked from this page. Everything runs on simulated, SYNTHETIC data.
 
 ## Status values
 

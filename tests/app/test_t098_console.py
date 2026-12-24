@@ -3,6 +3,8 @@
 Dependencies are fakes, except in the last test, which runs the image. All data is SYNTHETIC.
 """
 import contextlib
+import csv
+import importlib.util
 import json
 import re
 import sys
@@ -353,7 +355,7 @@ def test_both_languages_have_the_same_texts():
 
 
 def test_every_text_used_exists_and_every_text_is_used():
-    texts, code = _texts()["fr"], "".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.js", "charts.js"))
+    texts, code = _texts()["fr"], "".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.js", "charts.js", "scene.js"))
     used = set(re.findall(r'\bt\("(\w+)"\s*[,)]', code))
     assert used <= set(texts), used - set(texts)
     prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "res_", "open_", "live_title", "live_alerts", "plat_bad")
@@ -368,7 +370,7 @@ def test_every_alert_rule_is_explained():
 
 
 def test_no_html_is_built_from_text():
-    for name in ("app.js", "charts.js"):
+    for name in ("app.js", "charts.js", "scene.js"):
         assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|\beval\(", (STATIC / name).read_text(encoding="utf-8")), name
 
 
@@ -377,6 +379,29 @@ def test_examples_are_complete_transactions():
     assert {s["label"] for s in samples} == {0, 1}
     for sample in samples:
         assert list(sample["features"]) == ["Time"] + ["V%d" % i for i in range(1, 29)] and sample["amount"] >= 0
+
+
+def test_measures_of_the_home_page_come_from_the_evidence():
+    shown = json.loads((STATIC / "measures.json").read_text(encoding="utf-8"))
+    run = REPO_ROOT / "docs" / "evidence" / "runs" / "SC3-20261224-08" / "csv"
+    for key, name in (("rate", "consumed-rate"), ("forecast", "forecast"), ("pods", "ready-pods")):
+        with open(run / (name + ".csv"), encoding="utf-8", newline="") as handle:
+            assert shown[key] == [round(float(r["value"]), 1) for r in csv.DictReader(handle)], key
+    assert all(0 <= s <= 1 for s in shown["scores"])
+
+
+def test_online_demo_is_complete_and_has_no_secret(tmp_path):
+    spec = importlib.util.spec_from_file_location("demo_build", CONSOLE / "demo" / "build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.build(tmp_path)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert page.index("/static/demo.js") < page.index("/static/app.js")
+    assert "unsafe" not in (tmp_path / "_headers").read_text(encoding="utf-8")
+    assert {p.name for p in (tmp_path / "static").iterdir()} == {*api.FILES, "demo.js", "record.json"}
+    record = json.loads((tmp_path / "static" / "record.json").read_text(encoding="utf-8"))
+    assert set(record) == {"recorded", "end", "sample_step", "items", "buckets", "series", "scoring_p99", "services", "base_score", "trees"}
+    assert len(record["items"]) > 1000 and record["trees"]
 
 
 # ---------------------------------------------------------------- image

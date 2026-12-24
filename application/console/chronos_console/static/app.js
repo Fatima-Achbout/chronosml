@@ -1,5 +1,6 @@
 import { t, has, language, setLanguage, alertText, counted, number, score, percent, clock, dateTime, duration } from "./i18n.js";
 import { svg, timeline, lineChart } from "./charts.js";
+import { story, platformMap, has3d } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
 const main = $("main");
@@ -112,6 +113,51 @@ function decisionRow(item, columns) {
   return h("tr", { class: "open", onclick: () => openDetail(item) }, columns.map((c) => cells[c]()));
 }
 
+// ------------------------------------------------------------------- home
+/** Each step: title, text, then its measured figures. The scenes of scene.js follow the same order. */
+const STORY = [["s0_title", "s0_text"],
+  ["s1_title", "s1_text", ["s1_n1", "s1_l1"], ["s1_n2", "s1_l2"]], ["s2_title", "s2_text", ["s2_n1", "s2_l1"], ["s2_n2", "s2_l2"]],
+  ["s3_title", "s3_text", ["s3_n1", "s3_l1"], ["s3_n2", "s3_l2"]], ["s4_title", "s4_text", ["s4_n1", "s4_l1"], ["s4_n2", "s4_l2"]],
+  ["s5_title", "s5_text", ["s5_n1", "s5_l1"], ["s5_n2", "s5_l2"]], ["s6_title", "s6_text"]];
+const home = { measures: null, stop: null };
+async function loadHome() { home.measures ??= await api("/static/measures.json"); }
+function leaveHome() {
+  home.stop?.();
+  home.stop = null;
+  document.body.classList.remove("telling");
+}
+function drawHome() {
+  leaveHome();
+  document.body.classList.add("telling");
+  const stage = h("div", { class: "stage" }), last = STORY.length - 1;
+  const actions = () => h("p", { class: "row" }, h("a", { class: "button main", href: "#live" }, t("open_console")), h("a", { class: "button", href: "#test" }, t("try_one")));
+  const steps = STORY.map(([title, text, ...figures], k) => h("section", { class: "step", id: "step-" + k }, h("div", { class: "words" },
+    h(k ? "h2" : "h1", {}, t(title)), h("p", { class: "lead" }, t(text)),
+    figures.length > 0 && h("dl", { class: "figures" }, figures.map(([value, label]) => h("div", {}, h("dt", {}, t(label)), h("dd", {}, t(value))))),
+    (k === 0 || k === last) && actions(), k === 0 && h("p", { class: "hint" }, t("scroll_hint")))));
+  const squares = h("nav", { class: "squares", "aria-label": t("story_steps") }, STORY.map(([title], k) =>
+    h("button", { type: "button", title: t(title), "aria-label": t(title), onclick: () => steps[k].scrollIntoView({ behavior: "smooth" }) })));
+  show(h("div", { class: "story" }, stage, squares, steps));
+  const position = () => Math.min(last, Math.max(0, -steps[0].getBoundingClientRect().top / steps[0].offsetHeight));
+  const mark = () => {
+    const now = position(), step = Math.round(now);
+    stage.dataset.tone = now < 0.55 || now > last - 0.45 ? "navy" : "pale";
+    steps.forEach((node, k) => { node.dataset.tone = k === 0 || k === last ? "navy" : "pale"; });
+    [...squares.children].forEach((node, k) => node.setAttribute("aria-current", String(k === step)));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+  let end = null;
+  if (has3d()) {
+    end = story(stage, { measures: home.measures, position, note: (key) => {
+      const node = h("span", { class: "note3d", hidden: true }, t(key));
+      stage.append(node);
+      return node;
+    } });
+  } else stage.append(h("p", { class: "hint no3d" }, t("no_3d")));
+  home.stop = () => { end?.(); removeEventListener("scroll", mark); };
+}
+
 // ------------------------------------------------------------------- live
 const live = { period: "15m", paused: false, asTable: false, data: null };
 async function loadLive() {
@@ -146,6 +192,14 @@ function drawLive() {
   show(
     heading(title, lead, periods(["5m", "15m", "1h"], live.period, (p) => update({ period: p })),
       h("button", { class: "button", type: "button", "data-key": "pause", onclick: () => { live.paused = !live.paused; live.paused ? drawLive() : refresh(); } }, t(live.paused ? "resume" : "pause"))),
+    h("section", { class: "strip-box" }, h("h2", {}, t("right_now")), h("dl", { class: "strip" }, [
+      [t("f_rate"), now.rate == null ? missing : t("per_second", { n: number(now.rate, 1) })],
+      [t("f_forecast"), now.forecast == null ? missing : t("per_second", { n: number(now.forecast, 1) })],
+      [t("f_scoring"), now.scoring_p99 == null ? missing : duration(now.scoring_p99)],
+      [t("f_lag"), now.lag == null ? missing : number(now.lag)],
+      [t("f_replicas"), now.replicas == null ? missing : number(now.replicas)],
+      [t("f_version"), status.inference.model_version || missing],
+    ].map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))))),
     h("div", { class: "panel" },
       h("div", { class: "row head" }, h("h2", {}, t("chart_scores")),
         h("button", { class: "button", type: "button", "data-key": "view", onclick: () => { live.asTable = !live.asTable; drawLive(); } }, t(live.asTable ? "chart_view" : "table_view"))),
@@ -155,21 +209,12 @@ function drawLive() {
           key("dot", data.sample_step > 1 ? t("key_dot_sample", { n: number(data.sample_step) }) : t("key_dot")),
           key("rate", t("key_rate")), key("forecast", t("key_forecast")))],
       !series && h("p", { class: "problem" }, t("err_metrics_unavailable"))),
-    h("div", { class: "split" },
-      h("section", {}, h("h2", {}, t("recent")),
+    h("section", {}, h("h2", {}, t("recent")),
         data.alerts.length ? [table([[t("c_time")], [t("c_id")], [t("c_score")], [t("c_version")]],
           data.alerts.slice(0, 8).map((item) => decisionRow(item, ["time", "id", "score", "version"]))),
           h("p", {}, h("a", { href: "#decisions?" + query({ outcome: "fraud", period }) }, t("all_flagged")))]
-          : h("p", { class: "note" }, t("recent_none", { period: inPeriod }))),
-      h("section", {}, h("h2", {}, t("right_now")), facts([
-        [t("f_rate"), now.rate == null ? missing : t("per_second", { n: number(now.rate, 1) })],
-        [t("f_forecast"), now.forecast == null ? missing : t("per_second", { n: number(now.forecast, 1) })],
-        [t("f_scoring"), now.scoring_p99 == null ? missing : duration(now.scoring_p99)],
-        [t("f_lag"), now.lag == null ? missing : number(now.lag)],
-        [t("f_replicas"), now.replicas == null ? missing : number(now.replicas)],
-        [t("f_version"), status.inference.model_version || missing],
-      ]), h("p", { class: "note" }, t("p99_help")),
-      h("p", { class: "note" }, live.paused ? t("paused") + ". " : "", t("updated", { time: clock(at) })))));
+          : h("p", { class: "note" }, t("recent_none", { period: inPeriod })),
+      h("p", { class: "note" }, live.paused ? t("paused") + ". " : "", t("updated", { time: clock(at) }), ". ", t("p99_help"))));
   if (chart.isConnected) draw();
 }
 
@@ -340,7 +385,22 @@ function drawModel() {
 }
 
 // --------------------------------------------------------------- platform
-const platform = { period: "1h", data: null };
+const platform = { period: "1h", data: null, map: null };
+function leavePlatform() { platform.map?.stop(); platform.map = null; }
+/** The 3D map is kept between two refreshes and drawn again only when a state or the language changes. */
+function serviceMap(rows) {
+  const key = language + rows.map((r) => r.name + r.kind).join();
+  if (platform.map?.key === key) return platform.map.host;
+  leavePlatform();
+  const host = h("div", { class: "map" });
+  const stop = platformMap(host, rows, (name, kind) => {
+    const node = h("span", { class: "place " + kind }, h("b", {}, name), kind !== "good" && kind !== "off" ? state(kind, rows.find((r) => r.name === name).text) : null);
+    host.append(node);
+    return node;
+  });
+  platform.map = { key, host, stop };
+  return host;
+}
 async function loadPlatform() {
   const [config, status, series] = await Promise.all([settings(), api("/api/status"), api("/api/series?period=" + platform.period).catch(() => null)]);
   platform.data = { config, status, series };
@@ -355,6 +415,8 @@ function serviceRows(status) {
     text: t(status.inference.ready ? "s_up" : status.inference.reachable ? "s_not_ready" : "s_down") });
   else if (!status.inference.ready && api.kind === "good") Object.assign(api, { kind: "warn", text: t("s_not_ready") });
   if (!rows.some((r) => r.name === "postgres")) rows.push({ name: "postgres", kind: status.database ? "good" : "bad", text: t(status.database ? "s_up" : "s_down") });
+  const queue = status.inference.checks?.redpanda;
+  if (queue && !rows.some((r) => r.name === "redpanda")) rows.push({ name: "redpanda", kind: queue === "ok" ? "good" : "bad", text: t(queue === "ok" ? "s_up" : "s_down") });
   if (!status.services) rows.push({ name: "victoriametrics", kind: "bad", text: t("s_down") });
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -372,6 +434,7 @@ function drawPlatform() {
         step: series.step, format, label: t("t_" + name), ...options }) };
   });
   show(heading(wrong ? counted("plat_bad", wrong) : t("plat_ok"), t("plat_lead")),
+    has3d() && innerWidth >= 720 && h("section", { class: "map-box" }, h("h2", {}, t("platform_map")), serviceMap(rows)),
     h("div", { class: "split" },
       h("section", {}, h("h2", {}, t("services")), table([[t("c_service")], [t("c_role")], [t("c_state")]], rows.map((r) =>
         h("tr", {}, h("td", {}, r.name), h("td", {}, role(r.name)), h("td", {}, state(r.kind, r.text)))))),
@@ -388,15 +451,16 @@ function drawPlatform() {
 
 // ----------------------------------------------------------------- router
 const PAGES = {
+  home: { load: loadHome, draw: drawHome, leave: leaveHome, ready: () => home.measures },
   live: { load: loadLive, draw: drawLive, every: 5000, idle: () => live.paused, ready: () => live.data },
   decisions: { load: loadDecisions, draw: drawDecisions, ready: () => decisions.filters, start: (params) => { decisions.filters = readFilters(params); } },
   test: { load: loadTest, draw: drawTest, ready: () => test.samples },
   model: { load: loadModel, draw: drawModel, every: 30000, ready: () => model.data },
-  platform: { load: loadPlatform, draw: drawPlatform, every: 10000, ready: () => platform.data },
+  platform: { load: loadPlatform, draw: drawPlatform, leave: leavePlatform, every: 10000, ready: () => platform.data },
 };
 function route() {
   const [name, search = ""] = location.hash.slice(1).split("?");
-  return { name: name in PAGES ? name : "live", params: new URLSearchParams(search) };
+  return { name: name in PAGES ? name : "home", params: new URLSearchParams(search) };
 }
 let timer, turn = 0, shown = null;
 async function refresh(automatic = false) {
@@ -438,7 +502,7 @@ function go() {
   PAGES[name].start?.(params);
   chrome();
   announce("");
-  if (changed) { shown = null; show(h("p", { class: "empty" }, t("loading"))); scrollTo(0, 0); }
+  if (changed) { PAGES[shown]?.leave?.(); shown = null; show(h("p", { class: "empty" }, t("loading"))); scrollTo(0, 0); }
   refresh();
 }
 function setTheme(value) { document.documentElement.dataset.theme = value; }
