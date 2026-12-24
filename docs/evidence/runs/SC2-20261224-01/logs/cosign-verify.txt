@@ -1,0 +1,5 @@
+verify: mode key, 0 image(s), 1 model(s)
+WARNING: Skipping tlog verification is an insecure practice that lacks of transparency and auditability verification for the blob.
+Verified OK
+VERIFIED model /app/reports/pipeline/029dbdd2-fc45-4e4b-829a-2162b878a602/model/model.json
+verify: all inputs verified

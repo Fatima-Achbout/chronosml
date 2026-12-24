@@ -1,0 +1,24 @@
+ChronosML provenance verification. SYNTHETIC data only: no real-world performance or security claim.
+ok   provenance.json.sig: signature verifies provenance.json
+ok   approval.json: sha256 d71c84371958a810cdf7d876175210d8321f36752e439672dbf56727af13e408
+ok   gate:cleanlab: sha256 f07da7996a1fb47e3b796fff9e040409c37b859692ece4a20b7c08c31b5c4e2c
+ok   gate:cleanlab:summary: sha256 3c9d41928191517dc6d1de0ba9405c0f2b602fe1a19483bfd7f3ef37abd2d851
+ok   gate:cosign-sign: sha256 740966d50753dd1ff35661fc74fe53fb89170c62129abeccc38f624fbb686397
+ok   gate:modelscan: sha256 b649a0a4aa98e765a772f60ccc4fad85d7045d8d878325f8a7fc7da4243dde6e
+ok   gate:modelscan:summary: sha256 2d11797319e2eb70c0533149dcb2edc9d88f27617aaab3c9357a0fbbbf646246
+ok   gate:verify: sha256 4eddeadbfad9d256a50773e53c08c21118004579a8faa1b3de144dfaa88c07ed
+ok   lineage.json: sha256 077065a6b0ed8ec20071227a23babb7e919be4d7769c5bef90b0adfda61f2209
+ok   metadata.json: sha256 2e0f9ec30c3884fe2d882d0241b5420912fc5b5fb3d6b08ed7e7d768a3c12fb1
+ok   model.json: sha256 3385620e88597d5f96d837a38c4363886286d96cb0fbbe75514b437db2d68ce3
+ok   model.json.sha256: sha256 44b8edfa42dcf22cd5b6db299e83acc1ccd3d5645ea8c8e148d91bdbb7d9ba8c
+ok   model.json.sig: sha256 1847c1efb816904b058ff63f20a624cfd8326f0ab16a435b0df983426d791100
+ok   model.json.sig: signature verifies model.json
+ok   gate:cleanlab status: passed (recomputed from the report)
+ok   gate:modelscan status: passed (recomputed from the report)
+ok   gate:cosign-sign status: passed (recomputed from the report)
+ok   gate:verify status: passed (recomputed from the report)
+ok   chain:model_sha256: approval == scanned == signed == model sha256 3385620e88597d5f96d837a38c4363886286d96cb0fbbe75514b437db2d68ce3
+ok   chain:approval: approved, candidate version 1
+ok   chain:data_version: data_version aa04d9738b4b344be5ecfef344efb021 equals the cleanlab dataset hash
+ok   chain:dataset_sha256: dataset sha256 9387a0b729902205f1228cebb3c4edc01498263754d6e4bde64e931d1d94c066
+result: VERIFIED

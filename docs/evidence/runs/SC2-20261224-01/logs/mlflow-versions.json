@@ -1,0 +1,67 @@
+{
+  "after": {
+    "champion": "2",
+    "versions": {
+      "1": {
+        "aliases": [],
+        "creation_timestamp_ms": 1798112056832,
+        "run_id": "0eb5342e6da346a9a728e84762b1f45e",
+        "tags": {
+          "chronosml.gate.cleanlab": "passed",
+          "chronosml.gate.cleanlab.report_sha256": "f07da7996a1fb47e3b796fff9e040409c37b859692ece4a20b7c08c31b5c4e2c",
+          "chronosml.gate.evaluation": "passed",
+          "chronosml.gate.evaluation.report_sha256": "7dcec6d592dcacaf8fb2cd6b905c3a4d4c58293a7d9c4f8c6815a734eb685d4d",
+          "chronosml.gate.modelscan": "passed",
+          "chronosml.gate.modelscan.report_sha256": "b649a0a4aa98e765a772f60ccc4fad85d7045d8d878325f8a7fc7da4243dde6e",
+          "chronosml.gate.signature": "passed",
+          "chronosml.gate.signature.report_sha256": "4eddeadbfad9d256a50773e53c08c21118004579a8faa1b3de144dfaa88c07ed",
+          "chronosml.stage": "candidate"
+        }
+      },
+      "2": {
+        "aliases": [],
+        "creation_timestamp_ms": 1798112196035,
+        "run_id": "aba1095580054ad4a0e8124166f56ce2",
+        "tags": {
+          "chronosml.gate.cleanlab": "passed",
+          "chronosml.gate.cleanlab.report_sha256": "738ac0a822e28105561a9a18d097cb2b46348995c8094a23a3c03b2a0a718e3b",
+          "chronosml.gate.evaluation": "passed",
+          "chronosml.gate.evaluation.report_sha256": "f374734fc90af7835b9aaaf90de5ac33db716ce37a768cc1708910ddb73b025c",
+          "chronosml.gate.modelscan": "passed",
+          "chronosml.gate.modelscan.report_sha256": "d2f055acd760da8595f85865351a87178cdaedb51da9026c1f28cb5f8d5f5a40",
+          "chronosml.gate.signature": "passed",
+          "chronosml.gate.signature.report_sha256": "1e5a3cf8b9578a61a88cfbcc7df56dcad42db6877fa3922c7275e216389fdf57",
+          "chronosml.previous_champion": "1",
+          "chronosml.stage": "candidate"
+        }
+      }
+    }
+  },
+  "alias": "champion",
+  "alias_changed": true,
+  "before": {
+    "champion": "1",
+    "versions": {
+      "1": {
+        "aliases": [],
+        "creation_timestamp_ms": 1798112056832,
+        "run_id": "0eb5342e6da346a9a728e84762b1f45e",
+        "tags": {
+          "chronosml.gate.cleanlab": "passed",
+          "chronosml.gate.cleanlab.report_sha256": "f07da7996a1fb47e3b796fff9e040409c37b859692ece4a20b7c08c31b5c4e2c",
+          "chronosml.gate.evaluation": "passed",
+          "chronosml.gate.evaluation.report_sha256": "7dcec6d592dcacaf8fb2cd6b905c3a4d4c58293a7d9c4f8c6815a734eb685d4d",
+          "chronosml.gate.modelscan": "passed",
+          "chronosml.gate.modelscan.report_sha256": "b649a0a4aa98e765a772f60ccc4fad85d7045d8d878325f8a7fc7da4243dde6e",
+          "chronosml.gate.signature": "passed",
+          "chronosml.gate.signature.report_sha256": "4eddeadbfad9d256a50773e53c08c21118004579a8faa1b3de144dfaa88c07ed",
+          "chronosml.stage": "candidate"
+        }
+      }
+    }
+  },
+  "candidate_version": "2",
+  "model": "chronosml-fraud",
+  "schema": "chronosml-scenario2-mlflow/1",
+  "tracking_uri": "http://mlflow:5000"
+}

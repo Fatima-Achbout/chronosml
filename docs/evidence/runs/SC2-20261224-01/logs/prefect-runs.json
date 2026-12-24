@@ -1,0 +1,111 @@
+{
+  "cli_results": [
+    {
+      "flow": "chronosml-drift-check",
+      "flow_run_id": "9f38643c-855f-4990-8a4c-411ae8df4c8c",
+      "state": "Completed"
+    }
+  ],
+  "flow_runs": [
+    {
+      "id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "chronosml-retrain",
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "id": "9f38643c-855f-4990-8a4c-411ae8df4c8c",
+      "name": "chronosml-drift-check",
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    }
+  ],
+  "mode": "stack",
+  "schema": "chronosml-scenario2-prefect/1",
+  "task_runs": [
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "evaluate-aa5",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "prepare_clean_data-e2f",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "promote-bad",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "register_candidate-dfb",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "request_approval-dcb",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "scan_model-0a1",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "sign-176",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "train-f98",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "validate_data-634",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "029dbdd2-fc45-4e4b-829a-2162b878a602",
+      "name": "verify-94a",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "9f38643c-855f-4990-8a4c-411ae8df4c8c",
+      "name": "chronosml-retrain-0",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    },
+    {
+      "flow_run_id": "9f38643c-855f-4990-8a4c-411ae8df4c8c",
+      "name": "drift-check-2ab",
+      "run_count": 1,
+      "state": "Completed",
+      "state_type": "COMPLETED"
+    }
+  ]
+}

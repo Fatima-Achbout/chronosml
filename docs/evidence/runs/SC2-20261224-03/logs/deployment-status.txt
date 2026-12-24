@@ -1,0 +1,19 @@
+## 2026-12-24T13:09:32Z before
+{"status":"ready","model_version":"1","model_name":"chronosml-fraud","checks":{"model":"ok","postgres":"ok","redpanda":"ok"}}
+inference-api-96976f77d-gs92r   1/1   Running   0     5m32s
+inference-api-96976f77d-lftvj   1/1   Running   0     41m
+inference-api-96976f77d-t5vbp   1/1   Running   0     5m32s
+inference-api-96976f77d-lftvj 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+inference-api-96976f77d-nvnhq 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+inference-api-96976f77d-gs92r 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+inference-api-96976f77d-t5vbp 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+registry champion 1
+## 2026-12-24T13:10:19Z after
+{"status":"ready","model_version":"1","model_name":"chronosml-fraud","checks":{"model":"ok","postgres":"ok","redpanda":"ok"}}
+inference-api-96976f77d-gs92r   1/1   Running   0     6m18s
+inference-api-96976f77d-lftvj   1/1   Running   0     42m
+inference-api-96976f77d-t5vbp   1/1   Running   0     6m18s
+inference-api-96976f77d-lftvj 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+inference-api-96976f77d-gs92r 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+inference-api-96976f77d-t5vbp 1 adfbc2ffb3b6be1b134c5fc6a41a8c3ee6a5c48b7c878c819f649824ffb3f2e2
+registry champion 2

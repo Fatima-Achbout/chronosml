@@ -1,0 +1,358 @@
+{
+  "evidence_id": "E2E-20261224-01",
+  "synthetic_data": true,
+  "note": "Computed from this run only. Data is SYNTHETIC; not real-world performance.",
+  "clock_caveat": "event_timestamp is stamped by the producer container, created_at by PostgreSQL now() (start of the INSERT transaction). Under Docker Compose both use the clock of one host kernel, so the difference carries no clock skew. event_timestamp has millisecond precision (truncated). On several hosts the difference would include the clock offset between nodes.",
+  "latency_definition": "decisions.created_at - decisions.event_timestamp, per decision, in ms",
+  "complete": true,
+  "profile": {
+    "name": "baseline",
+    "rate_eps": 50.0,
+    "peak_factor": 1.0,
+    "duration_s": 60.0,
+    "rate_schedule": [
+      [
+        0.0,
+        50.0
+      ]
+    ],
+    "target_events": 3000,
+    "drive_wall_s": 67.21900000004098
+  },
+  "environment": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu_count": 24,
+    "cpu_model": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "ram_bytes": 16868532224,
+    "python": "3.11.9",
+    "docker_version": "29.9.2",
+    "container_limits": {
+      "inference-api": {
+        "available": true,
+        "memory_limit_bytes": 805306368,
+        "cpu_limit": 1.0
+      },
+      "postgres": {
+        "available": true,
+        "memory_limit_bytes": 536870912,
+        "cpu_limit": 0.5
+      },
+      "redpanda": {
+        "available": true,
+        "memory_limit_bytes": 1073741824,
+        "cpu_limit": 1.0
+      }
+    },
+    "git_sha": "15764c0c361bbf338d4254c819b1285292c69bd5",
+    "start_utc": "2026-12-24T11:40:43Z",
+    "end_utc": "2026-12-24T11:42:01Z",
+    "compose_project": "chronosml",
+    "compose_files": [
+      "docker-compose.yml"
+    ]
+  },
+  "events_published": 3076,
+  "dlq_count": 0,
+  "expected_decisions": 3076,
+  "window": {
+    "start": "2026-12-24 11:40:50.054178+00",
+    "end": "2026-12-24 11:42:00.47873+00",
+    "seconds": 70.424552
+  },
+  "query": "SELECT transaction_id, extract(epoch FROM (created_at - event_timestamp)) * 1000.0, extract(epoch FROM created_at), extract(epoch FROM event_timestamp) FROM decisions WHERE created_at >= :'win_start'::timestamptz AND created_at <= :'win_end'::timestamptz ORDER BY created_at, transaction_id;",
+  "decisions": 3076,
+  "latency_ms": {
+    "p50": 27.6235,
+    "p95": 65.01875000000001,
+    "p99": 220.21525,
+    "max": 325.283,
+    "min": 3.483,
+    "mean": 33.70247984395315
+  },
+  "negative_latency_count": 0,
+  "throughput": {
+    "first_decision_epoch_s": 1798112453.878369,
+    "last_decision_epoch_s": 1798112517.609118,
+    "decision_span_s": 63.730748891830444,
+    "mean_decisions_per_s": 48.265555536164555,
+    "max_decisions_per_s": 60,
+    "per_second": [
+      [
+        0,
+        51
+      ],
+      [
+        1,
+        49
+      ],
+      [
+        2,
+        32
+      ],
+      [
+        3,
+        50
+      ],
+      [
+        4,
+        49
+      ],
+      [
+        5,
+        50
+      ],
+      [
+        6,
+        49
+      ],
+      [
+        7,
+        50
+      ],
+      [
+        8,
+        49
+      ],
+      [
+        9,
+        50
+      ],
+      [
+        10,
+        50
+      ],
+      [
+        11,
+        49
+      ],
+      [
+        12,
+        40
+      ],
+      [
+        13,
+        50
+      ],
+      [
+        14,
+        50
+      ],
+      [
+        15,
+        49
+      ],
+      [
+        16,
+        48
+      ],
+      [
+        17,
+        49
+      ],
+      [
+        18,
+        34
+      ],
+      [
+        19,
+        39
+      ],
+      [
+        20,
+        60
+      ],
+      [
+        21,
+        50
+      ],
+      [
+        22,
+        49
+      ],
+      [
+        23,
+        50
+      ],
+      [
+        24,
+        50
+      ],
+      [
+        25,
+        49
+      ],
+      [
+        26,
+        50
+      ],
+      [
+        27,
+        44
+      ],
+      [
+        28,
+        49
+      ],
+      [
+        29,
+        50
+      ],
+      [
+        30,
+        50
+      ],
+      [
+        31,
+        46
+      ],
+      [
+        32,
+        49
+      ],
+      [
+        33,
+        47
+      ],
+      [
+        34,
+        28
+      ],
+      [
+        35,
+        59
+      ],
+      [
+        36,
+        49
+      ],
+      [
+        37,
+        50
+      ],
+      [
+        38,
+        49
+      ],
+      [
+        39,
+        50
+      ],
+      [
+        40,
+        50
+      ],
+      [
+        41,
+        49
+      ],
+      [
+        42,
+        50
+      ],
+      [
+        43,
+        49
+      ],
+      [
+        44,
+        50
+      ],
+      [
+        45,
+        50
+      ],
+      [
+        46,
+        49
+      ],
+      [
+        47,
+        50
+      ],
+      [
+        48,
+        48
+      ],
+      [
+        49,
+        45
+      ],
+      [
+        50,
+        39
+      ],
+      [
+        51,
+        50
+      ],
+      [
+        52,
+        49
+      ],
+      [
+        53,
+        50
+      ],
+      [
+        54,
+        49
+      ],
+      [
+        55,
+        50
+      ],
+      [
+        56,
+        50
+      ],
+      [
+        57,
+        49
+      ],
+      [
+        58,
+        50
+      ],
+      [
+        59,
+        49
+      ],
+      [
+        60,
+        50
+      ],
+      [
+        61,
+        50
+      ],
+      [
+        62,
+        49
+      ],
+      [
+        63,
+        37
+      ]
+    ]
+  },
+  "phases": {
+    "baseline": {
+      "start_offset_s": 0.0,
+      "end_offset_s": 60.0,
+      "decisions": 3076,
+      "latency_ms": {
+        "p50": 27.6235,
+        "p95": 65.01875000000001,
+        "p99": 220.21525,
+        "max": 325.283
+      }
+    }
+  },
+  "max_consumer_lag": {
+    "victoriametrics_max": 0.0,
+    "scrape_max": 13.0,
+    "scrape_samples": 60,
+    "value": 0.0,
+    "source": "victoriametrics"
+  }
+}

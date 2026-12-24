@@ -1,0 +1,27 @@
+{
+  "after": {
+    "sha256": "3385620e88597d5f96d837a38c4363886286d96cb0fbbe75514b437db2d68ce3",
+    "version": "1"
+  },
+  "before": {
+    "sha256": "3385620e88597d5f96d837a38c4363886286d96cb0fbbe75514b437db2d68ce3",
+    "version": "1"
+  },
+  "model_uri": "models:/chronosml-fraud@champion",
+  "precondition_version": "1",
+  "provenance": {
+    "after": {
+      "broken_links": [],
+      "exit_code": 0,
+      "links_ok": 22,
+      "result": "VERIFIED"
+    },
+    "before": {
+      "broken_links": [],
+      "exit_code": 0,
+      "links_ok": 22,
+      "result": "VERIFIED"
+    }
+  },
+  "schema": "chronosml-scenario1-active-model/1"
+}

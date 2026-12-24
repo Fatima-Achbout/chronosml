@@ -1,0 +1,45 @@
+2026-12-24T13:13:18Z phase=Progressing step=0 stable=96976f77d current=97bff7858 replicas=3 updated= available=3 more replicas need to be updated
+2026-12-24T13:13:23Z phase=Progressing step=0 stable=96976f77d current=97bff7858 replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T13:13:28Z phase=Progressing step=0 stable=96976f77d current=97bff7858 replicas=4 updated=1 available=3 more replicas need to be updated
+2026-12-24T13:13:33Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:13:38Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:13:44Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:13:49Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:13:54Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:13:59Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=3 updated=1 available=3 CanaryPauseStep
+2026-12-24T13:14:04Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:14:09Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:14:15Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:14:20Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:14:25Z phase=Paused step=1 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:14:30Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:14:35Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:14:41Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:14:46Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:14:51Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:14:56Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:01Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:06Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:11Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:17Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:22Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:27Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:32Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:37Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:42Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:47Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:53Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:15:58Z phase=Progressing step=2 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 old replicas are pending termination
+2026-12-24T13:16:03Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:08Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:13Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:18Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:24Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:29Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:34Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:39Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:44Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:49Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:54Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:16:59Z phase=Paused step=4 stable=96976f77d current=97bff7858 replicas=2 updated=1 available=2 CanaryPauseStep
+2026-12-24T13:17:05Z phase=Healthy step=6 stable=97bff7858 current=97bff7858 replicas=1 updated=1 available=1 

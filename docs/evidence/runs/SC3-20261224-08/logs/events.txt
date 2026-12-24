@@ -1,0 +1,215 @@
+LAST SEEN   TYPE      REASON                         OBJECT                                           MESSAGE
+7m47s       Normal    Scheduled                      pod/inference-api-97bff7858-64zrf                Successfully assigned chronosml-app/inference-api-97bff7858-64zrf to chronosml-worker
+33m         Normal    Scheduled                      pod/inference-api-97bff7858-lpll9                Successfully assigned chronosml-app/inference-api-97bff7858-lpll9 to chronosml-worker
+54m         Normal    Scheduled                      pod/forecaster-5f6c6b7f46-w2jmh                  Successfully assigned chronosml-app/forecaster-5f6c6b7f46-w2jmh to chronosml-worker
+51m         Normal    Scheduled                      pod/inference-api-97bff7858-m6wj9                Successfully assigned chronosml-app/inference-api-97bff7858-m6wj9 to chronosml-worker
+51m         Normal    Scheduled                      pod/inference-api-97bff7858-nvpnf                Successfully assigned chronosml-app/inference-api-97bff7858-nvpnf to chronosml-worker
+27m         Normal    Scheduled                      pod/producer-766d49c8c7-wkwwr                    Successfully assigned chronosml-app/producer-766d49c8c7-wkwwr to chronosml-worker
+16m         Normal    Scheduled                      pod/producer-766d49c8c7-5n2cg                    Successfully assigned chronosml-app/producer-766d49c8c7-5n2cg to chronosml-worker
+21m         Normal    Scheduled                      pod/inference-api-97bff7858-crhsh                Successfully assigned chronosml-app/inference-api-97bff7858-crhsh to chronosml-worker
+38m         Normal    Scheduled                      pod/producer-766d49c8c7-55jsk                    Successfully assigned chronosml-app/producer-766d49c8c7-55jsk to chronosml-worker
+27m         Normal    Scheduled                      pod/forecaster-ff664d94d-ltd47                   Successfully assigned chronosml-app/forecaster-ff664d94d-ltd47 to chronosml-worker
+51m         Normal    Scheduled                      pod/inference-api-97bff7858-q5x4j                Successfully assigned chronosml-app/inference-api-97bff7858-q5x4j to chronosml-worker
+10m         Normal    Scheduled                      pod/producer-766d49c8c7-dbxq4                    Successfully assigned chronosml-app/producer-766d49c8c7-dbxq4 to chronosml-worker
+53m         Normal    Scheduled                      pod/producer-766d49c8c7-mpdd7                    Successfully assigned chronosml-app/producer-766d49c8c7-mpdd7 to chronosml-worker
+43m         Normal    Scheduled                      pod/producer-766d49c8c7-8vqrw                    Successfully assigned chronosml-app/producer-766d49c8c7-8vqrw to chronosml-worker
+33m         Normal    Scheduled                      pod/inference-api-97bff7858-dhdhv                Successfully assigned chronosml-app/inference-api-97bff7858-dhdhv to chronosml-worker
+33m         Normal    Scheduled                      pod/inference-api-97bff7858-q6vpf                Successfully assigned chronosml-app/inference-api-97bff7858-q6vpf to chronosml-worker
+21m         Normal    Scheduled                      pod/inference-api-97bff7858-cbrh5                Successfully assigned chronosml-app/inference-api-97bff7858-cbrh5 to chronosml-worker
+6m17s       Normal    Scheduled                      pod/inference-api-97bff7858-rfj8x                Successfully assigned chronosml-app/inference-api-97bff7858-rfj8x to chronosml-worker
+58m         Normal    Scheduled                      pod/inference-api-97bff7858-7qq5k                Successfully assigned chronosml-app/inference-api-97bff7858-7qq5k to chronosml-worker
+27m         Normal    Scheduled                      pod/producer-766d49c8c7-q7ltx                    Successfully assigned chronosml-app/producer-766d49c8c7-q7ltx to chronosml-worker
+24m         Normal    Scheduled                      pod/inference-api-97bff7858-6g5vs                Successfully assigned chronosml-app/inference-api-97bff7858-6g5vs to chronosml-worker
+7m47s       Normal    Scheduled                      pod/inference-api-97bff7858-7dm24                Successfully assigned chronosml-app/inference-api-97bff7858-7dm24 to chronosml-worker
+58m         Normal    RolloutNotCompleted            rollout/inference-api                            Rollout not completed, started update to revision 3 (97bff7858)
+58m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-7qq5k
+58m         Normal    Pulled                         pod/inference-api-97bff7858-7qq5k                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+58m         Normal    Created                        pod/inference-api-97bff7858-7qq5k                Created container inference-api
+58m         Normal    Started                        pod/inference-api-97bff7858-7qq5k                Started container inference-api
+58m         Normal    SuccessfulDelete               replicaset/inference-api-96976f77d               Deleted pod: inference-api-96976f77d-gs92r
+58m         Normal    Killing                        pod/inference-api-96976f77d-gs92r                Stopping container inference-api
+58m         Normal    Killing                        pod/inference-api-96976f77d-t5vbp                Stopping container inference-api
+58m         Normal    SuccessfulDelete               replicaset/inference-api-96976f77d               Deleted pod: inference-api-96976f77d-t5vbp
+56m         Normal    AnalysisRunSuccessful          analysisrun/inference-api-97bff7858-3-2          Analysis Completed. Result: Successful
+56m         Normal    MetricSuccessful               analysisrun/inference-api-97bff7858-3-2          Metric 'p99-latency' Completed. Result: Successful
+56m         Normal    MetricSuccessful               analysisrun/inference-api-97bff7858-3-2          Metric 'error-ratio' Completed. Result: Successful
+55m         Normal    Killing                        pod/inference-api-96976f77d-lftvj                Stopping container inference-api
+55m         Normal    SuccessfulDelete               replicaset/inference-api-96976f77d               Deleted pod: inference-api-96976f77d-lftvj
+54m         Normal    ScalingReplicaSet              deployment/forecaster                            Scaled up replica set forecaster-5f6c6b7f46 to 1
+54m         Normal    SuccessfulCreate               replicaset/forecaster-5f6c6b7f46                 Created pod: forecaster-5f6c6b7f46-w2jmh
+54m         Normal    Pulled                         pod/forecaster-5f6c6b7f46-w2jmh                  Container image "docker.io/chronosml-demo/forecaster:trend" already present on machine
+54m         Normal    Created                        pod/forecaster-5f6c6b7f46-w2jmh                  Created container forecaster
+54m         Normal    Started                        pod/forecaster-5f6c6b7f46-w2jmh                  Started container forecaster
+53m         Normal    ScalingReplicaSet              deployment/forecaster                            Scaled down replica set forecaster-568d8b7c94 to 0 from 1
+53m         Normal    SuccessfulDelete               replicaset/forecaster-568d8b7c94                 Deleted pod: forecaster-568d8b7c94-rqtcp
+53m         Normal    Killing                        pod/forecaster-568d8b7c94-rqtcp                  Stopping container forecaster
+53m         Normal    Killing                        pod/producer-766d49c8c7-mtf97                    Stopping container producer
+53m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-mpdd7
+53m         Normal    Started                        pod/producer-766d49c8c7-mpdd7                    Started container fetch-dataset
+53m         Normal    Created                        pod/producer-766d49c8c7-mpdd7                    Created container fetch-dataset
+53m         Normal    Pulled                         pod/producer-766d49c8c7-mpdd7                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+53m         Normal    Pulled                         pod/producer-766d49c8c7-mpdd7                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+53m         Normal    Created                        pod/producer-766d49c8c7-mpdd7                    Created container producer
+53m         Normal    Started                        pod/producer-766d49c8c7-mpdd7                    Started container producer
+51m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 3; reason: external metric s1-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+51m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-nvpnf
+51m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-q5x4j
+51m         Normal    Started                        pod/inference-api-97bff7858-q5x4j                Started container inference-api
+51m         Normal    Pulled                         pod/inference-api-97bff7858-nvpnf                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+51m         Normal    Created                        pod/inference-api-97bff7858-nvpnf                Created container inference-api
+51m         Normal    Started                        pod/inference-api-97bff7858-nvpnf                Started container inference-api
+51m         Normal    Pulled                         pod/inference-api-97bff7858-q5x4j                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+51m         Normal    Created                        pod/inference-api-97bff7858-q5x4j                Created container inference-api
+51m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 4; reason: external metric s1-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+51m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-m6wj9
+51m         Normal    Created                        pod/inference-api-97bff7858-m6wj9                Created container inference-api
+51m         Normal    Started                        pod/inference-api-97bff7858-m6wj9                Started container inference-api
+51m         Normal    Pulled                         pod/inference-api-97bff7858-m6wj9                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+46m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 3; reason: All metrics below target
+46m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-m6wj9
+46m         Normal    Killing                        pod/inference-api-97bff7858-m6wj9                Stopping container inference-api
+43m         Normal    Created                        pod/producer-766d49c8c7-8vqrw                    Created container fetch-dataset
+43m         Normal    Pulled                         pod/producer-766d49c8c7-8vqrw                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+43m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-8vqrw
+43m         Normal    Killing                        pod/producer-766d49c8c7-mpdd7                    Stopping container producer
+43m         Normal    Started                        pod/producer-766d49c8c7-8vqrw                    Started container fetch-dataset
+43m         Normal    Started                        pod/producer-766d49c8c7-8vqrw                    Started container producer
+43m         Normal    Pulled                         pod/producer-766d49c8c7-8vqrw                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+43m         Normal    Created                        pod/producer-766d49c8c7-8vqrw                    Created container producer
+42m         Warning   KEDAScalerFailed               scaledobject/inference-api                       Get "http://victoriametrics.chronosml-obs.svc.cluster.local:8428/api/v1/query?query=max%28chronosml_consumer_lag%7Btopic%3D%22transactions%22%2Cgroup%3D%22inference-api%22%7D%29&time=2026-12-24T13:29:07Z": dial tcp 10.96.146.23:8428: connect: connection refused
+42m         Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/keda-hpa-inference-api   invalid metrics (1 invalid out of 1), first error is: failed to get s0-prometheus external metric value: failed to get s0-prometheus external metric: unable to get external metric chronosml-app/s0-prometheus/&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: rpc error: code = Unknown desc = error when getting metric values metric:s0-prometheus encountered error
+42m         Warning   FailedGetExternalMetric        horizontalpodautoscaler/keda-hpa-inference-api   unable to get external metric chronosml-app/s0-prometheus/&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}: unable to fetch metrics from external metrics API: rpc error: code = Unknown desc = error when getting metric values metric:s0-prometheus encountered error
+42m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Scaler prometheus is built.
+39m         Normal    Killing                        pod/inference-api-97bff7858-nvpnf                Stopping container inference-api
+39m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-nvpnf
+39m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 2; reason: All metrics below target
+38m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-q5x4j
+38m         Normal    Killing                        pod/inference-api-97bff7858-q5x4j                Stopping container inference-api
+38m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 1; reason: All metrics below target
+38m         Normal    ScalingReplicaSet              rollout/inference-api                            (combined from similar events): Scaled down ReplicaSet inference-api-97bff7858 (revision 3) from 2 to 1
+38m         Normal    Created                        pod/producer-766d49c8c7-55jsk                    Created container fetch-dataset
+38m         Normal    Killing                        pod/producer-766d49c8c7-8vqrw                    Stopping container producer
+38m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-55jsk
+38m         Normal    Pulled                         pod/producer-766d49c8c7-55jsk                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+38m         Normal    Started                        pod/producer-766d49c8c7-55jsk                    Started container fetch-dataset
+38m         Normal    Pulled                         pod/producer-766d49c8c7-55jsk                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+38m         Normal    Created                        pod/producer-766d49c8c7-55jsk                    Created container producer
+38m         Normal    Started                        pod/producer-766d49c8c7-55jsk                    Started container producer
+34m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Scaler prometheus is built.
+34m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Started scalers watch
+34m         Normal    RolloutAddedToInformer         rollout/inference-api                            Rollout resource added to informer: chronosml-app/inference-api
+33m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 4; reason: external metric s0-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+33m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-lpll9
+33m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-q6vpf
+33m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-dhdhv
+33m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled up ReplicaSet inference-api-97bff7858 (revision 3) from 1 to 4
+33m         Normal    Created                        pod/inference-api-97bff7858-lpll9                Created container inference-api
+33m         Normal    Started                        pod/inference-api-97bff7858-lpll9                Started container inference-api
+33m         Normal    Created                        pod/inference-api-97bff7858-dhdhv                Created container inference-api
+33m         Normal    Pulled                         pod/inference-api-97bff7858-dhdhv                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+33m         Normal    Started                        pod/inference-api-97bff7858-dhdhv                Started container inference-api
+33m         Normal    Started                        pod/inference-api-97bff7858-q6vpf                Started container inference-api
+33m         Normal    Created                        pod/inference-api-97bff7858-q6vpf                Created container inference-api
+33m         Normal    Pulled                         pod/inference-api-97bff7858-q6vpf                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+33m         Normal    Pulled                         pod/inference-api-97bff7858-lpll9                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+33m         Warning   Unhealthy                      pod/inference-api-97bff7858-7qq5k                Readiness probe failed: HTTP probe failed with statuscode: 503
+33m         Warning   Unhealthy                      pod/inference-api-97bff7858-q6vpf                Readiness probe failed: HTTP probe failed with statuscode: 503
+33m         Warning   Unhealthy                      pod/inference-api-97bff7858-lpll9                Readiness probe failed: HTTP probe failed with statuscode: 503
+33m         Warning   Unhealthy                      pod/inference-api-97bff7858-dhdhv                Readiness probe failed: HTTP probe failed with statuscode: 503
+32m         Normal    RolloutAddedToInformer         rollout/inference-api                            Rollout resource added to informer: chronosml-app/inference-api
+32m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Started scalers watch
+27m         Normal    Killing                        pod/producer-766d49c8c7-55jsk                    Stopping container producer
+27m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-q7ltx
+27m         Normal    Started                        pod/producer-766d49c8c7-q7ltx                    Started container fetch-dataset
+27m         Normal    Created                        pod/producer-766d49c8c7-q7ltx                    Created container fetch-dataset
+27m         Normal    Pulled                         pod/producer-766d49c8c7-q7ltx                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+27m         Normal    Started                        pod/producer-766d49c8c7-q7ltx                    Started container producer
+27m         Normal    Created                        pod/producer-766d49c8c7-q7ltx                    Created container producer
+27m         Normal    Pulled                         pod/producer-766d49c8c7-q7ltx                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+27m         Normal    SuccessfulCreate               replicaset/forecaster-ff664d94d                  Created pod: forecaster-ff664d94d-ltd47
+27m         Normal    ScalingReplicaSet              deployment/forecaster                            Scaled up replica set forecaster-ff664d94d to 1
+27m         Normal    Pulled                         pod/forecaster-ff664d94d-ltd47                   Container image "docker.io/chronosml-demo/forecaster:trend2" already present on machine
+27m         Normal    Created                        pod/forecaster-ff664d94d-ltd47                   Created container forecaster
+27m         Normal    Started                        pod/forecaster-ff664d94d-ltd47                   Started container forecaster
+27m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Scaler prometheus is built.
+27m         Normal    ScalingReplicaSet              deployment/forecaster                            Scaled down replica set forecaster-5f6c6b7f46 to 0 from 1
+27m         Normal    SuccessfulDelete               replicaset/forecaster-5f6c6b7f46                 Deleted pod: forecaster-5f6c6b7f46-w2jmh
+27m         Normal    Killing                        pod/forecaster-5f6c6b7f46-w2jmh                  Stopping container forecaster
+27m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 1; reason: All metrics below target
+27m         Normal    Killing                        pod/inference-api-97bff7858-q6vpf                Stopping container inference-api
+27m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-q6vpf
+27m         Normal    Killing                        pod/inference-api-97bff7858-lpll9                Stopping container inference-api
+27m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-lpll9
+27m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled down ReplicaSet inference-api-97bff7858 (revision 3) from 4 to 1
+27m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-dhdhv
+27m         Normal    Killing                        pod/inference-api-97bff7858-dhdhv                Stopping container inference-api
+27m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-wkwwr
+27m         Normal    Killing                        pod/producer-766d49c8c7-q7ltx                    Stopping container producer
+27m         Normal    Pulled                         pod/producer-766d49c8c7-wkwwr                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+27m         Normal    Created                        pod/producer-766d49c8c7-wkwwr                    Created container fetch-dataset
+27m         Normal    Started                        pod/producer-766d49c8c7-wkwwr                    Started container fetch-dataset
+27m         Normal    Pulled                         pod/producer-766d49c8c7-wkwwr                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+27m         Normal    Created                        pod/producer-766d49c8c7-wkwwr                    Created container producer
+27m         Normal    Started                        pod/producer-766d49c8c7-wkwwr                    Started container producer
+25m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Scaler prometheus is built.
+25m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Started scalers watch
+24m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled up ReplicaSet inference-api-97bff7858 (revision 3) from 1 to 2
+24m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-6g5vs
+24m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 2; reason: external metric s1-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+24m         Normal    Started                        pod/inference-api-97bff7858-6g5vs                Started container inference-api
+24m         Normal    Created                        pod/inference-api-97bff7858-6g5vs                Created container inference-api
+24m         Normal    Pulled                         pod/inference-api-97bff7858-6g5vs                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+23m         Normal    RolloutAddedToInformer         rollout/inference-api                            Rollout resource added to informer: chronosml-app/inference-api
+22m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Started scalers watch
+22m         Normal    KEDAScalersStarted             scaledobject/inference-api                       Scaler prometheus is built.
+21m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-crhsh
+21m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled up ReplicaSet inference-api-97bff7858 (revision 3) from 2 to 4
+21m         Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-cbrh5
+21m         Normal    Started                        pod/inference-api-97bff7858-crhsh                Started container inference-api
+21m         Normal    Pulled                         pod/inference-api-97bff7858-crhsh                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+21m         Normal    Created                        pod/inference-api-97bff7858-cbrh5                Created container inference-api
+21m         Normal    Started                        pod/inference-api-97bff7858-cbrh5                Started container inference-api
+21m         Normal    Pulled                         pod/inference-api-97bff7858-cbrh5                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+21m         Normal    Created                        pod/inference-api-97bff7858-crhsh                Created container inference-api
+16m         Normal    Killing                        pod/producer-766d49c8c7-wkwwr                    Stopping container producer
+16m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-5n2cg
+16m         Normal    Created                        pod/producer-766d49c8c7-5n2cg                    Created container fetch-dataset
+16m         Normal    Pulled                         pod/producer-766d49c8c7-5n2cg                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+16m         Normal    Started                        pod/producer-766d49c8c7-5n2cg                    Started container fetch-dataset
+16m         Normal    Pulled                         pod/producer-766d49c8c7-5n2cg                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+16m         Normal    Created                        pod/producer-766d49c8c7-5n2cg                    Created container producer
+16m         Normal    Started                        pod/producer-766d49c8c7-5n2cg                    Started container producer
+14m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 3; reason: All metrics below target
+14m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled down ReplicaSet inference-api-97bff7858 (revision 3) from 4 to 3
+14m         Normal    Killing                        pod/inference-api-97bff7858-crhsh                Stopping container inference-api
+14m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-crhsh
+10m         Normal    Killing                        pod/inference-api-97bff7858-cbrh5                Stopping container inference-api
+10m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-cbrh5
+10m         Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 1; reason: All metrics below target
+10m         Normal    ScalingReplicaSet              rollout/inference-api                            Scaled down ReplicaSet inference-api-97bff7858 (revision 3) from 3 to 1
+10m         Normal    Killing                        pod/inference-api-97bff7858-6g5vs                Stopping container inference-api
+10m         Normal    SuccessfulDelete               replicaset/inference-api-97bff7858               Deleted pod: inference-api-97bff7858-6g5vs
+10m         Normal    Created                        pod/producer-766d49c8c7-dbxq4                    Created container fetch-dataset
+10m         Normal    Pulled                         pod/producer-766d49c8c7-dbxq4                    Container image "pgsty/mc:RELEASE.2026-11-12T00-00-00Z" already present on machine
+10m         Normal    SuccessfulCreate               replicaset/producer-766d49c8c7                   Created pod: producer-766d49c8c7-dbxq4
+10m         Normal    Killing                        pod/producer-766d49c8c7-5n2cg                    Stopping container producer
+10m         Normal    Started                        pod/producer-766d49c8c7-dbxq4                    Started container fetch-dataset
+10m         Normal    Started                        pod/producer-766d49c8c7-dbxq4                    Started container producer
+10m         Normal    Pulled                         pod/producer-766d49c8c7-dbxq4                    Container image "ghcr.io/fatima-achbout/chronosml-producer:0d8bb35" already present on machine
+10m         Normal    Created                        pod/producer-766d49c8c7-dbxq4                    Created container producer
+7m47s       Normal    Pulled                         pod/inference-api-97bff7858-64zrf                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+7m47s       Normal    ScalingReplicaSet              rollout/inference-api                            Scaled up ReplicaSet inference-api-97bff7858 (revision 3) from 1 to 3
+7m47s       Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-64zrf
+7m47s       Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 3; reason: external metric s1-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+7m47s       Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-7dm24
+7m47s       Normal    Pulled                         pod/inference-api-97bff7858-7dm24                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+7m46s       Normal    Created                        pod/inference-api-97bff7858-64zrf                Created container inference-api
+7m46s       Normal    Started                        pod/inference-api-97bff7858-7dm24                Started container inference-api
+7m46s       Normal    Created                        pod/inference-api-97bff7858-7dm24                Created container inference-api
+7m46s       Normal    Started                        pod/inference-api-97bff7858-64zrf                Started container inference-api
+6m17s       Normal    SuccessfulCreate               replicaset/inference-api-97bff7858               Created pod: inference-api-97bff7858-rfj8x
+6m17s       Normal    SuccessfulRescale              horizontalpodautoscaler/keda-hpa-inference-api   New size: 4; reason: external metric s0-prometheus(&LabelSelector{MatchLabels:map[string]string{scaledobject.keda.sh/name: inference-api,},MatchExpressions:[]LabelSelectorRequirement{},}) above target
+6m17s       Normal    ScalingReplicaSet              rollout/inference-api                            Scaled up ReplicaSet inference-api-97bff7858 (revision 3) from 3 to 4
+6m16s       Normal    Pulled                         pod/inference-api-97bff7858-rfj8x                Container image "ghcr.io/fatima-achbout/chronosml-inference-api:07a2f93" already present on machine
+6m16s       Normal    Created                        pod/inference-api-97bff7858-rfj8x                Created container inference-api
+6m16s       Normal    Started                        pod/inference-api-97bff7858-rfj8x                Started container inference-api

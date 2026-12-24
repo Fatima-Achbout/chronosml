@@ -4,7 +4,7 @@ Owner: Engineer 1 (Platform / DevOps). Implements project.txt section 8 (Sprint 
 
 ## Purpose
 
-Map each handover item, each sprint output of Engineers 2 and 3 and each sprint exit milestone (S1 to S6) to the repository files that deliver it, with an honest status. This page records no measurement and no real run. Everything runs on simulated, SYNTHETIC data.
+Map each handover item, each sprint output of Engineers 2 and 3 and each sprint exit milestone (S1 to S6) to the repository files that deliver it, with an honest status. Measured values are only in the recorded runs linked from this page and in the [final report](RAPPORT_FINAL.md). Everything runs on simulated, SYNTHETIC data.
 
 ## Status values
 
@@ -12,6 +12,7 @@ Map each handover item, each sprint output of Engineers 2 and 3 and each sprint 
 |---|---|
 | Done (static) | Files exist and are validated by automated static tests (lint, template, schema, documentation checks). No real cluster, pipeline or load run happened. |
 | Done (automated tests) | The code exists and its automated tests pass on the host or in pinned Docker images (unit, integration and scripted scenario checks on SYNTHETIC data). It is not a real run on Kind, on GitHub Actions or under real load. |
+| Recorded run | An operator ran the procedure on 2026-12-24 on one laptop, on Docker Compose or on a local Kind cluster. The evidence and the verdict are in the linked folder. On Kind, ArgoCD read a local clone of this repository, because the branch was not merged yet. |
 | Pending manual run | The files exist, but an operator must run the procedure on a real environment (live Kubernetes, GitHub Actions on GitHub, real load and scaling measurements) and fill in the evidence template. |
 | Pending E2/E3 deliverable | Needs code from Engineer 2 or Engineer 3 that is not in the repository. No item has this status since T-095. |
 
@@ -21,11 +22,11 @@ Map each handover item, each sprint output of Engineers 2 and 3 and each sprint 
 
 | Item | Files | Status |
 |---|---|---|
-| Deploy | [deploy.md](runbooks/deploy.md), [local-compose.md](runbooks/local-compose.md), [kind-cluster.md](runbooks/kind-cluster.md), [gitops-release.md](runbooks/gitops-release.md) | Done (static); a real Kind and ArgoCD deploy is Pending manual run |
+| Deploy | [deploy.md](runbooks/deploy.md), [local-compose.md](runbooks/local-compose.md), [kind-cluster.md](runbooks/kind-cluster.md), [gitops-release.md](runbooks/gitops-release.md) | Recorded run on a local Kind cluster: [E2E-20261224-02](evidence/runs/E2E-20261224-02/summary.md); a deployment from the merged `main` branch is Pending manual run |
 | Inspect | [inspect.md](runbooks/inspect.md), [alerts](observability/alerts.md) | Done (static) |
-| Scale | [scale.md](runbooks/scale.md), [load-tests.md](runbooks/load-tests.md) | Done (static); a real KEDA scaling run is Pending manual run |
-| Rollback | [upgrade-rollback.md](runbooks/upgrade-rollback.md) | Done (static); a real rollback rehearsal is Pending manual run |
-| Recover | [recover.md](runbooks/recover.md), [chaos.md](runbooks/chaos.md) | Done (static); a real chaos run is Pending manual run |
+| Scale | [scale.md](runbooks/scale.md), [load-tests.md](runbooks/load-tests.md) | Recorded run: [SC3-20261224-06](evidence/runs/SC3-20261224-06/summary.md), [SC3-20261224-08](evidence/runs/SC3-20261224-08/summary.md), [LOAD-20261224-01](evidence/runs/LOAD-20261224-01/summary.md), [LOAD-20261224-02](evidence/runs/LOAD-20261224-02/summary.md) |
+| Rollback | [upgrade-rollback.md](runbooks/upgrade-rollback.md) | Recorded run: automatic abort and Git rollback in [E2E-20261224-02](evidence/runs/E2E-20261224-02/summary.md) and [SC2-20261224-03](evidence/runs/SC2-20261224-03/summary.md) |
+| Recover | [recover.md](runbooks/recover.md), [chaos.md](runbooks/chaos.md) | Recorded run: [CHAOS-20261224-01](evidence/runs/CHAOS-20261224-01/summary.md), [CHAOS-20261224-02](evidence/runs/CHAOS-20261224-02/summary.md). The full recovery after a loss of the cluster is Pending manual run |
 
 The index of all runbooks is [runbooks/README.md](runbooks/README.md).
 
@@ -34,16 +35,16 @@ The index of all runbooks is [runbooks/README.md](runbooks/README.md).
 | Item | Files | Status |
 |---|---|---|
 | Resettable demonstration environment | [demo.md](runbooks/demo.md), `infrastructure/scripts/demo.ps1` (reset, seed, status, urls, and the scenario, audit and perf actions that call the E2 and E3 scripts) | Done (static); a real reset is Pending manual run |
-| Dashboards | [platform](../observability/grafana/dashboards/chronosml-platform.json), [ML lifecycle](../observability/grafana/dashboards/chronosml-ml-lifecycle.json), [predictive autoscaling](../observability/grafana/dashboards/chronosml-autoscaling.json), [observability README](../observability/README.md) | Done (static); display of real data is Pending manual run |
+| Dashboards | [platform](../observability/grafana/dashboards/chronosml-platform.json), [ML lifecycle](../observability/grafana/dashboards/chronosml-ml-lifecycle.json), [predictive autoscaling](../observability/grafana/dashboards/chronosml-autoscaling.json), [container resources](../observability/grafana/dashboards/chronosml-resources.json), [observability README](../observability/README.md) | Recorded run: screenshots in the evidence folders |
 | Evidence pack conventions | [evidence/README.md](evidence/README.md) | Done (static) |
-| Scenario 1 (poisoned data blocked): runbook, script and template | [scenario-1-blocked-release.md](runbooks/scenario-1-blocked-release.md), [scenario1.ps1](../security/scenarios/scenario1.ps1), [scenario-1-poisoned-data.md](evidence/scenario-1-poisoned-data.md) | Done (automated tests) for the script and its expected output; Pending manual run for a real run and the CI and GitOps variant |
-| Scenario 2 (drift and retraining): runbook, script and template | [scenario-2-progressive-model-rollout.md](runbooks/scenario-2-progressive-model-rollout.md), [scenario2.ps1](../mlops/demo/scenario2.ps1), [scenario-2-drift-retraining.md](evidence/scenario-2-drift-retraining.md) | Done (automated tests) for the script and its expected output; Pending manual run for a real run and the Argo Rollouts canary |
-| Scenario 3 (predictive scaling): runbook, script and template | [scenario-3-predictive-scaling.md](runbooks/scenario-3-predictive-scaling.md), [scenario3_forecast.py](../mlops/demo/scenario3_forecast.py), [scenario-3-predictive-scaling.md](evidence/scenario-3-predictive-scaling.md) | Done (automated tests) for the forecast replay; Pending manual run for KEDA scaling, latency and pod counts on Kind |
-| Load test and chaos templates | [load-test-report.md](evidence/load-test-report.md), [chaos-experiment-report.md](evidence/chaos-experiment-report.md) | Pending manual run |
+| Scenario 1 (poisoned data blocked): runbook, script and template | [scenario-1-blocked-release.md](runbooks/scenario-1-blocked-release.md), [scenario1.ps1](../security/scenarios/scenario1.ps1), [scenario-1-poisoned-data.md](evidence/scenario-1-poisoned-data.md) | Recorded run: [SC1-20261224-01](evidence/runs/SC1-20261224-01/summary.md), [SC1-20261224-02](evidence/runs/SC1-20261224-02/summary.md). The variant blocked by GitHub Actions is Pending manual run |
+| Scenario 2 (drift and retraining): runbook, script and template | [scenario-2-progressive-model-rollout.md](runbooks/scenario-2-progressive-model-rollout.md), [scenario2.ps1](../mlops/demo/scenario2.ps1), [scenario-2-drift-retraining.md](evidence/scenario-2-drift-retraining.md) | Recorded run: [SC2-20261224-01](evidence/runs/SC2-20261224-01/summary.md), [SC2-20261224-03](evidence/runs/SC2-20261224-03/summary.md) |
+| Scenario 3 (predictive scaling): runbook, script and template | [scenario-3-predictive-scaling.md](runbooks/scenario-3-predictive-scaling.md), [scenario3_forecast.py](../mlops/demo/scenario3_forecast.py), [scenario-3-predictive-scaling.md](evidence/scenario-3-predictive-scaling.md) | Recorded run: [SC3-20261224-06](evidence/runs/SC3-20261224-06/summary.md), [SC3-20261224-08](evidence/runs/SC3-20261224-08/summary.md) |
+| Load test and chaos templates | [load-test-report.md](evidence/load-test-report.md), [chaos-experiment-report.md](evidence/chaos-experiment-report.md) | Recorded run: [LOAD-20261224-01](evidence/runs/LOAD-20261224-01/summary.md), [LOAD-20261224-02](evidence/runs/LOAD-20261224-02/summary.md), [CHAOS-20261224-01](evidence/runs/CHAOS-20261224-01/summary.md), [CHAOS-20261224-02](evidence/runs/CHAOS-20261224-02/summary.md) |
 
 ## Engineer 2 sprint outputs (project.txt section 14)
 
-Rows E2-S1 to E2-S6 follow the sprints of section 14. A row is Done (automated tests) when its code and tests are in the repository. Real measurements are always a manual step and stay `TODO(measure)`.
+Rows E2-S1 to E2-S6 follow the sprints of section 14. A row is Done (automated tests) when its code and tests are in the repository. Real measurements are always a manual step; the templates keep `TODO(measure)` and the recorded runs hold the values.
 
 | Sprint | Output (section 14) | Repository files | Status |
 |---|---|---|---|
@@ -71,10 +72,10 @@ Rows E2-S1 to E2-S6 follow the sprints of section 14. A row is Done (automated t
 |---|---|---|---|
 | S1 | Runnable baseline and agreed interfaces | [CONTRACT.md](CONTRACT.md), [CODEOWNERS](CODEOWNERS), [deployment-view.md](architecture/deployment-view.md), [docker-compose.yml](../docker-compose.yml), [README.md](../README.md) | Done (static). Approval of the contract by all three engineers is not recorded in the repository. |
 | S2 | Transaction scored and decision persisted locally | [docker-compose.yml](../docker-compose.yml), [local-compose.md](runbooks/local-compose.md), [test_t058_real_mvp.py](../tests/e2e/test_t058_real_mvp.py), [compose.stubs.yml](../infrastructure/stubs/compose.stubs.yml) | Done (automated tests): the real producer, inference API and decision table run in the live test; the stubs stay for platform tests. A manual start from a clean checkout is Pending manual run. |
-| S3 | Versioned app/model release deploys repeatably | [ci.yml](../.github/workflows/ci.yml), [gitops/README.md](../gitops/README.md), [gitops-release.md](runbooks/gitops-release.md), [deploy.md](runbooks/deploy.md) | Pending manual run (Kind, ArgoCD and a CI run on GitHub). The security gates and the signing policy are Done (automated tests). |
+| S3 | Versioned app/model release deploys repeatably | [ci.yml](../.github/workflows/ci.yml), [gitops/README.md](../gitops/README.md), [gitops-release.md](runbooks/gitops-release.md), [deploy.md](runbooks/deploy.md) | Recorded run on a local Kind cluster ([E2E-20261224-02](evidence/runs/E2E-20261224-02/summary.md)); CI run [51565368234](https://github.com/Fatima-Achbout/chronosml/actions/runs/51565368234) succeeded on GitHub; a run from the merged `main` branch is Pending manual run. The security gates and the signing policy are Done (automated tests). |
 | S4 | Drift detected; candidate evaluated without unsafe promotion | [alerts.md](observability/alerts.md), [ML lifecycle dashboard](../observability/grafana/dashboards/chronosml-ml-lifecycle.json), [scenario-2-progressive-model-rollout.md](runbooks/scenario-2-progressive-model-rollout.md), [mlops README](../mlops/README.md) | Done (automated tests) for drift detection, evaluation and gated promotion; dashboards and alerts are Done (static). Display of real drift data is Pending manual run. |
-| S5 | Traffic spike scenario measured and scaling demonstrated | [load-tests.md](runbooks/load-tests.md), [chaos.md](runbooks/chaos.md), [scale.md](runbooks/scale.md), [scenario-3-predictive-scaling.md](runbooks/scenario-3-predictive-scaling.md) | Pending manual run. No latency or scaling measurement exists in the repository. |
-| S6 | Three scenarios demonstrated; handover complete | This page, [demo.md](runbooks/demo.md), [evidence/README.md](evidence/README.md), [runbooks/README.md](runbooks/README.md) | Pending manual run for all three scenarios on a real environment. The scenario scripts are Done (automated tests) and the handover documents are Done (static). |
+| S5 | Traffic spike scenario measured and scaling demonstrated | [load-tests.md](runbooks/load-tests.md), [chaos.md](runbooks/chaos.md), [scale.md](runbooks/scale.md), [scenario-3-predictive-scaling.md](runbooks/scenario-3-predictive-scaling.md) | Recorded run on a local Kind cluster, including the objectives that were missed; a run from the merged `main` branch is Pending manual run. |
+| S6 | Three scenarios demonstrated; handover complete | This page, [demo.md](runbooks/demo.md), [evidence/README.md](evidence/README.md), [runbooks/README.md](runbooks/README.md) | Recorded run for the three scenarios on a local Kind cluster; the live demonstration from the merged `main` branch is Pending manual run. |
 
 ## Open items
 
@@ -101,6 +102,7 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 | ADR-0018 | [ML lifecycle metrics pushed by the drift monitor](decisions/0018-ml-lifecycle-metrics.md) | Proposed |
 | ADR-0019 | [Promotion freeze during an incident](decisions/0019-promotion-freeze-during-incident.md) | Proposed |
 | ADR-0020 | [Container CPU and memory metrics from cAdvisor](decisions/0020-container-resource-metrics.md) | Proposed |
+| ADR-0021 | [Web console](decisions/0021-web-console.md) | Proposed |
 
 ### Contract pull requests needed
 
@@ -111,22 +113,29 @@ All ADRs except ADR-0002 (Sealed Secrets, confirmed by E3 in T-068; the sealed f
 - ADR-0017 (producer variables `PRODUCER_PROFILE` and `PRODUCER_RATE_SCHEDULE`): needs a pull request to `docs/CONTRACT.md` section 3.
 - ADR-0018 (drift metrics `chronosml_drift_*` and `chronosml_data_quality_alerts`, pushed by `mlops/drift`): needs a pull request to `docs/CONTRACT.md` section 4. E1 then adds dashboard panels and alert rules.
 - ADR-0019 (env variables `VM_URL` and `CHRONOSML_PROMOTION_FREEZE` read by `security/policy/approve.py`): needs a pull request to `docs/CONTRACT.md` section 3.
+- ADR-0020 (container CPU and memory metrics): needs a pull request to `docs/CONTRACT.md` section 4.
+- ADR-0021 (service `console`): needs a pull request to `docs/CONTRACT.md` sections 1, 3 and 8.
 
 ### Engineer 2 and Engineer 3 deliverables: what is still manual
 
 The code of Engineer 2 (`application/`, `data/`, `models/`, `mlops/`) and Engineer 3 (`security/`) is delivered and tested, see the sprint output tables above. The E1 stubs in `infrastructure/stubs/` stay for platform tests only. What remains:
 
-- Engineer 2: a real evaluation of the model on the agreed test set (`models/evaluation/report.py`), a real inference and end-to-end measurement (`application/perf/`), a real run of the scenario 2 and 3 scripts (`mlops/demo/`) and the Argo Rollouts canary of a new champion. None of these results is committed.
-- Engineer 3: a real run of the final audit (`security/audit/run_audit.ps1`) and of the scenario 1 script (`security/scenarios/scenario1.ps1`). The Cosign mode is decided (ADR-0010, Accepted) and `security/ci/cosign-sign.sh` and `verify.sh` exist (what is signed: [security/cosign/SIGNING.md](../security/cosign/SIGNING.md)); they have not run against real GitHub OIDC, and the `cosign-sign` and `verify` jobs of `ci.yml` still need `PUSH_IMAGE` in their environment (E1). The CI entrypoint convention is ADR-0013 (still Proposed).
+- Engineer 2: accept or change the parameters measured on the Kaggle data ([KAGGLE.md](../data/KAGGLE.md)) and review the new forecast rule (ADR-0004). `params.v3.yaml` is a candidate to evaluate again with more frauds.
+- Engineer 3: calibrate the Cleanlab thresholds on real data, because the gate refuses the Kaggle training split, and seal the secrets of the real cluster ([security/cosign/SIGNING.md](../security/cosign/SIGNING.md) lists what is signed).
+- Engineer 3: move Cosign from 2.4.1 to 3.x in the runner image, the gates and CI. The audit of 2026-12-24 found 78 fixable HIGH or CRITICAL vulnerabilities in the runner image: 75 in the Cosign binary, 3 in Starlette 0.41.3. Version 3 changes the signature format, so the signing tests must be run again.
+- Team: replace the placeholder teams of [CODEOWNERS](CODEOWNERS) by GitHub user names.
+- Team: the topic has 3 partitions for at most 4 replicas, so a fourth replica consumes nothing. Changing it needs a contract pull request.
 - Engineers 2 and 3 review the Proposed ADRs 0016 to 0019 listed above.
 
 ### Final acceptance checks
 
-`tests/repo/test_t096_final.py` checks the repository state for the final acceptance: a test file for every task T-046 to T-095, no `docs/evidence/runs` directory and no tracked `reports/` file, `data/creditcard.csv` untracked and ignored, no tracked pickle-like file, the Dockerfile policy for `application/`, `models/`, `mlops/` and `security/`, `docs/CONTRACT.md` unchanged since the T-045 merge, and every Proposed ADR listed on this page. The full suite is `python -m pytest tests` (Docker required). With a warm Docker build cache it should take about 15 minutes or less; the first run builds the local images and takes longer. [tests/README.md](../tests/README.md) explains how the long-running live tests are grouped and how to run subsets. A passing suite validates files, scripts and Docker-based checks on SYNTHETIC data. It does not replace the manual runs listed below.
+`tests/repo/test_t096_final.py` checks the repository state for the final acceptance: a test file for every task T-046 to T-095, complete evidence runs without a placeholder and no tracked `reports/` file, `data/creditcard.csv` untracked and ignored, no tracked pickle-like file, the Dockerfile policy for `application/`, `models/`, `mlops/` and `security/`, `docs/CONTRACT.md` unchanged since the T-045 merge, and every Proposed ADR listed on this page. The full suite is `python -m pytest tests` (Docker required). With a warm Docker build cache it should take about 15 minutes or less; the first run builds the local images and takes longer. [tests/README.md](../tests/README.md) explains how the long-running live tests are grouped and how to run subsets. A passing suite validates files, scripts and Docker-based checks on SYNTHETIC data. It does not replace the manual runs listed below.
 
 ### Live evidence not yet captured
 
-- No scenario, load test or chaos run has been executed on a real environment. All evidence templates in [evidence/README.md](evidence/README.md) are empty and measurement fields stay `TODO(measure)`.
-- No GitHub Actions run on GitHub, ArgoCD sync, Argo Rollouts canary, KEDA scaling event or Chaos Mesh experiment has been observed. The automated tests validate files, run the scripts of the scenarios on SYNTHETIC data in pinned Docker images, and run live Docker tests of the stubs and the Compose path. A live Kubernetes cluster is never started by them.
-- Real load and scaling measurements (latency percentiles, throughput, pod counts, forecast lead time) are Pending manual run. Generated reports go to `reports/` (gitignored), never to the repository.
-- The latency target (below 20 ms), the 5-minute forecast horizon and the x10 peak are demonstration objectives, not results.
+- ArgoCD has not deployed from the GitHub repository: the recorded runs used a local clone inside the cluster, because the branch was not merged.
+- The secrets were created with `kubectl`. The sealed files still hold placeholders: `kubeseal` must encrypt them with the key of the real cluster.
+- The signatures made without a key by GitHub Actions were not checked against the deployed images. The runs signed the models in key mode.
+- Each scaling configuration was measured once on the corrected version. One run is not enough to compare latency or scaling delays statistically.
+- The templates in [evidence/README.md](evidence/README.md) stay empty with their `TODO(measure)` fields, ready for the next run. Generated reports go to `reports/` (gitignored); only the selected evidence is copied to `docs/evidence/runs/`.
+- The latency target (below 20 ms), the 5-minute forecast horizon and the x10 peak are demonstration objectives. The recorded runs say which ones were reached.

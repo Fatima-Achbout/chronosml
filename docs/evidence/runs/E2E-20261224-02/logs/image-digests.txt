@@ -1,0 +1,3 @@
+forecaster-568d8b7c94-rqtcp ghcr.io/fatima-achbout/chronosml-forecaster:0d8bb35 ghcr.io/fatima-achbout/chronosml-forecaster@sha256:9f70804a63c1a2e5ff420b0560fe89aaafbbbaabd717e8e55fa67f08d220e785
+inference-api-6c9d7f966d-ssdhr ghcr.io/fatima-achbout/chronosml-inference-api:0d8bb35 ghcr.io/fatima-achbout/chronosml-inference-api@sha256:018e667f9c68af066c5cd47040f3311e490e8702c7c14c5b32f5ade323070032
+producer-856d65f766-fqjf8 ghcr.io/fatima-achbout/chronosml-producer:0d8bb35 ghcr.io/fatima-achbout/chronosml-producer@sha256:507b1857fb4bad528accc8ef3485dc9eb8fa0800eebbb3a375e9b85ef50b0437
