@@ -18,6 +18,7 @@ NAMESPACE_OF = {
     "victoriametrics": NS_OBS,
     "grafana": NS_OBS,
     "vmalert": NS_OBS,
+    "console": NS_APP,
 }
 
 # Dedicated chaos namespace (ADR-0011, proposed, not in CONTRACT section 8.8 yet).
@@ -36,3 +37,7 @@ CUSTOM_SERVICES = ("producer", "inference-api", "forecaster")
 
 # vmalert budget (cpu limit, memory limit MiB), ADR-0012.
 VMALERT_BUDGET = (0.1, 128)
+
+# Web interface (ADR-0021, proposed, not in CONTRACT sections 1 and 8 yet): budget and port.
+CONSOLE_BUDGET = (0.25, 256)
+CONSOLE_PORT = 8080

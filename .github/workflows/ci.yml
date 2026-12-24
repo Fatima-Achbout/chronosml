@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [producer, inference-api, forecaster, mlflow]
+        service: [producer, inference-api, forecaster, console, mlflow]
     env:
       PUSH_IMAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
@@ -169,7 +169,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        service: [producer, inference-api, forecaster, mlflow]
+        service: [producer, inference-api, forecaster, console, mlflow]
     steps:
       - uses: actions/checkout@v4
       - name: Download image tarball
@@ -394,7 +394,7 @@ jobs:
         run: |
           short_sha="${GITHUB_SHA::7}"
           owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          for svc in producer inference-api forecaster; do
+          for svc in producer inference-api forecaster console; do
             python infrastructure/scripts/update_image_tag.py --file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-${svc}"
           done
           python infrastructure/scripts/update_image_tag.py --file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}" --repository "ghcr.io/${owner}/chronosml-inference-api"

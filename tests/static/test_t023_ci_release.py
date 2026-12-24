@@ -146,7 +146,7 @@ def test_no_continue_on_error():
 def test_deploy_steps_update_tags_and_push():
     steps = _wf()["jobs"]["deploy"]["steps"]
     runs = "\n".join(s.get("run", "") for s in steps)
-    assert "for svc in producer inference-api forecaster" in runs
+    assert "for svc in producer inference-api forecaster console" in runs
     assert ("python infrastructure/scripts/update_image_tag.py "
             '--file "gitops/envs/local/values-${svc}.yaml" --tag "${short_sha}"') in runs
     assert ('--file "gitops/envs/test/values-inference-api.yaml" --tag "${short_sha}"') in runs

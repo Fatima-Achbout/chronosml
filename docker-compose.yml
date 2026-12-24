@@ -422,6 +422,51 @@ services:
     logging: *default-logging
     networks: [chronosml]
 
+  # Web interface (ADR-0021, proposal: not in CONTRACT section 1 yet; budget 0.25 CPU / 256 MiB). Reads only.
+  console:
+    <<: *hardened
+    profiles: [ui]
+    image: chronosml/console:${IMAGE_TAG:-dev}
+    build:
+      context: ./application/console
+    environment:
+      POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST is required, copy .env.example to .env}
+      POSTGRES_PORT: ${POSTGRES_PORT:?POSTGRES_PORT is required, copy .env.example to .env}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required, copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required, copy .env.example to .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required, copy .env.example to .env}
+      VM_URL: ${VM_URL:?VM_URL is required, copy .env.example to .env}
+      FRAUD_THRESHOLD: ${FRAUD_THRESHOLD:?FRAUD_THRESHOLD is required, copy .env.example to .env}
+      INFERENCE_URL: http://inference-api:8000
+      # Addresses opened by the browser of the user, not by the container.
+      LINK_GRAFANA: http://localhost:3000
+      LINK_MLFLOW: http://localhost:5000
+      LINK_PREFECT: http://localhost:4200
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      victoriametrics:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+    logging: *default-logging
+    networks: [chronosml]
+
   # MLOps UIs (profile ui). E2 owns the configuration, E1 the runtime.
   mlflow:
     profiles: [ui]

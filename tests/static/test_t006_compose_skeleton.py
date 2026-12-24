@@ -12,7 +12,7 @@ SERVICES = ["redpanda", "postgres", "minio", "victoriametrics", "grafana"]
 INIT_SERVICES = ["redpanda-init", "minio-init"]
 # Application services added by T-012; mlflow and prefect are in profile ui.
 APP_SERVICES = ["producer", "inference-api", "forecaster"]
-UI_APP_SERVICES = ["mlflow", "prefect"]
+UI_APP_SERVICES = ["mlflow", "prefect", "console"]
 # vmalert is an E1 proposal (ADR-0012, T-029): not in CONTRACT sections 1 and 8, so its budget and port come from
 # tests/_lib/platform.py and the ADR (port 8880).
 EXTRA_SERVICES = ["vmalert"]

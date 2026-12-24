@@ -19,7 +19,7 @@ import yaml
 
 from tests._lib import compose, contract, helm
 from tests._lib.paths import REPO_ROOT
-from tests._lib.platform import CUSTOM_SERVICES, VMALERT_BUDGET
+from tests._lib.platform import CONSOLE_BUDGET, CUSTOM_SERVICES, VMALERT_BUDGET
 
 ENVS = REPO_ROOT / "gitops" / "envs"
 COMPOSE_FILES = [REPO_ROOT / "docker-compose.yml", REPO_ROOT / "infrastructure" / "stubs" / "compose.stubs.yml"]
@@ -43,6 +43,7 @@ CHART_OF_VALUES = {
     "values-inference-api.yaml": "chronosml-service",
     "values-producer.yaml": "chronosml-service",
     "values-forecaster.yaml": "chronosml-service",
+    "values-console.yaml": "chronosml-service",
 }
 PERSISTENT = ("postgres", "redpanda", "minio", "victoriametrics", "grafana")
 # Compose service -> Kubernetes container with the same third-party image.
@@ -248,6 +249,7 @@ def compose_one_shot(svc):
 def budget():
     result = {name: (cpu, mem) for name, (cpu, mem) in contract.resource_budget().items()}
     result["vmalert"] = VMALERT_BUDGET
+    result["console"] = CONSOLE_BUDGET  # ADR-0021
     return result
 
 
@@ -330,7 +332,7 @@ def test_resource_review_documents_every_exception():
 def test_kubernetes_renders_cover_all_workloads():
     names = {c["service"] for c in long_running()}
     expected = {"producer", "inference-api", "forecaster", "redpanda", "postgres", "minio", "mlflow", "prefect",
-                "victoriametrics", "grafana", "vmalert"}
+                "victoriametrics", "grafana", "vmalert", "console"}
     assert expected <= names, sorted(expected - names)
     assert {c["service"] for c in init_jobs()} == {"create-topics", "create-buckets", "fetch-dataset"}
 

@@ -15,6 +15,7 @@ Each service has its own folder and Dockerfile (CONTRACT section 8, rule 1) with
 | `application/producer/` | `chronos_producer` | Transaction producer |
 | `application/inference-api/` | `chronos_inference` | FastAPI inference service |
 | `application/forecaster/` | `chronos_forecaster` | Load forecaster |
+| `application/console/` | `chronos_console` | Web interface: live view, decisions, transaction test, model, platform |
 | `application/schemas/` | | Versioned event and API schemas |
 | `application/db/` | | `init.sql` and migrations |
 | `application/perf/` | | Latency and throughput measurement scripts |
@@ -23,4 +24,4 @@ Each service folder holds a `Dockerfile` (`python:3.12-slim-bookworm`, `USER 100
 
 ## Status
 
-The folder is empty apart from this file. Each later task fills its part and updates this README.
+Every folder of the table is filled. The README of each service explains how to run and test it.

@@ -27,7 +27,7 @@ Named volumes:
 | grafana-data | grafana |
 | models | inference-api (read-only, `MODEL_PATH=/models/model.json`) |
 
-Compose profile `ui`: the heavy UIs `mlflow`, `prefect` and `grafana` start only with `docker compose --profile ui up` (CONTRACT section 1 rules). The default profile runs the MVP path without them.
+Compose profile `ui`: the UIs `console`, `mlflow`, `prefect` and `grafana` start only with `docker compose --profile ui up` (CONTRACT section 1 rules). The default profile runs the MVP path without them.
 
 ## 2. Kubernetes view on Kind
 
@@ -46,8 +46,9 @@ The cluster is a local Kind cluster (ADR-0001). Components are separated by name
 | victoriametrics | chronosml-obs | StatefulSet | 8428 |
 | grafana | chronosml-obs | Deployment | 3000 |
 | vmalert | chronosml-obs | Deployment | 8880 |
+| console | chronosml-app | Deployment | 8080 |
 
-`vmalert` is an E1 proposal (ADR-0012, not yet in CONTRACT section 1). Its port 8880 is the vmalert default, an assumption that stays configurable.
+`vmalert` is an E1 proposal (ADR-0012, not yet in CONTRACT section 1). Its port 8880 is the vmalert default, an assumption that stays configurable. `console` is the web interface, also a proposal (ADR-0021, 0.25 CPU / 256 MiB).
 
 Add-ons and their namespaces:
 

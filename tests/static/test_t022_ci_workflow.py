@@ -75,7 +75,7 @@ def test_no_latest_tags():
 def test_build_job_contract():
     wf = _wf()
     build = wf["jobs"]["build"]
-    assert build["strategy"]["matrix"]["service"] == ["producer", "inference-api", "forecaster", "mlflow"]
+    assert build["strategy"]["matrix"]["service"] == ["producer", "inference-api", "forecaster", "console", "mlflow"]
     text = CI.read_text(encoding="utf-8")
     assert "is missing" in text and "exit 1" in text
     # The MLflow server image has its own context: the chart cannot start without a published image.

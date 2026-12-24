@@ -47,7 +47,7 @@ def test_expected_applications_exist():
     assert names == {
         "chronosml-secrets", "chronosml-data", "chronosml-producer",
         "chronosml-inference-api", "chronosml-forecaster", "chronosml-obs", "chronosml-obs-config",
-        "chronosml-mlops",
+        "chronosml-mlops", "chronosml-console",
     }
     assert load_app(ROOT_FILE)["metadata"]["name"] == "chronosml-root"
 
