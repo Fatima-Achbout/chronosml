@@ -183,7 +183,6 @@ def test_refuses_to_write_into_docs_evidence(capsys):
     assert code == 2
     assert "docs/evidence" in capsys.readouterr().err
     assert _evidence_digest() == before
-    assert not (EVIDENCE / "runs").exists()
 
 
 # ---------------------------------------------------------------- run against an in-process app

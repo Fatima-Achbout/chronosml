@@ -105,7 +105,7 @@ def test_backticked_repo_paths_exist_and_missing_e2_e3_paths_are_marked():
 
 def test_grafana_uids_exist():
     uids = {json.loads(p.read_text(encoding="utf-8"))["uid"] for p in DASHBOARDS.glob("*.json")}
-    assert len(uids) == 3
+    assert len(uids) == 4
     mentioned = set()
     for name in NEW:
         mentioned |= set(re.findall(r"\buid\s+`([^`]+)`", _text(name)))
