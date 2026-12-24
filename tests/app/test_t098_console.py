@@ -194,9 +194,10 @@ def test_live_view_samples_only_the_legitimate_transactions():
 
 
 def test_version_results():
-    db = FakeDatabase([("3", 1000, 10, 900, 8, 1, 2, WHEN), ("2", 50, 0, 0, 0, 0, 0, WHEN)])
+    db = FakeDatabase([("3", 1000, 10, 900, 8, 1, 2, WHEN, 5, 1), ("2", 50, 0, 0, 0, 0, 0, WHEN, 0, 0)])
     new, old = store.DecisionStore(load_config(ENV), connect=db).versions("24h")
     assert new["precision"] == pytest.approx(8 / 9) and new["recall"] == pytest.approx(0.8)
+    assert new["review"] == 5 and new["recall_with_review"] == pytest.approx(0.9)
     assert old["precision"] is None and old["recall"] is None
 
 
@@ -215,6 +216,11 @@ def test_forecast_is_placed_at_the_moment_it_announces():
     rate, forecast = client.seen[0], client.seen[1]
     assert int(rate["end"]) == 1995 and int(rate["end"]) - int(rate["start"]) == 900
     assert int(rate["start"]) - int(forecast["start"]) == 300
+
+
+def test_chaos_namespace_is_never_counted():
+    for name in ("rate", "latency_p99", "lag", "replicas"):
+        assert 'namespace!="chronosml-test"' in monitoring.SERIES[name], name
 
 
 def test_services_and_alerts():

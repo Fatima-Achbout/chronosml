@@ -36,7 +36,7 @@ kubectl port-forward -n chronosml-app svc/console 8080:8080
 - `chronos_console/monitoring.py`: queries on VictoriaMetrics and calls to inference-api.
 - `chronos_console/api.py`: routes, headers and errors.
 - `chronos_console/static/`: the interface, plain JavaScript without a build step. Every text is in `i18n.js`.
-- `chronos_console/static/samples.json`: six transactions of the synthetic dataset.
+- `chronos_console/static/samples.json`: six transactions of the synthetic dataset. The frauds are clear cases, flagged by models trained on either dataset.
 
 A new alert rule needs a title and an action in `i18n.js`, in both languages. A test checks it.
 

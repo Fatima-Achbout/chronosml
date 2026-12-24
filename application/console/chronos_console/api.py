@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import Config
 from .monitoring import RANGES, Inference, InferenceError, Monitoring, MonitoringError
-from .store import COLUMNS, DecisionStore, FilterError, StoreError
+from .store import COLUMNS, REVIEW_SCORE, DecisionStore, FilterError, StoreError
 
 PORT = 8080
 MAX_BODY_BYTES = 64 * 1024
@@ -174,7 +174,7 @@ def create_app(config: Config, store: Optional[DecisionStore] = None, monitoring
 
     @app.get("/api/settings")
     def settings() -> Dict[str, Any]:
-        return {"threshold": config.fraud_threshold, "links": config.links}
+        return {"threshold": config.fraud_threshold, "review_score": REVIEW_SCORE, "links": config.links}
 
     @app.get("/api/status")
     def status() -> Dict[str, Any]:

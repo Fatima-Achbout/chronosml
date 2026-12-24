@@ -14,7 +14,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scrollbar-gutter: stable; }
+html { overflow-y: scroll; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--text); min-height: 100vh;
   display: flex; flex-direction: column; }
 a { color: var(--blue); }

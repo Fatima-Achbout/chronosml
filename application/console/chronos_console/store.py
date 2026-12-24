@@ -9,8 +9,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 PERIODS = {"5m": 300, "15m": 900, "1h": 3600, "24h": 86400, "7d": 604800}
+REVIEW_SCORE = 0.1  # accepted transactions from this score deserve a look; chosen in data/KAGGLE.md
 OUTCOMES = {
     "fraud": "decision = 'fraud'",
+    "review": "decision = 'legit' AND fraud_score >= %s" % REVIEW_SCORE,
     "legit": "decision = 'legit'",
     "missed": "decision = 'legit' AND label = 1",
     "false_alarm": "decision = 'fraud' AND label = 0",
@@ -165,14 +167,18 @@ class DecisionStore:
             "SELECT model_version, count(*), count(*) FILTER (WHERE decision = 'fraud'), count(label),"
             " count(*) FILTER (WHERE decision = 'fraud' AND label = 1),"
             " count(*) FILTER (WHERE decision = 'fraud' AND label = 0),"
-            " count(*) FILTER (WHERE decision = 'legit' AND label = 1), max(created_at)"
-            " FROM decisions" + where + " GROUP BY model_version ORDER BY max(created_at) DESC", params, timeout=8.0)
+            " count(*) FILTER (WHERE decision = 'legit' AND label = 1), max(created_at),"
+            " count(*) FILTER (WHERE decision = 'legit' AND fraud_score >= %(review)s),"
+            " count(*) FILTER (WHERE decision = 'legit' AND fraud_score >= %(review)s AND label = 1)"
+            " FROM decisions" + where + " GROUP BY model_version ORDER BY max(created_at) DESC", dict(params, review=REVIEW_SCORE), timeout=8.0)
         result = []
-        for version, total, flagged, labelled, caught, false_alarms, missed, last in rows:
+        for version, total, flagged, labelled, caught, false_alarms, missed, last, review, review_frauds in rows:
             result.append({
                 "model_version": version, "total": total, "flagged": flagged, "labelled": labelled,
                 "caught": caught, "false_alarms": false_alarms, "missed": missed, "last_decision": _iso(last),
                 "precision": caught / (caught + false_alarms) if caught + false_alarms else None,
                 "recall": caught / (caught + missed) if caught + missed else None,
+                "review": review,
+                "recall_with_review": (caught + review_frauds) / (caught + missed) if caught + missed else None,
             })
         return result

@@ -174,7 +174,7 @@ function drawLive() {
 }
 
 // -------------------------------------------------------------- decisions
-const OUTCOMES = ["all", "fraud", "legit", "missed", "false_alarm"], PERIODS = ["5m", "15m", "1h", "24h", "7d"];
+const OUTCOMES = ["all", "fraud", "review", "legit", "missed", "false_alarm"], PERIODS = ["5m", "15m", "1h", "24h", "7d"];
 const decisions = { filters: null, items: [], next: null, error: null, loading: false };
 const cleanId = (value) => value.trim().toLowerCase();
 const validId = (value) => value === "" || /^(?=.*[0-9a-f])[0-9a-f-]{1,36}$/.test(value) && value.replaceAll("-", "").length <= 32;
@@ -239,6 +239,7 @@ const pick = (index) => Object.assign(test, { chosen: index, values: Object.from
   ...test.samples[index].features }).map(([k, v]) => [k, String(v)])), stale: Boolean(test.result), bad: new Set() });
 async function loadTest() {
   await settings();
+  test.reviewScore = (await settings()).review_score;
   if (!test.samples) { test.samples = await api("/static/samples.json"); pick(0); }
 }
 const parse = (text) => { const clean = String(text).trim().replace(",", "."); return clean === "" ? NaN : Number(clean); };
@@ -274,8 +275,10 @@ function resultView() {
   const fill = h("div", { class: "fill" }), mark = h("div", { class: "mark" }, h("span", {}, t("threshold", { value: number(r.threshold, 2) })));
   const value = h("div", { class: "value" }, score(r.fraud_score));
   fill.style.width = at(r.fraud_score) + "%"; mark.style.left = at(r.threshold) + "%"; value.style.left = Math.min(96, Math.max(4, at(r.fraud_score))) + "%";
+  const review = r.decision === "legit" && r.fraud_score >= test.reviewScore;
   const values = { score: score(r.fraud_score), threshold: number(r.threshold, 2) };
-  return h("div", { class: "panel result" }, h("h2", {}, t("res_" + r.decision)), h("p", { class: "lead" }, t(`res_${r.decision}_help`, values)),
+  return h("div", { class: "panel result" }, h("h2", {}, t(review ? "res_review" : "res_" + r.decision)),
+    h("p", { class: "lead" }, t(review ? "res_review_help" : `res_${r.decision}_help`, values)),
     h("div", { class: "scale " + r.decision, "aria-hidden": "true" }, fill, mark, value),
     facts([[t("f_version"), r.model_version], [t("res_time"), duration(r.milliseconds / 1000)]]),
     test.stale && h("p", { class: "note" }, t("res_changed")));
@@ -320,9 +323,9 @@ function drawModel() {
       periods(["1h", "24h", "7d"], model.period, (p) => { model.period = p; refresh(); })),
     h("div", { class: "panel" }, h("h2", {}, t("versions")), h("p", { class: "note" }, t("versions_note")),
       data.versions.length ? table([[t("c_version")], [t("m_total"), "num"], [t("m_flagged"), "num"], [t("m_labelled"), "num"], [t("m_precision"), "num"],
-        [t("m_recall"), "num"], [t("o_false_alarm"), "num"], [t("o_missed"), "num"]], data.versions.map((v) => h("tr", {},
+        [t("m_recall"), "num"], [t("o_review"), "num"], [t("m_recall_review"), "num"], [t("o_false_alarm"), "num"], [t("o_missed"), "num"]], data.versions.map((v) => h("tr", {},
         h("td", {}, v.model_version, v.model_version === version ? ` (${t("in_service")})` : ""),
-        [number(v.total), number(v.flagged), number(v.labelled), share(v.precision), share(v.recall), number(v.false_alarms), number(v.missed)]
+        [number(v.total), number(v.flagged), number(v.labelled), share(v.precision), share(v.recall), number(v.review), share(v.recall_with_review), number(v.false_alarms), number(v.missed)]
           .map((c) => h("td", { class: "num" }, c))))) : empty(t("live_title_none", { period: t("in_" + model.period) }))),
     h("section", {}, h("h2", {}, t("quality")),
       !q ? h("p", { class: "problem" }, t("err_metrics_unavailable"))

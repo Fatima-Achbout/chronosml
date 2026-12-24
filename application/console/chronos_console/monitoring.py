@@ -11,20 +11,21 @@ RANGES = {"5m": (300, 5), "15m": (900, 15), "1h": (3600, 15), "24h": (86400, 360
 FORECAST_HORIZON_SECONDS = 300
 FORECAST_MAX_AGE_SECONDS = 120  # CONTRACT section 4: an older forecast is ignored
 
-_PREDICT = 'chronosml_http_request_duration_seconds_bucket{path="/predict"}'
+_APP = 'namespace!="chronosml-test"'  # the chaos namespace is not production; Compose has no namespace label
+_PREDICT = 'chronosml_http_request_duration_seconds_bucket{path="/predict",%s}' % _APP
 SERIES = {
-    "rate": "sum(rate(chronosml_events_consumed_total[1m]))",
+    "rate": "sum(rate(chronosml_events_consumed_total{%s}[1m]))" % _APP,
     "forecast": 'max(chronosml_forecast_requests_per_second{horizon="5m"})',
     "latency_p99": "histogram_quantile(0.99, sum by (le) (rate(%s[1m])))" % _PREDICT,
-    "lag": "max(chronosml_consumer_lag)",
-    "replicas": 'count(up{service="inference-api"} == 1)',
+    "lag": "max(chronosml_consumer_lag{%s})" % _APP,
+    "replicas": 'count(up{service="inference-api",%s} == 1)' % _APP,
 }
 CURRENT = {
     "rate": SERIES["rate"],
     "forecast": SERIES["forecast"],
     "forecast_age": "min(time() - chronosml_forecast_timestamp_seconds)",
     "latency_p99": "histogram_quantile(0.99, sum by (le) (rate(%s[5m])))" % _PREDICT,
-    "scoring_p99": "histogram_quantile(0.99, sum by (le) (rate(chronosml_inference_duration_seconds_bucket[5m])))",
+    "scoring_p99": "histogram_quantile(0.99, sum by (le) (rate(chronosml_inference_duration_seconds_bucket{%s}[5m])))" % _APP,
     "lag": SERIES["lag"],
     "replicas": SERIES["replicas"],
 }
