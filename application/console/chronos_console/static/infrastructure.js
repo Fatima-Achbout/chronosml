@@ -1,7 +1,7 @@
 // Infrastructure: health of the services, predictive scaling, alerts.
 import { t, has, counted, number, duration, language, alertText } from "./i18n.js";
 import { lineChart } from "./charts.js";
-import { h, api, settings, state, router, heading, periods, table, show, strip, marks, empty } from "./core.js";
+import { h, api, settings, state, router, heading, periods, table, show, strip, marks, empty, LAG_LIMIT } from "./core.js";
 import { platformMap, has3d } from "./scene.js";
 
 const view = { period: "1h", data: null, map: null };
@@ -56,7 +56,7 @@ function serviceMap(rows) {
 // ----------------------------------------------------------------- charts
 const CHARTS = {
   rate: { format: (v) => number(v, 1) }, scoring_p99: { format: duration },
-  lag: { format: (v) => number(v), limit: 1000 }, replicas: { format: (v) => number(v, 1), limit: 4 },
+  lag: { format: (v) => number(v), limit: LAG_LIMIT }, replicas: { format: (v) => number(v, 1), limit: 4 },
 };
 function trend(name, series) {
   const host = h("div", { class: "chart" });

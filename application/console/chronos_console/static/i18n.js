@@ -31,7 +31,8 @@ const fr = {
 
   live_title_none: "Aucune transaction {period}", live_title: "{total} transactions analysées, {flagged} signalées",
   live_title_one: "{total} transactions analysées, 1 signalée", live_title_zero: "{total} transactions analysées, aucune signalée",
-  live_ok: "Tout fonctionne. Résultats {period}.",
+  live_ok: "Tout fonctionne. Résultats {period}.", live_waiting: "Le service de détection rattrape les transactions en attente. Résultats {period}.",
+  ov_waiting: "{n} transactions attendent leur score",
 
   live_empty_help: "Démarrez le producteur pour envoyer des transactions, ou choisissez une période plus longue.",
   pause: "Mettre en pause", resume: "Reprendre", paused: "En pause",
@@ -214,7 +215,8 @@ const en = {
 
   live_title_none: "No transactions {period}", live_title: "{total} transactions analysed, {flagged} flagged",
   live_title_one: "{total} transactions analysed, 1 flagged", live_title_zero: "{total} transactions analysed, none flagged",
-  live_ok: "Everything is working. Results {period}.",
+  live_ok: "Everything is working. Results {period}.", live_waiting: "The detection service is catching up on waiting transactions. Results {period}.",
+  ov_waiting: "{n} transactions are waiting for their score",
 
   live_empty_help: "Start the producer to send transactions, or choose a longer period.",
   pause: "Pause", resume: "Resume", paused: "Paused",

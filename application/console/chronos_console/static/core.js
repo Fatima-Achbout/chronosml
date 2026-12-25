@@ -140,6 +140,9 @@ export const proofs = () => (proofsPromise ??= api("static/proofs.json").catch((
 export const evidence = (run) => h("a", { href: `${REPOSITORY}/tree/main/docs/evidence/runs/${run}`, target: "_blank", rel: "noreferrer" }, run);
 export const command = (text) => h("pre", { class: "command", tabindex: 0 }, h("code", {}, text));
 export const strip = (rows) => h("dl", { class: "strip" }, rows.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
+/** Transactions that may wait before the state sentence says it: the limit of the ConsumerLagHigh alert, without its 5 minutes. */
+export const LAG_LIMIT = 1000;
+export const waiting = (status) => (status.now?.lag > LAG_LIMIT ? status.now.lag : 0);
 /** What became of the known frauds of a version: flagged, left to a person, or missed. */
 export function fate(v) {
   const frauds = v.caught + v.missed;

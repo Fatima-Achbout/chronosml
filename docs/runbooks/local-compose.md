@@ -139,6 +139,14 @@ netstat -ano | findstr :5432
 docker ps --format "{{.Names}} {{.Ports}}"
 ```
 
+### Transactions waiting after a restart
+
+Symptom: the console says that tens of thousands of transactions are waiting. Docker or the computer was switched off while the platform was running, so Redpanda lost its last messages and `inference-api` reads the topic again from the start. Decisions already stored are ignored, not duplicated. Wait until the queue is empty (about 3 minutes for 100 000 messages). To avoid it, stop the platform before switching off:
+
+```bash
+docker compose --profile ui stop
+```
+
 ### Missing variable error
 
 Symptom: `required variable POSTGRES_USER is missing a value: POSTGRES_USER is required, copy .env.example to .env`. The `${VAR:?}` guards in `docker-compose.yml` stop Compose when `.env` is absent or incomplete.
