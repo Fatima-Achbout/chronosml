@@ -1,6 +1,6 @@
 // What every page shares: elements, calls to the API, tables, and the panel of one decision.
 import { t, has, clock, dateTime, duration, number, percent, score } from "./i18n.js";
-import { svg } from "./charts.js";
+import { svg, spark, ring, columns, histogram } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 export const main = $("main");
@@ -18,7 +18,7 @@ export function h(name, attributes = {}, ...children) {
     else if (key === "value") node.value = value;
     else node.setAttribute(key, value === true ? "" : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
 
@@ -56,8 +56,22 @@ export function meter(value, decided) {
   fill.style.width = Math.max(2, value * 100) + "%";
   return h("span", { class: "score" }, h("span", { class: "meter " + decided, "aria-hidden": "true" }, fill), score(value));
 }
-export const heading = (title, lead, ...right) => h("div", { class: "head" },
-  h("div", {}, h("h1", {}, title), lead && h("p", { class: "lead" }, lead)), right.length ? h("div", { class: "row" }, right) : null);
+/** Name of the page, its state in a few words, and its controls on the right. */
+export const heading = (title, status, ...right) => h("div", { class: "head" },
+  h("div", { class: "title" }, h("h1", {}, title), status), right.some(Boolean) ? h("div", { class: "row" }, right) : null);
+/** A block of the grid: `span` columns out of 12. */
+export const panel = (span, title, content, ...right) => h("section", { class: "panel w" + span },
+  h("div", { class: "panel-head" }, h("h2", {}, title), right.some(Boolean) ? h("div", { class: "row" }, right) : null), content);
+export const board = (...blocks) => h("div", { class: "board" }, blocks);
+/** Figures of the moment. Each one: [name, value, { spark, style, help, href }]. */
+export const kpis = (rows) => h("ul", { class: "kpis" }, rows.map(([name, value, { spark: values, style, help, href } = {}]) => {
+  const inside = [h("span", { class: "name" }, name), h("b", {}, value), help && h("small", {}, help), values && spark(values, style)];
+  return h("li", {}, href ? h("a", { href }, inside) : inside);
+}));
+/** Says that a figure comes from a recorded test and not from the platform of the moment. */
+export const recorded = () => h("span", { class: "note" }, t("recorded"));
+export const chartBox = () => h("div", { class: "chart" });
+export const open = (link, text) => h("a", { class: "more", href: link }, text);
 export const empty = (title, help) => h("div", { class: "empty" }, h("strong", {}, title), help);
 export const facts = (rows) => h("dl", { class: "facts" }, rows.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 export const failure = (error, retry) => h("div", { class: "panel empty" },
@@ -127,29 +141,54 @@ export function track(share, kind, limit) {
 }
 export const bars = (rows) => h("dl", { class: "bars" }, rows.map(([name, value, ...tracks]) =>
   h("div", {}, h("dt", {}, name, h("b", {}, value)), h("dd", {}, tracks))));
-export const marks = (rows) => h("ul", { class: "marks" }, rows.map(([kind, text]) => h("li", {}, h("i", { class: kind }), text)));
+export const legend = (rows) => h("ul", { class: "marks" }, rows.map(([kind, text, value]) => h("li", {}, h("i", { class: kind }), text, value !== undefined && h("b", {}, value))));
 /** A screenshot that opens in full size. */
 export const shot = (name) => h("figure", { class: "shot" },
   h("a", { href: `static/shot-${name}.webp`, target: "_blank" },
-    h("img", { src: `static/shot-${name}.webp`, alt: t("shot_open", { name: t("shot_" + name) }), width: 1280, height: 800, loading: "lazy" })),
-  h("figcaption", {}, t(`shot_${name}_text`)));
+    h("img", { src: `static/shot-${name}.webp`, alt: t("shot_open", { name: t("shot_" + name) }), width: 1280, height: 800, loading: "lazy" })));
 /** The recorded tests of docs/evidence/runs, read once. */
 let proofsPromise;
 export const proofs = () => (proofsPromise ??= api("static/proofs.json").catch((e) => { proofsPromise = undefined; throw e; }));
 /** The folder of the repository that holds the proof of a figure. */
 export const evidence = (run) => h("a", { href: `${REPOSITORY}/tree/main/docs/evidence/runs/${run}`, target: "_blank", rel: "noreferrer" }, run);
 export const command = (text) => h("pre", { class: "command", tabindex: 0 }, h("code", {}, text));
-export const strip = (rows) => h("dl", { class: "strip" }, rows.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value))));
 /** Transactions that may wait before the state sentence says it: the limit of the ConsumerLagHigh alert, without its 5 minutes. */
 export const LAG_LIMIT = 1000;
 export const waiting = (status) => (status.now?.lag > LAG_LIMIT ? status.now.lag : 0);
-/** What became of the known frauds of a version: flagged, left to a person, or missed. */
-export function fate(v) {
-  const frauds = v.caught + v.missed;
-  if (!frauds) return null;
-  const review = Math.max(0, Math.round((v.recall_with_review ?? 0) * frauds) - v.caught);
-  const parts = [["", "fate_caught", v.caught], ["review", "fate_review", review], ["over", "fate_missed", v.missed - review]];
-  return h("div", { class: "fate-box" }, h("div", { class: "fate", "aria-hidden": "true" }, parts.filter((p) => p[2]).map(([kind, , n]) => {
-    const part = h("i", { class: kind }); part.style.flex = n; return part; })),
-    marks(parts.map(([kind, name, n]) => [kind, t(name, { n: number(n) })])));
+/** What became of the known frauds: flagged, left to a person, or missed. */
+export const fateParts = (totals) => [["is-fraud", t("fate_caught"), totals.caught], ["is-review", t("fate_review"), totals.review_frauds], ["is-missed", t("fate_missed"), totals.missed - totals.review_frauds]];
+export function fate(stats) {
+  const parts = fateParts(stats.totals), frauds = stats.totals.caught + stats.totals.missed;
+  return h("div", { class: "fate" }, ring(parts.map(([style, , n]) => [n, style]), number(frauds), t("fate_real"), parts.map(([, name, n]) => `${name} ${number(n)}`).join(", ")),
+    legend(parts.map(([style, name, n]) => [style, name, number(n)])));
+}
+/** The same three outcomes over time. The chart is drawn once its box is on the page. */
+export function outcomes(stats, height) {
+  const host = chartBox(), { caught, review_frauds: review, missed } = stats.buckets, parts = fateParts(stats.totals);
+  const stacks = [caught, review, missed.map((v, k) => v - review[k])].map((values, k) => [values, parts[k][0], parts[k][1].toLowerCase()]);
+  return { node: [host, legend(parts.map(([style, name]) => [style, name]))],
+    draw: () => columns(host, { from: stats.from, step: stats.step, stacks, label: t("ch_frauds"), height }) };
+}
+export function scoreChart(stats, threshold, height) {
+  const host = chartBox(), series = [[stats.scores.legit, "is-legit", t("real_legit").toLowerCase()], [stats.scores.fraud, "is-fraud", t("real_fraud").toLowerCase()]];
+  return { node: [host, legend([["is-legit", t("real_legit")], ["is-fraud", t("real_fraud")]])],
+    draw: () => histogram(host, { series, threshold, label: t("ch_scores"), height }) };
+}
+/** Sixty cells over a period: one for each measured moment. `kind(value)` gives its colour. */
+export function cells(points, { now, seconds, step }, kind) {
+  const found = new Map((points || []).map(([at, value]) => [Math.round((now - at) / step), value])), count = Math.round(seconds / step);
+  return h("span", { class: "strip", "aria-hidden": "true" }, Array.from({ length: count }, (_, k) => {
+    const value = found.get(count - 1 - k);
+    return h("i", { class: value === undefined ? "none" : kind(value), title: clock((now - (count - 1 - k) * step) * 1000, false) });
+  }));
+}
+/** The steps of a run on one time line: [name, end in seconds or null, state]. */
+export function gantt(steps) {
+  const total = Math.max(...steps.map(([, end]) => end ?? 0));
+  let before = 0;
+  return h("ol", { class: "gantt" }, steps.map(([name, end, kind]) => {
+    const line = h("i", { class: kind }), begun = before;
+    if (end !== null) { line.style.left = (begun / total) * 100 + "%"; line.style.width = Math.max(0.8, ((end - begun) / total) * 100) + "%"; before = end; }
+    return h("li", {}, state(kind, t("st_" + name)), h("span", { class: "lane", "aria-hidden": "true" }, end !== null && line), h("b", {}, end === null ? t("ss_skip") : t("sec", { n: number(end - begun, 1) })));
+  }));
 }

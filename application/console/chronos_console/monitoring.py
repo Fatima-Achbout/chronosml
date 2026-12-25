@@ -8,6 +8,7 @@ import httpx
 TIMEOUT_SECONDS = 4.0
 # Period -> (seconds, step). The step keeps every chart under 250 points.
 RANGES = {"5m": (300, 5), "15m": (900, 15), "1h": (3600, 15), "24h": (86400, 360), "7d": (604800, 2700)}
+HISTORY_CELLS = 60  # cells of the availability and alert strips
 FORECAST_HORIZON_SECONDS = 300
 FORECAST_MAX_AGE_SECONDS = 120  # CONTRACT section 4: an older forecast is ignored
 
@@ -93,6 +94,21 @@ class Monitoring:
                 points = [[t + FORECAST_HORIZON_SECONDS, v] for t, v in points]
             result[name] = [p for p in points if p[1] is not None]
         return result
+
+    def history(self, period: str, now: float) -> Dict[str, Any]:
+        """Availability of each service and state of each alert, in equal cells over the period."""
+        seconds = RANGES[period][0]
+        step = seconds // HISTORY_CELLS
+        end = int(now // step) * step
+
+        def read(query: str, label: str) -> Dict[str, List[List[float]]]:
+            rows = self._get("/api/v1/query_range", {"query": query, "start": end - seconds + step, "end": end, "step": step})
+            return {row["metric"].get(label, ""): [[float(t), float(v)] for t, v in row["values"]] for row in rows}
+
+        return {"now": end, "seconds": seconds, "step": step,
+                "services": read('avg by (service) (avg_over_time(up{service!="",%s}[%ds]))' % (_APP, step), "service"),
+                "alerts": read('max by (alertname) (max_over_time(ALERTS{alertstate="firing"}[%ds]))' % step, "alertname"),
+                "drift": read("max(last_over_time(chronosml_drift_share_drifted_columns[%ds]))" % step, "").get("", [])}
 
     def services(self) -> List[Dict[str, Any]]:
         found: Dict[str, Dict[str, Any]] = {}

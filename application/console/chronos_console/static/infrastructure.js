@@ -1,16 +1,15 @@
 // Infrastructure: health of the services, predictive scaling, alerts.
-import { t, has, counted, number, duration, language, alertText } from "./i18n.js";
+import { t, has, counted, number, percent, duration, language, alertText } from "./i18n.js";
 import { lineChart } from "./charts.js";
-import { h, api, settings, state, router, heading, periods, table, show, strip, marks, empty, LAG_LIMIT } from "./core.js";
+import { h, api, settings, state, router, heading, periods, table, show, empty, LAG_LIMIT, waiting, panel, board, kpis, chartBox, legend, cells } from "./core.js";
 import { platformMap, has3d } from "./scene.js";
 
-const view = { period: "1h", data: null, map: null };
-const setPeriod = (p) => { view.period = p; router.refresh(); };
+const view = { period: "1h", data: null, map: null }, PERIODS = ["15m", "1h", "24h", "7d"], PER_COPY = 100;
+const choosePeriod = () => periods(PERIODS, view.period, (p) => { view.period = p; router.refresh(); });
 export async function loadInfrastructure() {
-  const [config, status, series] = await Promise.all([settings(), api("/api/status"), api("/api/series?period=" + view.period).catch(() => null)]);
-  view.data = { config, status, series };
+  const [config, status, series, history] = await Promise.all([settings(), api("/api/status"), ...["series", "history"].map((name) => api(`/api/${name}?period=${view.period}`).catch(() => null))]);
+  view.data = { config, status, series, history };
 }
-export async function loadAlerts() { view.data = { status: await api("/api/status") }; }
 
 /** One row per service: its state, from the measurements and from the answers of the services themselves. */
 export function serviceRows(status) {
@@ -35,22 +34,31 @@ const role = (name) => { const key = "r_" + name.replaceAll("-", "_"); return ha
 const PLACES = { producer: "live", redpanda: "scaling", "inference-api": "performance", postgres: "decisions", console: "services",
   victoriametrics: "services", forecaster: "scaling", "keda-operator": "scaling" };
 export function leaveMap() { view.map?.stop(); view.map = null; }
-/** The 3D map is kept between two refreshes and drawn again only when a state or the language changes. */
-function serviceMap(rows) {
+/** The figure written on each service of the map. */
+function figures({ now, inference }, flagged) {
+  const known = (value, write) => (value == null ? "" : write(value));
+  return { producer: known(now?.rate, (n) => t("per_second", { n: number(n, 1) })), redpanda: known(now?.lag, (n) => t("map_lag", { n: number(n) })), "inference-api": known(now?.replicas, (n) => counted("map_copies", n)),
+    postgres: known(flagged, (n) => t("map_flagged", { n: number(n) })), console: known(inference.model_version, (version) => t("ov_version", { version })), victoriametrics: known(now?.scoring_p99, (v) => "p99 " + duration(v)),
+    forecaster: known(now?.forecast, (n) => t("map_forecast", { n: t("per_second", { n: number(n, 1) }) })), "keda-operator": known(now?.replicas, (n) => t("ratio", { a: number(n), b: 4 })) };
+}
+/** The 3D map is kept between two refreshes: only its figures change, unless a state or the language does. */
+export function serviceMap(rows, status, flagged) {
   if (!has3d() || innerWidth < 720) return null;
-  const key = language + rows.map((r) => r.name + r.kind).join();
-  if (view.map?.key === key) return view.map.host;
-  leaveMap();
-  const host = h("div", { class: "map" });
-  const stop = platformMap(host, rows, (name, kind) => {
-    const row = rows.find((r) => r.name === name);
-    const node = h("a", { class: "place " + kind, href: "#" + PLACES[name], title: role(name) }, h("b", {}, name),
-      kind === "off" ? h("span", {}, t("s_off")) : kind !== "good" && state(kind, row.text));
-    host.append(node);
-    return node;
-  });
-  view.map = { key, host, stop };
-  return host;
+  const key = language + rows.map((r) => r.name + r.kind).join(), values = figures(status, flagged);
+  if (view.map?.key !== key) {
+    leaveMap();
+    const host = h("div", { class: "map" }), notes = {}, moment = {};
+    const stop = platformMap(host, rows, (name, kind) => {
+      notes[name] = h("span", {});
+      const node = h("a", { class: "place " + kind, href: "#" + PLACES[name], title: role(name) }, h("b", {}, name), kind === "off" ? h("span", {}, t("s_off")) : kind === "good" ? notes[name] : state(kind, rows.find((r) => r.name === name).text));
+      host.append(node);
+      return node;
+    }, () => moment);
+    view.map = { key, host, stop, notes, moment };
+  }
+  for (const [name, note] of Object.entries(view.map.notes)) note.textContent = values[name];
+  Object.assign(view.map.moment, { rate: status.now?.rate ?? 0, replicas: status.now?.replicas, flagged: flagged ?? 1 });
+  return view.map.host;
 }
 
 // ----------------------------------------------------------------- charts
@@ -58,46 +66,47 @@ const CHARTS = {
   rate: { format: (v) => number(v, 1) }, scoring_p99: { format: duration },
   lag: { format: (v) => number(v), limit: LAG_LIMIT }, replicas: { format: (v) => number(v, 1), limit: 4 },
 };
-function trend(name, series) {
-  const host = h("div", { class: "chart" });
-  return { node: h("div", {}, h("h3", {}, t("t_" + name)), h("p", {}, t(`t_${name}_d`)), host),
+function trend(name, series, span) {
+  const host = chartBox();
+  return { node: panel(span, t("t_" + name), host),
     draw: () => lineChart(host, { points: series.series[name], now: series.now, seconds: series.seconds, step: series.step, label: t("t_" + name), ...CHARTS[name] }) };
 }
-const trendsHead = () => h("div", { class: "head" }, h("h2", {}, t("trends")), periods(["15m", "1h", "24h", "7d"], view.period, setPeriod));
-const noSeries = () => h("p", { class: "problem" }, t("err_metrics_unavailable"));
+/** Measured rate against the forecast, and with `capacity` what the copies in service can take. */
+export function trafficLines(series, { capacity = false, height } = {}) {
+  const host = chartBox(), { rate, forecast, replicas } = series.series, lines = [[rate, "", t("rate").toLowerCase()], [forecast, "forecast", t("forecast").toLowerCase()]];
+  if (capacity) lines.unshift([replicas.map(([at, n]) => [at, n * PER_COPY]), "capacity", t("capacity").toLowerCase()]);
+  return { node: [host, legend([["is-blue", t("key_rate")], ["dash", t("key_forecast")], ...(capacity ? [["capacity", t("capacity")]] : [])])],
+    draw: () => lineChart(host, { lines, now: series.now, step: series.step, height: height ?? 230, format: (v) => number(v, 1), label: t("ch_traffic"), axis: { from: series.now - series.seconds, to: series.now + 300 } }) };
+}
+const noSeries = () => panel(12, t("ch_traffic"), empty(t("none"), t("err_metrics_unavailable")));
 
 export function drawServices() {
-  const { status, series } = view.data, rows = serviceRows(status), wrong = rows.filter((r) => r.kind !== "good").length;
-  const charts = series ? ["rate", "scoring_p99", "lag", "replicas"].map((name) => trend(name, series)) : [];
-  const map = serviceMap(rows);
-  show(heading(wrong ? counted("plat_bad", wrong) : t("plat_ok"), t("plat_lead")),
-    map && h("section", { class: "map-box" }, map, h("p", { class: "note" }, t("map_note"))),
-    h("div", { class: "panel" }, table([[t("c_service")], [t("c_role")], [t("c_state")]], rows.map((r) =>
-      h("tr", {}, h("td", {}, h("b", {}, r.name)), h("td", {}, role(r.name)), h("td", {}, state(r.kind, r.text)))))),
-    h("section", {}, trendsHead(), series ? h("div", { class: "multiples" }, charts.map((c) => c.node)) : noSeries()));
+  const { status, series, history } = view.data, rows = serviceRows(status), wrong = rows.filter((r) => r.kind !== "good").length;
+  const charts = series ? ["rate", "scoring_p99", "lag", "replicas"].map((name) => trend(name, series, 6)) : [], map = serviceMap(rows, status);
+  const mean = (points) => points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  show(heading(t("nav_services"), wrong ? state("warn", counted("plat_bad", wrong)) : state("good", t("plat_ok")), choosePeriod()),
+    board(map && panel(12, t("ch_map"), map),
+      panel(12, t("ch_uptime"), h("ul", { class: "rows" }, rows.map((r) => {
+        const points = history?.services[r.name];
+        return h("li", { title: role(r.name) }, h("b", {}, r.name), state(r.kind, r.text), !points?.length ? h("span", { class: "note" }, t("s_off")) : cells(points, history, (v) => (v >= 0.999 ? "good" : v > 0 ? "warn" : "bad")), h("span", { class: "num" }, points?.length ? percent(mean(points)) : ""));
+      }))),
+      series ? charts.map((c) => c.node) : noSeries()));
   charts.forEach((c) => c.draw());
 }
 
 // ---------------------------------------------------------------- scaling
 export function drawScaling() {
-  const { status, series } = view.data, now = status.now || {}, missing = t("not_measured");
-  const both = h("div", { class: "chart" }), charts = series ? ["replicas", "lag"].map((name) => trend(name, series)) : [];
-  show(heading(now.replicas == null ? t("sc_title_none") : counted("sc_title", now.replicas), t("sc_lead")),
-    strip([[t("f_rate"), now.rate == null ? missing : t("per_second", { n: number(now.rate, 1) })],
-      [t("f_forecast"), now.forecast == null ? missing : t("per_second", { n: number(now.forecast, 1) })],
-      [t("f_lag"), now.lag == null ? missing : number(now.lag)],
-      [t("f_replicas"), now.replicas == null ? missing : t("sc_of", { n: number(now.replicas) })]]),
-    h("section", {}, h("div", { class: "head" }, h("h2", {}, t("sc_chart")), periods(["15m", "1h", "24h", "7d"], view.period, setPeriod)),
-      series ? h("div", { class: "panel" }, h("p", { class: "note" }, t("sc_chart_note")), both,
-        marks([["", t("key_rate")], ["dash", t("key_forecast")]])) : noSeries()),
-    series && h("section", {}, h("div", { class: "multiples" }, charts.map((c) => c.node))),
-    h("section", {}, h("h2", {}, t("sc_rule")), h("ul", { class: "plain" }, ["sc_rule1", "sc_rule2", "sc_rule3", "sc_rule4"].map((k) => h("li", {}, t(k)))),
-      h("p", {}, h("a", { class: "button", href: "#demo-spike" }, t("see_spike")))));
-  if (!series) return;
-  const { rate, forecast } = series.series;
-  lineChart(both, { lines: [[rate, "", t("rate").toLowerCase()], [forecast, "forecast", t("forecast").toLowerCase()]], now: series.now, step: series.step,
-    format: (v) => number(v, 1), label: t("sc_chart"), axis: { from: series.now - series.seconds, to: series.now + 300, ticks: undefined, text: undefined } });
-  charts.forEach((c) => c.draw());
+  const { status, series } = view.data, now = status.now || {}, missing = t("not_measured"), line = (name) => series?.series[name].map((p) => p[1]);
+  const traffic = series && trafficLines(series, { capacity: true, height: 290 }), charts = series ? ["replicas", "lag"].map((name) => trend(name, series, 6)) : [];
+  const rate = (n) => (n == null ? missing : t("per_second", { n: number(n, 1) })), change = now.rate && now.forecast != null ? now.forecast / now.rate - 1 : null, room = now.replicas ? now.rate / (now.replicas * PER_COPY) : null;
+  const copies = h("div", { class: "copies big", "aria-hidden": "true" }, [0, 1, 2, 3].map((k) => h("i", { class: k < (now.replicas ?? 0) ? "is-review" : "" })));
+  show(heading(t("nav_scaling"), waiting(status) ? state("warn", t("ov_waiting", { n: number(waiting(status)) })) : now.lag == null ? null : state("good", t("sc_ok")), choosePeriod()),
+    kpis([[t("f_rate"), rate(now.rate), { spark: line("rate") }], [t("f_forecast"), rate(now.forecast), { spark: line("forecast"), style: "is-forecast", help: change === null ? null : (change > 0 ? "+" : "") + percent(change) }],
+      [t("f_lag"), now.lag == null ? missing : number(now.lag), { spark: line("lag") }], [t("k_load"), room === null ? missing : percent(room), { help: t("k_load_help") }]]),
+    board(series ? panel(8, t("ch_traffic"), traffic.node) : noSeries(),
+      series && panel(4, t("f_replicas"), [h("p", { class: "huge" }, now.replicas == null ? missing : t("ratio", { a: number(now.replicas), b: 4 })), copies]),
+      charts.map((c) => c.node)));
+  [traffic, ...charts].forEach((c) => c?.draw());
 }
 
 // ----------------------------------------------------------------- alerts
@@ -107,18 +116,17 @@ const RULES = { ChronosmlTargetDown: "critical", ModelInfoMissing: "critical", I
   DriftMonitorStale: "warning", PromotionBlocked: "warning", InferenceLatencyP99AboveObjective: "info", DeadLetterEventsIncreasing: "info" };
 const KINDS = { critical: "bad", warning: "warn", info: "off" };
 export function drawAlerts() {
-  const { alerts } = view.data.status, firing = new Set((alerts || []).map((a) => a.name));
-  show(heading(alerts === null ? t("al_unknown") : alerts.length ? counted("al_title", alerts.length) : t("al_none"), t("al_lead")),
-    alerts === null ? h("p", { class: "problem" }, t("err_metrics_unavailable"))
-      : alerts.length ? h("div", { class: "panel" }, h("ul", { class: "alerts" }, alerts.map((a) => {
-        const [title, help] = alertText(a.name);
-        return h("li", {}, state(KINDS[a.severity] || "off", ""), h("div", {}, h("strong", {}, title),
-          h("p", {}, help, a.service ? ` (${t("of_service", { name: a.service })})` : "")));
-      }))) : h("div", { class: "panel" }, empty(t("al_none"), t("al_none_help"))),
-    h("section", {}, h("h2", {}, t("al_rules", { n: number(Object.keys(RULES).length) })), h("p", { class: "note" }, t("al_rules_note")),
-      table([[t("al_rule")], [t("al_level")], [t("al_action")], [t("c_state")]], Object.entries(RULES).map(([name, level]) => {
-        const [title, help] = alertText(name);
-        return h("tr", {}, h("td", {}, h("b", {}, title)), h("td", {}, state(KINDS[level], t("lv_" + level))), h("td", { class: "wide" }, help),
-          h("td", {}, alerts === null ? t("not_measured") : firing.has(name) ? state("bad", t("al_on")) : state("good", t("al_off"))));
-      }))));
+  const { status: { alerts }, history } = view.data, firing = new Set((alerts || []).map((a) => a.name)), count = (level) => (alerts === null ? t("not_measured") : number(alerts.filter((a) => a.severity === level).length));
+  const raised = history && Object.values(history.alerts).filter((points) => points.length).length;
+  show(heading(t("nav_alerts"), alerts === null ? state("off", t("al_unknown")) : alerts.length ? state("warn", counted("al_title", alerts.length)) : state("good", t("al_none")), choosePeriod()),
+    kpis([...["critical", "warning", "info"].map((level) => [t("lv_" + level), count(level)]), [t("k_raised"), history ? t("ratio", { a: raised, b: Object.keys(RULES).length }) : t("not_measured")]]),
+    board(alerts?.length > 0 && panel(12, t("al_now"), h("ul", { class: "alerts" }, alerts.map((a) => {
+      const [title, help] = alertText(a.name);
+      return h("li", {}, state(KINDS[a.severity] || "off", ""), h("div", {}, h("strong", {}, title), h("p", {}, help, a.service ? ` (${a.service})` : "")));
+    }))),
+    panel(12, t("al_rules"), h("ul", { class: "rows alarm" }, Object.entries(RULES).map(([name, level]) => {
+      const [title, help] = alertText(name), points = history?.alerts[name];
+      return h("li", { title: help }, h("b", {}, title), state(KINDS[level], t("lv_" + level)), history && cells(points, history, () => KINDS[level] === "off" ? "warn" : KINDS[level]),
+        alerts === null ? h("span", {}, t("not_measured")) : firing.has(name) ? state("bad", t("al_on")) : state("good", t("al_off")));
+    })))));
 }

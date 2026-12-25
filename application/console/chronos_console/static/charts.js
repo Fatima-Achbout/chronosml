@@ -155,7 +155,7 @@ export function timeline(host, { live, series, now, seconds, step, threshold, la
  * One or several measurements on the same axis, with an optional limit line. `lines` is a list of [points, style, name].
  * The clock is the default axis; `axis` = { from, to, ticks, text } replaces it. Returns seek(x), which veils what comes after x.
  */
-export function lineChart(host, { points, lines = [[points, "", ""]], now, seconds, step, limit, format, label, axis }) {
+export function lineChart(host, { points, lines = [[points, "", ""]], now, seconds, step, limit, format, label, axis, height = 174 }) {
   if (!lines.some(([p]) => p.length)) {
     const empty = document.createElement("p");
     empty.className = "empty";
@@ -163,13 +163,13 @@ export function lineChart(host, { points, lines = [[points, "", ""]], now, secon
     host.replaceChildren(empty);
     return () => {};
   }
-  const width = Math.max(260, host.clientWidth), left = 58, right = width - 10, top = 12, bottom = 148;
+  const width = Math.max(240, host.clientWidth), left = 58, right = width - 10, top = 12, bottom = height - 26;
   const from = axis?.from ?? now - seconds, to = axis?.to ?? now, span = to - from;
   const inside = lines.map(([p, style, name]) => [p.filter((q) => q[0] >= from && q[0] <= to), style, name]);
   const ticks = niceTicks(Math.max(...inside.flatMap(([p]) => p.map((q) => q[1])), limit ?? 0) || 1, 3);
   const x = (v) => left + ((v - from) / span) * (right - left);
   const y = (v) => bottom - (v / ticks.at(-1)) * (bottom - top);
-  const root = svg("svg", { viewBox: `0 0 ${width} 174`, height: 174, role: "img", "aria-label": label });
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img", "aria-label": label });
   for (const v of ticks) {
     root.append(svg("line", { class: "grid", x1: left, x2: right, y1: y(v), y2: y(v) }),
       svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, format(v)));
@@ -193,4 +193,92 @@ export function lineChart(host, { points, lines = [[points, "", ""]], now, secon
     return found.length ? [...found.map(([p, name]) => [format(p[1]), name]), [axis?.text ? axis.text(at) : span > 86400 ? day(at * 1000) : clock(at * 1000), ""]] : null;
   });
   return (v) => { veil.setAttribute("x", x(v)); veil.setAttribute("width", Math.max(0, right + 3 - x(v))); };
+}
+
+// ------------------------------------------------------- bars and shapes
+const dayStart = (v, span) => (span > 90000 ? day(v * 1000).split(/[ ,] ?\d\d:/)[0] : clock(v * 1000, false));
+/** A path with the two upper corners rounded: the end of a bar that carries the value. */
+const bar = (x, y, w, h, cls) => { const r = Math.min(3, w / 2, h); return svg("path", { class: cls, d: `M${x},${y + h}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z` }); };
+/** Stacked bars over time. `stacks` is a list of [values, style, name], from the bottom to the top. */
+export function columns(host, { from, step, stacks, label, height = 210, axis }) {
+  const count = stacks[0][0].length, width = Math.max(240, host.clientWidth), left = 44, right = width - 6, top = 12, bottom = height - 26, span = count * step;
+  const sums = Array.from({ length: count }, (_, k) => stacks.reduce((total, [values]) => total + values[k], 0));
+  const ticks = niceTicks(Math.max(...sums, 1), 3).filter((v) => Number.isInteger(v)), high = Math.max(ticks.at(-1), ...sums), slot = (right - left) / count, gap = slot > 6 ? 2 : 0.5;
+  const y = (v) => bottom - (v / high) * (bottom - top), x = (v) => left + ((v - from) / span) * (right - left);
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img", "aria-label": label });
+  for (const v of ticks) root.append(svg("line", { class: "grid", x1: left, x2: right, y1: y(v), y2: y(v) }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, number(v)));
+  for (const v of timeTicks(from, from + span, right - left)) if (x(v) > left + 14 && x(v) < right - 14) root.append(svg("text", { x: x(v), y: bottom + 20, "text-anchor": "middle" }, dayStart(v, span)));
+  const wide = Math.min(slot - gap, 42);
+  for (let k = 0; k < count; k++) {
+    let base = bottom;
+    stacks.forEach(([values, style]) => {
+      if (!values[k]) return;
+      const tall = Math.max(2, (values[k] / high) * (bottom - top));
+      root.append(bar(left + k * slot + (slot - wide) / 2, base - tall, wide, Math.max(1, tall - (base < bottom ? 1.5 : 0)), style));
+      base -= tall;
+    });
+  }
+  host.replaceChildren(root);
+  addHover(host, root, { left, right, top, bottom }, (px) => {
+    const k = Math.min(count - 1, Math.floor((px - left) / slot)), at = from + k * step;
+    return [[`${span > 86400 ? day(at * 1000) : clock(at * 1000, step < 60)}`, ""], ...stacks.map(([values, , name]) => [number(values[k]), name])];
+  });
+}
+/** Counts by score, on a logarithmic scale: a handful of frauds stays visible next to thousands of payments. */
+export function histogram(host, { series, threshold, label, height = 230 }) {
+  const bins = series[0][0].length, width = Math.max(240, host.clientWidth), left = 58, right = width - 8, top = 22, bottom = height - 26;
+  const powers = Math.max(1, Math.ceil(Math.log10(Math.max(...series.flatMap(([v]) => v), 1)))), y = (v) => bottom - ((v > 0 ? Math.log10(v) + 0.25 : 0) / (powers + 0.25)) * (bottom - top);
+  const x = (v) => left + v * (right - left), slot = (right - left) / bins, root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img", "aria-label": label });
+  for (let p = 0; p <= powers; p++) root.append(svg("line", { class: "grid", x1: left, x2: right, y1: y(10 ** p), y2: y(10 ** p) }), svg("text", { x: left - 8, y: y(10 ** p) + 4, "text-anchor": "end" }, number(10 ** p)));
+  root.append(svg("line", { class: "grid", x1: left, x2: right, y1: bottom, y2: bottom }));
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) root.append(svg("text", { x: x(v), y: bottom + 20, "text-anchor": v === 1 ? "end" : v ? "middle" : "start" }, number(v, 2)));
+  const wide = Math.max(1.5, (slot - 4) / series.length);
+  for (let k = 0; k < bins; k++) series.forEach(([values, style], n) => { if (values[k]) root.append(bar(x(k / bins) + 2 + n * wide, y(values[k]), Math.max(1, wide - 1), bottom - y(values[k]), style)); });
+  root.append(svg("line", { class: "limit", x1: x(threshold), x2: x(threshold), y1: top - 6, y2: bottom }), svg("text", { x: x(threshold) + 6, y: top - 8 }, t("threshold_short", { value: number(threshold, 2) })));
+  host.replaceChildren(root);
+  addHover(host, root, { left, right, top, bottom }, (px) => {
+    const k = Math.min(bins - 1, Math.floor((px - left) / slot));
+    return [[`${number(k / bins, 2)} – ${number((k + 1) / bins, 2)}`, t("c_score").toLowerCase()], ...series.map(([values, , name]) => [number(values[k]), name])];
+  });
+}
+/** A small line without an axis, for a figure of the moment. */
+export function spark(values, style = "is-blue") {
+  const shown = values.length > 2 ? values : [0, 0, 0], high = Math.max(...shown, 1e-9), last = shown.length - 1;
+  const line = "M" + shown.map((v, k) => `${((k / last) * 100).toFixed(2)},${(27 - (v / high) * 24).toFixed(2)}`).join("L");
+  return svg("svg", { class: "spark " + style, viewBox: "0 0 100 28", preserveAspectRatio: "none", "aria-hidden": "true" }, svg("path", { class: "under", d: line + "L100,28L0,28Z" }), svg("path", { class: "over", d: line }));
+}
+const polar = (cx, cy, r, turn) => [cx + r * Math.sin(turn * 2 * Math.PI), cy - r * Math.cos(turn * 2 * Math.PI)].map((v) => v.toFixed(2)).join();
+const arc = (r, from, to, style, cx, cy) => svg("path", { class: "arc " + style, d: `M${polar(cx, cy, r, from)}A${r},${r} 0 ${to - from > 0.5 ? 1 : 0} 1 ${polar(cx, cy, r, to)}` });
+/** A ring of parts [value, style], with a figure in its centre. */
+export function ring(parts, figure, caption, label) {
+  const total = parts.reduce((sum, [v]) => sum + v, 0), root = svg("svg", { class: "ring", viewBox: "0 0 200 200", role: "img", "aria-label": label }), gap = parts.filter(([v]) => v).length > 1 ? 0.004 : 0.0002;
+  let at = 0;
+  if (!total) root.append(arc(82, 0, 0.9999, "is-none", 100, 100));
+  for (const [value, style] of parts) { const share = value / (total || 1); if (value) root.append(arc(82, at + gap, Math.max(at + gap + 0.002, at + share - gap), style, 100, 100)); at += share; }
+  root.append(svg("text", { class: "figure", x: 100, y: 105, "text-anchor": "middle" }, figure), svg("text", { x: 100, y: 128, "text-anchor": "middle" }, caption));
+  return root;
+}
+/** Half a dial from 0 to 1. `marks` is a list of [value, text]. */
+export function gauge(value, { style, marks = [], figure, caption, label }) {
+  const root = svg("svg", { class: "gauge", viewBox: "0 0 260 158", role: "img", "aria-label": label }), turn = (v) => -0.25 + Math.min(1, Math.max(0, v)) * 0.5;
+  root.append(arc(96, turn(0), turn(1), "is-none", 130, 132));
+  if (value > 0) root.append(arc(96, turn(0), turn(Math.max(0.006, value)), style, 130, 132));
+  for (const [at, text] of marks) {
+    const [x1, y1] = polar(130, 132, 84, turn(at)).split(","), [x2, y2] = polar(130, 132, 110, turn(at)).split(","), [x, y] = polar(130, 132, 119, turn(at)).split(",");
+    root.append(svg("line", { class: "nowline", x1, y1, x2, y2 }), svg("text", { x, y: Number(y) + 3, "text-anchor": at < 0.45 ? "end" : at > 0.55 ? "start" : "middle" }, text));
+  }
+  root.append(svg("text", { class: "figure", x: 130, y: 122, "text-anchor": "middle" }, figure), svg("text", { x: 130, y: 146, "text-anchor": "middle" }, caption));
+  return root;
+}
+/** Bars on both sides of zero, one for each [name, value]. */
+export function profile(host, { rows, label, height = 190 }) {
+  const width = Math.max(240, host.clientWidth), left = 30, right = width - 4, top = 8, bottom = height - 22, high = Math.max(4, ...rows.map(([, v]) => Math.abs(v) || 0)), slot = (right - left) / rows.length;
+  const y = (v) => (top + bottom) / 2 - (v / high) * ((bottom - top) / 2), root = svg("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "img", "aria-label": label });
+  for (const v of [-high, 0, high]) root.append(svg("line", { class: v ? "grid" : "cross", x1: left, x2: right, y1: y(v), y2: y(v) }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, number(v)));
+  rows.forEach(([name, v], k) => {
+    if (Number.isFinite(v)) root.append(svg("rect", { class: Math.abs(v) >= 3 ? "is-fraud" : "is-blue", x: left + k * slot + 1.5, width: Math.max(1, slot - 3), y: Math.min(y(0), y(v)), height: Math.max(1, Math.abs(y(v) - y(0))), rx: 1.5 }));
+    if (slot > 24 || k % 3 === 0) root.append(svg("text", { x: left + (k + 0.5) * slot, y: height - 6, "text-anchor": "middle" }, name));
+  });
+  host.replaceChildren(root);
+  addHover(host, root, { left, right, top, bottom }, (px) => { const [name, v] = rows[Math.min(rows.length - 1, Math.floor((px - left) / slot))]; return [[number(v, 2), name]]; });
 }
