@@ -2,16 +2,19 @@
 
 The web interface of ChronosML (port 8080, [ADR-0021](../../docs/decisions/0021-web-console.md)). It is in French and in English, with a light and a dark mode, and works on a phone.
 
-| Page | What it shows |
+| Section | Pages |
 |---|---|
-| Home | The path of a transaction in 3D, in seven scenes that follow the scroll, with the measured figures |
-| Live | Score of each transaction, measured rate, and the forecast for the next five minutes |
-| Decisions | Every decision, with filters, search by ID, detail and CSV download |
-| Test | Sends a transaction to the model and shows its score against the threshold |
-| Model | Version in service, precision and recall by version, drift and data quality |
-| Platform | 3D map and state of the services, current alerts with what to do, and measurements |
+| Overview | The five dimensions of the platform (fraud detection, machine learning, model security, predictive infrastructure, continuous deployment) in one 3D picture, each with its state |
+| Fraud Detection | Live Transactions, Test Transaction, Decision History (filters, search, detail, CSV) |
+| Machine Learning | Model Performance, Model Versions, Drift Monitoring |
+| Infrastructure | Service Health (3D map), Predictive Scaling, Alerts (current ones and every rule, with what to do) |
+| Demonstration Center | Data Poisoning, Data Drift, Traffic Spike: replays of three recorded runs of `docs/evidence/runs` |
+| External Tools | Grafana, MLflow, Prefect, Argo CD: what each one is for, real screenshots, how to open it |
+| 3D tour | The entrance: the path of a transaction in seven scenes that follow the scroll |
 
-The console only reads. Its PostgreSQL connections are read-only and the `Test` page uses `POST /predict`, which stores nothing. It has no login: keep it on 127.0.0.1 or behind `kubectl port-forward`.
+A replay runs nothing on the platform: it plays the measurements kept in the evidence, and says so on the page.
+
+The console only reads. Its PostgreSQL connections are read-only and the page Test Transaction uses `POST /predict`, which stores nothing. It has no login: keep it on 127.0.0.1 or behind `kubectl port-forward`.
 
 ## Run
 
@@ -36,12 +39,13 @@ kubectl port-forward -n chronosml-app svc/console 8080:8080
 - `chronos_console/store.py`: queries on the decisions.
 - `chronos_console/monitoring.py`: queries on VictoriaMetrics and calls to inference-api.
 - `chronos_console/api.py`: routes, headers and errors.
-- `chronos_console/static/`: the interface, plain JavaScript without a build step. Every text is in `i18n.js`.
+- `chronos_console/static/`: the interface, plain JavaScript modules without a build step. `app.js` holds the menu and the router, `core.js` what the pages share, and each section has its module: `overview.js`, `fraud.js`, `learning.js`, `infrastructure.js`, `demos.js`, `tools.js`, `home.js`. `charts.js` draws the charts and every text is in `i18n.js`.
 - `chronos_console/static/scene.js`: the 3D scenes, drawn with [three.js](https://threejs.org) 0.170.0 (`three.js`, MIT). The font is Inter (`inter.woff2`, OFL). Both are served by the console, and their licences are in `licenses/`.
-- `chronos_console/static/measures.json`: scores of real decisions and the measurements of run SC3-20261224-08, shown on the home page.
+- `chronos_console/static/measures.json`: scores of real decisions and the measurements of run SC3-20261224-08, shown in the 3D tour.
+- `chronos_console/static/proofs.json` and `shot-*.webp`: measurements of runs SC1-20261224-02, SC2-20261224-03, SC3-20261224-06 and SC3-20261224-08, and screenshots of these runs and of SC2-20261224-01. Tests compare the figures with the evidence.
 - `chronos_console/static/samples.json`: six transactions of the synthetic dataset. The frauds are clear cases, flagged by models trained on either dataset.
 
-A new alert rule needs a title and an action in `i18n.js`, in both languages. A test checks it.
+A new alert rule needs a title and an action in `i18n.js`, in both languages, and its severity in `infrastructure.js`. A test checks it.
 
 ## Online demonstration
 
@@ -51,7 +55,7 @@ A new alert rule needs a title and an action in `i18n.js`, in both languages. A 
 python application/console/demo/build.py site
 ```
 
-The folder `site` can be published on any static host, at the root of a domain.
+The folder `site` can be published on any static host, at the root of a domain or in a sub-folder.
 
 ## Limits
 

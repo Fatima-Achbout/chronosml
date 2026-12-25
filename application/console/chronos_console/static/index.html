@@ -5,26 +5,31 @@
 <meta name="theme-color" content="#14284b">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ChronosML</title>
-<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="static/app.css">
 </head>
 <body>
 <a class="skip" href="#main" id="skip"></a>
 <header class="top">
-  <div class="top-row">
-    <a class="brand" href="#home"><img src="/static/icon.svg" alt="" width="28" height="28">ChronosML</a>
-    <nav id="nav"></nav>
-    <div class="tools">
-      <button type="button" id="language"></button>
-      <button type="button" id="theme"></button>
-    </div>
+  <button type="button" id="menu" aria-expanded="false" aria-controls="nav"></button>
+  <a class="brand" href="#overview"><img src="static/icon.svg" alt="" width="28" height="28">ChronosML</a>
+  <div class="tools">
+    <a id="tour" href="#home"></a>
+    <button type="button" id="language"></button>
+    <button type="button" id="theme"></button>
   </div>
 </header>
-<div id="notice" role="status"></div>
-<main id="main" tabindex="-1"></main>
+<div class="shell">
+  <nav id="nav"></nav>
+  <div id="veil"></div>
+  <div class="content">
+    <div id="notice" role="status"></div>
+    <main id="main" tabindex="-1"></main>
+    <footer id="footer"></footer>
+  </div>
+</div>
 <dialog id="detail" aria-labelledby="detail-title"></dialog>
-<footer id="footer"></footer>
 <noscript>ChronosML a besoin de JavaScript. ChronosML needs JavaScript.</noscript>
-<script type="module" src="/static/app.js"></script>
+<script type="module" src="static/app.js"></script>
 </body>
 </html>

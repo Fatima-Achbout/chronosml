@@ -16,7 +16,7 @@ _PREDICT = 'chronosml_http_request_duration_seconds_bucket{path="/predict",%s}' 
 SERIES = {
     "rate": "sum(rate(chronosml_events_consumed_total{%s}[1m]))" % _APP,
     "forecast": 'max(chronosml_forecast_requests_per_second{horizon="5m"})',
-    "latency_p99": "histogram_quantile(0.99, sum by (le) (rate(%s[1m])))" % _PREDICT,
+    "scoring_p99": "histogram_quantile(0.99, sum by (le) (rate(chronosml_inference_duration_seconds_bucket{%s}[1m])))" % _APP,
     "lag": "max(chronosml_consumer_lag{%s})" % _APP,
     "replicas": 'count(up{service="inference-api",%s} == 1)' % _APP,
 }

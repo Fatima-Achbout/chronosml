@@ -151,36 +151,46 @@ export function timeline(host, { live, series, now, seconds, step, threshold, la
   });
 }
 
-/** One measurement over the period, with an optional limit line. */
-export function lineChart(host, { points, now, seconds, step, limit, format, label }) {
-  if (!points.length) {
+/**
+ * One or several measurements on the same axis, with an optional limit line. `lines` is a list of [points, style, name].
+ * The clock is the default axis; `axis` = { from, to, ticks, text } replaces it. Returns seek(x), which veils what comes after x.
+ */
+export function lineChart(host, { points, lines = [[points, "", ""]], now, seconds, step, limit, format, label, axis }) {
+  if (!lines.some(([p]) => p.length)) {
     const empty = document.createElement("p");
     empty.className = "empty";
     empty.textContent = t("none");
-    return host.replaceChildren(empty);
+    host.replaceChildren(empty);
+    return () => {};
   }
   const width = Math.max(260, host.clientWidth), left = 58, right = width - 10, top = 12, bottom = 148;
-  const from = now - seconds;
-  const ticks = niceTicks(Math.max(...points.map((p) => p[1]), limit ?? 0) || 1, 3);
-  const x = (v) => left + ((v - from) / seconds) * (right - left);
+  const from = axis?.from ?? now - seconds, to = axis?.to ?? now, span = to - from;
+  const inside = lines.map(([p, style, name]) => [p.filter((q) => q[0] >= from && q[0] <= to), style, name]);
+  const ticks = niceTicks(Math.max(...inside.flatMap(([p]) => p.map((q) => q[1])), limit ?? 0) || 1, 3);
+  const x = (v) => left + ((v - from) / span) * (right - left);
   const y = (v) => bottom - (v / ticks.at(-1)) * (bottom - top);
   const root = svg("svg", { viewBox: `0 0 ${width} 174`, height: 174, role: "img", "aria-label": label });
   for (const v of ticks) {
     root.append(svg("line", { class: "grid", x1: left, x2: right, y1: y(v), y2: y(v) }),
       svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, format(v)));
   }
-  for (const v of timeTicks(from, now, right - left)) {
-    const text = seconds > 90000 ? day(v * 1000).split(/[ ,] ?\d\d:/)[0] : clock(v * 1000, false);
-    if (x(v) > left + 14 && x(v) < right - 14) root.append(svg("text", { x: x(v), y: bottom + 20, "text-anchor": "middle" }, text));
+  const times = axis?.text ?? ((v) => (span > 90000 ? day(v * 1000).split(/[ ,] ?\d\d:/)[0] : clock(v * 1000, false)));
+  for (const v of axis?.ticks ?? timeTicks(from, to, right - left)) {
+    if (axis?.ticks || (x(v) > left + 14 && x(v) < right - 14)) root.append(svg("text", { x: x(v), y: bottom + 20, "text-anchor": x(v) > right - 14 ? "end" : "middle" }, times(v)));
   }
+  if (now !== undefined && to > now) root.append(svg("line", { class: "nowline", x1: x(now), x2: x(now), y1: top, y2: bottom }));
   if (limit !== undefined) {
     root.append(svg("line", { class: "limit", x1: left, x2: right, y1: y(limit), y2: y(limit) }),
       svg("text", { x: right, y: y(limit) - 6, "text-anchor": "end" }, t("goal", { value: format(limit) })));
   }
-  addSeries(root, points, step, x, y, "");
+  for (const [p, style] of inside) addSeries(root, p, step, x, y, style);
+  const veil = svg("rect", { class: "veil", x: right + 3, y: top - 6, width: 0, height: bottom - top + 5 });
+  root.append(veil);
   host.replaceChildren(root);
   addHover(host, root, { left, right, top, bottom }, (px) => {
-    const p = nearest(points, from + ((px - left) / (right - left)) * seconds, step * 2);
-    return p && [[format(p[1]), ""], [seconds > 86400 ? day(p[0] * 1000) : clock(p[0] * 1000), ""]];
+    const at = from + ((px - left) / (right - left)) * span;
+    const found = inside.map(([p, , name]) => [nearest(p, at, step * 2), name]).filter(([p]) => p);
+    return found.length ? [...found.map(([p, name]) => [format(p[1]), name]), [axis?.text ? axis.text(at) : span > 86400 ? day(at * 1000) : clock(at * 1000), ""]] : null;
   });
+  return (v) => { veil.setAttribute("x", x(v)); veil.setAttribute("width", Math.max(0, right + 3 - x(v))); };
 }

@@ -3,7 +3,7 @@
 // in the browser, by the recorded model.
 const WINDOW = 3600, SECONDS = { "5m": 300, "15m": 900, "1h": 3600, "24h": 86400, "7d": 604800 }, PAGE = 50, CALM = 1200, THRESHOLD = 0.5, REVIEW = 0.1;
 const nativeFetch = window.fetch.bind(window), opened = Date.now() / 1000;
-const ready = nativeFetch("/static/record.json").then((r) => r.json());
+const ready = nativeFetch("static/record.json").then((r) => r.json());
 /** A visit starts in a calm part of the recording (CALM seconds after the first full hour).
  * Time inside the recording, and what to add to it to get the time of the visitor. */
 function clock(record) {
