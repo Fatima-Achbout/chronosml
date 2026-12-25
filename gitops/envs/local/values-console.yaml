@@ -12,7 +12,7 @@ port: 8080
 
 image:
   repository: ghcr.io/fatima-achbout/chronosml-console
-  tag: '219faf9'
+  tag: 'c69faf8'
 
 env:
   POSTGRES_HOST: postgres.chronosml-data.svc.cluster.local
