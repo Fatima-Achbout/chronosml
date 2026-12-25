@@ -28,6 +28,10 @@ External tools (terraform, helm, kubeconform, actionlint, k6, promtool, Victoria
 run in pinned Docker images defined in `tests/_lib/tools.py`. Tests marked `live` start
 containers, and all tools need Docker, so Docker must be running.
 
+kubeconform runs without network, with the Kubernetes schemas kept in `tests/_lib/schemas/`. When a
+manifest uses a new kind, add it to `tests/_lib/update_schemas.py`, run
+`python -m tests._lib.update_schemas` and commit the result.
+
 ## Long-running live tests
 
 Live tests start Docker containers (Compose stacks, pinned tool images, local images built from the Dockerfiles of `application/`, `models/`, `mlops/` and `security/`). They are grouped by marker (`live`) and by folder:

@@ -2,13 +2,12 @@
 
 Real runs need a cluster with Chaos Mesh and are manual (docs/runbooks/chaos.md).
 """
-import json
 import re
 
 import pytest
 import yaml
 
-from tests._lib import helm, k8s, tools
+from tests._lib import helm, k8s, tools, update_schemas
 from tests._lib.paths import REPO_ROOT
 from tests._lib.yamlutil import load_all
 
@@ -21,10 +20,6 @@ NS = "chronosml-test"
 INJECT = "chaos-mesh.org/inject"
 MAX_SECONDS = 600
 ALLOWED_KINDS = {"NetworkChaos", "PodChaos"}
-# Pinned to the chaos-mesh chart version in infrastructure/terraform/addons.tf.
-CHAOS_MESH_VERSION = "2.7.0"
-CHAOS_MESH_CRDS = ("https://raw.githubusercontent.com/chaos-mesh/chaos-mesh/"
-                   f"v{CHAOS_MESH_VERSION}/manifests/crd.yaml")
 UNITS = {"ns": 1e-9, "us": 1e-6, "\u00b5s": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0}
 
 
@@ -56,63 +51,22 @@ def test_go_duration_parser():
         go_seconds("5 minutes")
 
 
-def _strict(node):
-    """Close every object that lists properties, as openapi2jsonschema does for the CRDs-catalog."""
-    if isinstance(node, dict):
-        if ("properties" in node and "additionalProperties" not in node
-                and not node.get("x-kubernetes-preserve-unknown-fields")):
-            node["additionalProperties"] = False
-        for value in node.values():
-            _strict(value)
-    elif isinstance(node, list):
-        for item in node:
-            _strict(item)
-    return node
-
-
-def _chaos_mesh_schemas(target):
-    """Write kubeconform JSON schemas for the Chaos Mesh CRDs of the pinned chart version.
-
-    The datreeio CRDs-catalog (k8s.CRD_SCHEMA_LOCATION) has no chaos-mesh.org entry, so the
-    schemas come from the CRDs of the same release Terraform installs (addons.tf, 2.7.0).
-    """
-    crds = [d for d in yaml.safe_load_all(k8s.download(CHAOS_MESH_CRDS).decode("utf-8")) if d]
-    written = set()
-    for crd in crds:
-        if crd.get("kind") != "CustomResourceDefinition":
-            continue
-        kind = crd["spec"]["names"]["kind"]
-        for version in crd["spec"]["versions"]:
-            schema = _strict(version["schema"]["openAPIV3Schema"])
-            name = f"{kind.lower()}_{version['name']}.json"
-            (target / name).write_text(json.dumps(schema), encoding="utf-8")
-            written.add(kind)
-    assert ALLOWED_KINDS <= written, written
-    return target
-
-
-def test_chaos_manifests_pass_kubeconform_with_crds(tmp_path):
+def test_chaos_manifests_pass_kubeconform_with_crds():
     tools.require_docker()
-    # Same flags as k8s.kubeconform(..., crds=True) plus the Chaos Mesh schema directory.
-    schemas = _chaos_mesh_schemas(tmp_path)
-    args = ["-strict", "-summary", "-kubernetes-version", k8s.KUBERNETES_VERSION,
-            "-schema-location", "default", "-schema-location", k8s.CRD_SCHEMA_LOCATION,
-            "-schema-location", "/schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"]
-    targets = ["/repo/" + f.relative_to(REPO_ROOT).as_posix() for f in sorted(CHAOS_DIR.glob("*.yaml"))]
-    res = k8s.run_kubeconform(args + targets, mounts=[(schemas, "/schemas", "ro")])
+    res = k8s.kubeconform(sorted(CHAOS_DIR.glob("*.yaml")), crds=True)
     assert res.returncode == 0, res.stdout + res.stderr
     assert "Valid: 2" in res.stdout and "Invalid: 0" in res.stdout and "Errors: 0" in res.stdout, res.stdout
     assert "Skipped: 0" in res.stdout, res.stdout
     bad = yaml.safe_load((CHAOS_DIR / "pod-kill.yaml").read_text(encoding="utf-8"))
     bad["spec"]["unknownField"] = 1
-    res = k8s.run_kubeconform(args + ["-"], stdin=yaml.safe_dump(bad), mounts=[(schemas, "/schemas", "ro")])
-    assert res.returncode != 0, "schemas must reject unknown fields"
+    res = k8s.kubeconform(yaml.safe_dump(bad), crds=True)
+    assert res.returncode != 0 and "Invalid: 1" in res.stdout, "schemas must reject unknown fields"
 
 
 def test_crd_version_matches_terraform():
     text = (REPO_ROOT / "infrastructure" / "terraform" / "addons.tf").read_text(encoding="utf-8")
     body = re.search(r'resource "helm_release" "chaos_mesh" \{(.*?)\n\}', text, re.S).group(1)
-    assert re.search(r'^\s*version\s*=\s*"%s"' % re.escape(CHAOS_MESH_VERSION), body, re.M)
+    assert re.search(r'^\s*version\s*=\s*"%s"' % re.escape(update_schemas.CHAOS_MESH_VERSION), body, re.M)
 
 
 def test_kinds_limited():
