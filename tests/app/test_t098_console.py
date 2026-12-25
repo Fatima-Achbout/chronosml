@@ -24,7 +24,7 @@ from tests._lib.tools import require_docker, run
 
 CONSOLE = REPO_ROOT / "application" / "console"
 STATIC = CONSOLE / "chronos_console" / "static"
-MODULES = [STATIC / (name + ".js") for name in ("app", "charts", "core", "demos", "fraud", "home", "infrastructure", "learning", "overview", "scene", "tools")]
+MODULES = [STATIC / (name + ".js") for name in ("app", "charts", "core", "demos", "fraud", "infrastructure", "learning", "overview", "scene", "tools")]
 RULES = REPO_ROOT / "observability" / "alerts" / "chronosml-rules.yml"
 
 sys.path.insert(0, str(CONSOLE))
@@ -204,7 +204,33 @@ def test_version_results():
     assert old["precision"] is None and old["recall"] is None
 
 
+def test_statistics_put_every_decision_in_one_bucket_and_one_bin():
+    first = datetime(2026, 12, 24, 13, 5, tzinfo=timezone.utc)
+    now, slot = first.timestamp() + 600, int(first.timestamp()) // 15
+    db = FakeDatabase([(first,)], [(slot, "1", 1, "legit", 0, False, 900, 90.0), (slot, "1", 20, "fraud", 1, True, 6, 6.0),
+                                   (slot + 2, "2", 5, "legit", 1, True, 2, 2.0), (slot + 2, "2", 1, "legit", 1, False, 1, 1.0),
+                                   (slot + 40, "2", 12, "fraud", 0, True, 3, 0.0), (slot + 40, "2", 1, "legit", None, False, 88, None)])
+    stats = store.DecisionStore(load_config(ENV), connect=db).stats("24h", now)
+    assert stats["totals"] == {"total": 1000, "flagged": 9, "labelled": 912, "caught": 6, "false_alarms": 3, "missed": 3, "review": 2, "review_frauds": 2}
+    assert stats["step"] == 15 and stats["from"] == slot * 15 and {len(v) for v in stats["buckets"].values()} == {41}
+    assert stats["buckets"]["missed"][2] == 3 and stats["versions"]["1"][0] == 906 and sum(stats["versions"]["2"]) == 94
+    assert stats["scores"]["fraud"][19] == 6 and stats["scores"]["fraud"][4] == 2 and stats["scores"]["unknown"][0] == 88
+    assert stats["delay"] == pytest.approx(0.099)
+    empty = store.DecisionStore(load_config(ENV), connect=FakeDatabase([(None,)])).stats("7d", now)
+    assert empty["totals"]["total"] == 0 and empty["delay"] is None and len(empty["buckets"]["total"]) <= store.MAX_BUCKETS
+
+
 # ---------------------------------------------------------------- monitoring
+def test_history_has_sixty_cells_and_leaves_the_chaos_namespace_out():
+    client = vm_client({"up{": [{"metric": {"service": "producer"}, "values": [[1000, "1"], [1060, "0.5"]]}],
+                        "ALERTS{": [{"metric": {"alertname": "ConsumerLagHigh"}, "values": [[1060, "1"]]}]})
+    history = monitoring.Monitoring("http://vm", client).history("1h", now=7230.0)
+    assert (history["now"], history["seconds"], history["step"]) == (7200, 3600, 60)
+    assert history["services"] == {"producer": [[1000.0, 1.0], [1060.0, 0.5]]} and history["alerts"] == {"ConsumerLagHigh": [[1060.0, 1.0]]}
+    assert history["drift"] == [] and 'namespace!="chronosml-test"' in client.seen[0]["query"]
+    assert (int(client.seen[0]["end"]) - int(client.seen[0]["start"])) / 60 + 1 == monitoring.HISTORY_CELLS
+
+
 def test_old_or_invalid_forecast_is_not_shown():
     for age, forecast, expected in ((10, 80, 80.0), (121, 80, None), (10, -1, None), (10, "NaN", None)):
         client = vm_client({"timestamp": value(age), "chronosml_forecast_requests_per_second": value(forecast)})
@@ -286,7 +312,8 @@ def test_answers_are_shared_for_a_few_seconds():
 def test_errors_are_clear_and_hide_details():
     down = make(FakeDatabase(error=OSError("secret detail")), vm_client(status=500))
     for path, code in (("/api/live", "database_unavailable"), ("/api/decisions", "database_unavailable"),
-                       ("/api/model", "database_unavailable"), ("/api/series", "metrics_unavailable")):
+                       ("/api/model", "database_unavailable"), ("/api/stats", "database_unavailable"),
+                       ("/api/series", "metrics_unavailable"), ("/api/history", "metrics_unavailable")):
         response = down.get(path)
         assert response.status_code == 503 and response.json()["error"]["code"] == code, path
         assert "secret" not in response.text
@@ -359,9 +386,8 @@ def test_every_text_used_exists_and_every_text_is_used():
     texts, code = _texts()["fr"], "".join(p.read_text(encoding="utf-8") for p in MODULES)
     used = set(re.findall(r'\bt\("(\w+)"\s*[,)]', code))
     assert used <= set(texts), used - set(texts)
-    prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "shot_", "res_", "open_", "live_title", "live_alerts", "plat_bad",
-                "al_title", "sc_title", "lv_", "ss_", "st_", "cell_", "ov_", "dim_", "chain", "drift_", "spike_", "poisoning_",
-                "grafana_", "mlflow_", "prefect_", "argocd_")
+    prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "shot_", "res_", "short_", "open_", "plat_bad", "al_title", "map_copies",
+                "lv_", "ss_", "st_", "cell_", "chk_", "drift_step", "spike_with")
     unused = {k for k in texts if not re.search(r'"%s"' % k, code) and not k.startswith(prefixes)}
     assert not unused, unused
 
@@ -387,7 +413,7 @@ def test_menu_names_every_page_once():
         assert re.search(r'(?:^|[{ ,])"?%s"?: (?:\{|tool\()' % re.escape(page), source, re.M), page
         assert "nav_" + page.replace("-", "_") in texts["fr"], page
     code = "".join(p.read_text(encoding="utf-8") for p in MODULES if p.name != "scene.js")  # its "#..." are colours
-    assert set(re.findall(r'"#([a-z-]+)(?:\?[^"]*)?"', code)) - {"main"} <= set(pages) | {"home", "demo-"}
+    assert set(re.findall(r'"#([a-z-]+)(?:\?[^"]*)?"', code)) - {"main"} <= set(pages)
 
 
 def test_severity_of_each_alert_is_the_one_of_the_rule():
@@ -409,15 +435,6 @@ def test_examples_are_complete_transactions():
         assert list(sample["features"]) == ["Time"] + ["V%d" % i for i in range(1, 29)] and sample["amount"] >= 0
 
 
-def test_measures_of_the_home_page_come_from_the_evidence():
-    shown = json.loads((STATIC / "measures.json").read_text(encoding="utf-8"))
-    run = REPO_ROOT / "docs" / "evidence" / "runs" / "SC3-20261224-08" / "csv"
-    for key, name in (("rate", "consumed-rate"), ("forecast", "forecast"), ("pods", "ready-pods")):
-        with open(run / (name + ".csv"), encoding="utf-8", newline="") as handle:
-            assert shown[key] == [round(float(r["value"]), 1) for r in csv.DictReader(handle)], key
-    assert all(0 <= s <= 1 for s in shown["scores"])
-
-
 def test_figures_of_the_models_come_from_the_evidence():
     shown, runs = json.loads((STATIC / "proofs.json").read_text(encoding="utf-8")), REPO_ROOT / "docs" / "evidence" / "runs"
     check = (runs / "SC1-20261224-02" / "logs" / "check-result.txt").read_text(encoding="utf-8")
@@ -432,6 +449,10 @@ def test_figures_of_the_models_come_from_the_evidence():
     assert (shown["drift"]["changed"], shown["drift"]["tested"]) == (len(drift["drifted_columns"]), len(drift["columns_tested"]))
     assert shown["drift"]["limit"] == drift["thresholds"]["drift"]["dataset_share"]
     assert dict(shown["drift"]["columns"]) == {name: c["drift_detected"] for name, c in drift["column_results"].items()}
+    assert shown["drift"]["p_limit"] == drift["thresholds"]["drift"]["p_value_threshold"]
+    assert shown["drift"]["p_values"] == {name: pytest.approx(c["drift_score"], rel=0.01) for name, c in drift["column_results"].items()}
+    assert shown["checks"] == [[c["name"], round(c["value"], 4), round(c["threshold"], 4)] for c in evaluation["checks"]]
+    assert all(c["passed"] for c in evaluation["checks"])
     load = (logs / "second-release-k6.log").read_text(encoding="utf-8")
     release = shown["release"]
     assert "http_reqs: %d " % release["requests"] in load and "p99=%s" % release["p99_ms"] in load
@@ -471,6 +492,13 @@ def test_deployment_waves_come_from_argo_cd():
     found = {p.stem: int(yaml.safe_load(p.read_text(encoding="utf-8"))["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"])
              for p in (REPO_ROOT / "gitops" / "argocd" / "apps").glob("*.yaml")}
     assert dict(json.loads((STATIC / "proofs.json").read_text(encoding="utf-8"))["apps"]) == found
+
+
+def test_online_demo_answers_every_call_of_the_interface():
+    source = (CONSOLE / "demo" / "demo.js").read_text(encoding="utf-8")
+    answered = set(re.search(r"const ROUTES = \{(.*?)\}", source).group(1).replace(" ", "").split(",")) | {"score", "decisions.csv"}
+    routes = {r.path[5:] for r in make().app.routes if r.path.startswith("/api/")}
+    assert answered == routes
 
 
 def test_online_demo_is_complete_and_has_no_secret(tmp_path):

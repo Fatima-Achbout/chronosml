@@ -1,8 +1,8 @@
 // Demonstration Center: three recorded tests, replayed from the measurements kept in docs/evidence/runs.
 import { t, number, percent, duration } from "./i18n.js";
 import { lineChart } from "./charts.js";
-import { h, svgIcon, heading, facts, show, proofs, evidence, command, marks, track, bars, table } from "./core.js";
-import { comparison, variables } from "./learning.js";
+import { h, svgIcon, state, heading, show, proofs, evidence, legend, track, bars, panel, board, kpis } from "./core.js";
+import { comparison, variables, driftGauge } from "./learning.js";
 
 const view = { data: null, stop: null };
 export async function loadDemos() { view.data = await proofs(); }
@@ -12,10 +12,10 @@ export function leaveDemos() { view.stop?.(); view.stop = null; }
 /** Buttons and a slider that move `draw(share)` from 0 to 1 in `seconds`. `text(share)` says where the test is. */
 function player(seconds, text, draw) {
   leaveDemos();
-  let share = 0, frame = 0, last = 0;
+  let share = 1, frame = 0, last = 0;
   const main = h("button", { class: "button main", type: "button", "data-key": "play", onclick: () => (frame ? pause() : play()) });
   const again = h("button", { class: "button", type: "button", "data-key": "again", onclick: () => { share = 0; play(); } }, t("restart"));
-  const slider = h("input", { type: "range", min: 0, max: 1000, step: 1, value: 0, "aria-label": t("position"), oninput: () => { share = slider.value / 1000; pause(); } });
+  const slider = h("input", { type: "range", min: 0, max: 1000, step: 1, value: 1000, "aria-label": t("position"), oninput: () => { share = slider.value / 1000; pause(); } });
   const where = h("output", {});
   function update() {
     slider.value = Math.round(share * 1000);
@@ -50,14 +50,10 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 /** Share of the phase [from, to] already played. */
 const phase = (share, from, to) => clamp((share - from) / (to - from));
 
-/** The frame shared by the three demonstrations. */
-function stage({ name, control, scene, results, limits, run, runs }) {
-  show(heading(t(name + "_title"), t(name + "_lead")),
-    h("div", { class: "panel theatre" }, h("p", { class: "note" }, t("replay_note")), control.node, scene),
-    h("div", { class: "split" },
-      h("section", {}, h("h2", {}, t("result_title")), results),
-      h("section", {}, h("h2", {}, t("limits")), h("p", { class: "text" }, t(limits)))),
-    h("section", {}, h("h2", {}, t("again_title")), h("p", { class: "text" }, t("again_text"), " ", runs.flatMap((r, k) => [k ? ", " : "", evidence(r)]), "."), command(run)));
+/** The frame shared by the three demonstrations: the replay, then its figures. */
+function stage({ name, control, scene, figures, results, runs }) {
+  show(heading(t("nav_demo_" + name), state("off", t("replay_note")), ...runs.map(evidence)),
+    h("div", { class: "panel theatre" }, control.node, scene), kpis(figures), results && board(results));
 }
 
 // ------------------------------------------------------------- poisoning
@@ -84,16 +80,15 @@ export function drawPoisoning() {
     const over = share >= 0.8;
     paint(Math.floor(phase(share, 0.2, 0.8) * squares));
     steps.set(poison.steps.map((s, k) => (k === 0 ? (share >= 0.2 ? "good" : share ? "run" : "wait") : k === 1 ? (over ? "bad" : share >= 0.2 ? "run" : "wait") : over ? "skip" : "wait")));
-    if (told !== over) { told = over; verdict.replaceChildren(...(over ? [h("strong", {}, t("poisoning_verdict")), h("p", {}, t("poisoning_verdict_text"))] : [])); }
+    if (told !== over) { told = over; verdict.replaceChildren(...(over ? [state("bad", t("poisoning_verdict"))] : [])); }
   };
   const control = player(9, (share) => t("elapsed", { time: number(share < 0.2 ? phase(share, 0, 0.2) * prepared : prepared + phase(share, 0.2, 0.8) * (checked - prepared), 1) }), draw);
-  const LONGEST = 20, over = (value, limit) => track(value / limit / LONGEST, "over", 1 / LONGEST), against = (value, limit) => t("with_limit", { value: percent(value), limit: percent(limit) });
-  stage({ name: "poisoning", control, limits: "poisoning_limits", run: ".\\security\\scenarios\\scenario1.ps1 -Mode stack", runs: ["SC1-20261224-02"],
-    scene: h("div", { class: "scene" }, steps.node, h("div", {}, h("h3", {}, t("poisoning_scene")), canvas, counter,
-      marks([["old", t("poisoning_sound")], ["over", t("poisoning_suspect")]]), h("p", { class: "note" }, t("poisoning_scene_note")), verdict)),
-    results: [bars([[t("poisoning_all"), against(poison.share, poison.limit), over(poison.share, poison.limit)],
-      [t("poisoning_fraud"), against(poison.fraud_share, poison.fraud_limit), over(poison.fraud_share, poison.fraud_limit)]]),
-      marks([["limit", t("poisoning_key")]]), h("p", { class: "text" }, t("poisoning_result", { issues: number(poison.issues), rows: number(poison.rows) }))] });
+  const LONGEST = 20, over = (value, limit) => track(value / limit / LONGEST, "is-fraud", 1 / LONGEST), against = (value, limit) => t("with_limit", { value: percent(value), limit: percent(limit) });
+  stage({ name: "poisoning", control, runs: ["SC1-20261224-02"],
+    scene: h("div", { class: "scene" }, steps.node, h("div", {}, h("h3", {}, t("poisoning_scene")), canvas, counter, legend([["is-legit", t("poisoning_sound")], ["is-fraud", t("poisoning_suspect")]]), verdict)),
+    figures: [[t("k_checked"), number(poison.rows)], [t("poisoning_suspect"), number(poison.issues)], [t("k_blocked"), number(poison.steps.filter((s) => s[1] === "skipped").length)], [t("k_created"), "0"], [t("f_version"), "1", { help: t("in_service") }]],
+    results: panel(12, t("ch_limits"), [bars([[t("poisoning_all"), against(poison.share, poison.limit), over(poison.share, poison.limit)],
+      [t("poisoning_fraud"), against(poison.fraud_share, poison.fraud_limit), over(poison.fraud_share, poison.fraud_limit)]]), legend([["limit", t("limit")]])]) });
   control.update();
 }
 
@@ -101,9 +96,9 @@ export function drawPoisoning() {
 export function drawDriftDemo() {
   const { drift, models, release } = view.data;
   const phases = rail(["drift_step1", "drift_step2", "drift_step3", "drift_step4"].map((k) => t(k)));
-  const cells = h("div", {}), training = rail(drift.steps.map(([name]) => t("st_" + name))), copies = h("div", { class: "copies" }), shareText = h("p", { class: "counter" });
-  const parts = [[h("h3", {}, t("drift_part1")), cells], [h("h3", {}, t("drift_part2")), training.node],
-    [h("h3", {}, t("drift_part3")), comparison({ models })], [h("h3", {}, t("drift_part4")), copies, shareText, marks([["old", t("v1")], ["", t("v2")]])]]
+  const cells = h("div", {}), dial = h("div", {}), training = rail(drift.steps.map(([name]) => t("st_" + name))), copies = h("div", { class: "copies" }), shareText = h("p", { class: "counter" });
+  const parts = [[h("h3", {}, t("drift_part1")), h("div", { class: "drift-row" }, dial, cells)], [h("h3", {}, t("drift_part2")), training.node],
+    [h("h3", {}, t("drift_part3")), comparison(models)], [h("h3", {}, t("drift_part4")), copies, shareText, legend([["is-legit", t("v1")], ["is-review", t("v2")]])]]
     .map((content) => h("div", { class: "part" }, content.flat()));
   training.node.classList.add("small");
   const LIMITS = [0, 0.26, 0.6, 0.74, 1], total = drift.steps.at(-1)[1];
@@ -113,7 +108,7 @@ export function drawDriftDemo() {
     phases.set([0, 1, 2, 3].map((k) => (share === 0 ? "wait" : k < current ? "good" : k === current ? "run" : "wait")));
     parts.forEach((part, k) => part.classList.toggle("later", share === 0 || k > current));
     const count = Math.floor(phase(share, 0, LIMITS[1] - 0.02) * drift.tested);
-    if (count !== tested) { tested = count; cells.replaceChildren(variables(drift.columns, count)); }
+    if (count !== tested) { tested = count; cells.replaceChildren(variables(drift.columns, count)); dial.replaceChildren(driftGauge(drift.columns.slice(0, count).filter(([, changed]) => changed).length / drift.tested, drift.limit)); }
     const at = phase(share, LIMITS[1], LIMITS[2]) * total;
     training.set(drift.steps.map(([, end], k) => (at >= end ? "good" : at > 0 && at >= (drift.steps[k - 1]?.[1] ?? 0) ? "run" : "wait")));
     const advance = phase(share, LIMITS[3], 0.98), part = advance === 0 ? 0 : release.steps[Math.min(2, Math.floor(advance * 3))];
@@ -124,11 +119,9 @@ export function drawDriftDemo() {
     }
   };
   const control = player(16, (share) => t(share === 0 ? "ready_to_run" : share === 1 ? "finished" : "drift_step" + (LIMITS.findLastIndex((limit) => share >= limit) + 1)), draw);
-  stage({ name: "drift", control, limits: "drift_limits", run: ".\\mlops\\demo\\scenario2.ps1 -Mode stack", runs: ["SC2-20261224-03"],
-    scene: h("div", { class: "scene" }, phases.node, h("div", { class: "parts" }, parts)),
-    results: facts([[t("q_share"), t("with_limit", { value: percent(drift.changed / drift.tested), limit: percent(drift.limit) })], [t("drift_time"), duration(total)],
-      [t("m_recall"), models.recall.map(percent).join(" → ")], [t("m_precision"), models.precision.map(percent).join(" → ")],
-      [t("drift_requests"), number(release.requests)], [t("lost"), number(release.failed)], [t("p99"), t("ms", { n: number(release.p99_ms, 2) })]]) });
+  stage({ name: "drift", control, runs: ["SC2-20261224-03"], scene: h("div", { class: "scene" }, phases.node, h("div", { class: "parts" }, parts)),
+    figures: [[t("q_share"), percent(drift.changed / drift.tested), { help: t("limit") + " " + percent(drift.limit) }], [t("drift_time"), duration(total)], [t("m_recall"), percent(models.recall[1]), { help: t("before", { value: percent(models.recall[0]) }) }],
+      [t("drift_requests"), number(release.requests)], [t("lost"), number(release.failed)], [t("p99"), t("ms", { n: number(release.p99_ms, 2) })]] });
   control.update();
 }
 
@@ -148,21 +141,18 @@ export function drawSpike() {
     for (const { name, boxes, waiting, copies } of rows) {
       boxes.forEach((box, n) => { box.className = n < spike[name].replicas[k] ? "new" : ""; });
       waiting.textContent = number(spike[name].lag[k]);
-      copies.textContent = t("sc_of", { n: number(spike[name].replicas[k]) });
+      copies.textContent = t("ratio", { a: number(spike[name].replicas[k]), b: 4 });
     }
     seek.forEach((move) => move(share === 0 ? 0 : at));
   };
   const control = player(15, (share) => t("spike_clock", { time: minutes(share * length) }), draw);
   const line = (name) => (name === "with" ? "" : "without");
-  const both = (label, value) => h("tr", {}, h("td", {}, label), h("td", { class: "num" }, value(spike.with)), h("td", { class: "num" }, value(spike.without)));
-  stage({ name: "spike", control, limits: "spike_limits", run: "python infrastructure/scripts/capture_scaling_evidence.py --vm-url http://127.0.0.1:8428 --start <start> --end <end> --step 15s --test-id <test-id> --out-dir reports/<test-id>",
-    runs: ["SC3-20261224-08", "SC3-20261224-06"],
+  const pair = (name, value) => [t(name), value(spike.with), { help: t("instead_of", { value: value(spike.without) }) }];
+  stage({ name: "spike", control, runs: ["SC3-20261224-08", "SC3-20261224-06"],
     scene: h("div", {}, h("div", { class: "lanes" }, rows.map((r) => r.node)), h("div", { class: "multiples" },
-      h("div", {}, h("h3", {}, t("spike_lag")), h("p", {}, t("spike_lag_note")), lagChart, marks([["", t("spike_with")], ["over", t("spike_without")]])),
-      h("div", {}, h("h3", {}, t("spike_rate")), h("p", {}, t("spike_rate_note")), rateChart, marks([["", t("rate")], ["dash", t("forecast")]])))),
-    results: table([[t("measure")], [t("spike_with"), "num"], [t("spike_without"), "num"]], [
-      both(t("spike_first"), (r) => t("sec", { n: number(r.first) })), both(t("spike_max"), (r) => number(r.max_lag)),
-      both(t("p99"), (r) => t("ms", { n: number(r.p99_ms, 2) })), both(t("drift_requests"), (r) => number(r.requests)), both(t("lost"), (r) => number(r.failed))]) });
+      h("div", {}, h("h3", {}, t("spike_lag")), lagChart, legend([["is-blue", t("spike_with")], ["is-fraud", t("spike_without")]])),
+      h("div", {}, h("h3", {}, t("spike_rate")), rateChart, legend([["is-blue", t("rate")], ["dash", t("forecast")]])))),
+    figures: [pair("spike_max", (r) => number(r.max_lag)), pair("spike_first", (r) => t("sec", { n: number(r.first) })), pair("p99", (r) => t("ms", { n: number(r.p99_ms, 2) })), [t("drift_requests"), number(spike.with.requests)], [t("lost"), number(spike.with.failed)]] });
   const axis = { from: 0, to: length, ticks: [0, 120, 240, 360, 480, 600], text: minutes }, options = { step, axis, format: (v) => number(v) };
   seek = [lineChart(lagChart, { ...options, label: t("spike_lag"), lines: ["without", "with"].map((n) => [timed(spike[n].lag), line(n), t("spike_" + n).toLowerCase()]) }),
     lineChart(rateChart, { ...options, label: t("spike_rate"), lines: [[timed(spike.with.rate), "", t("rate").toLowerCase()], [timed(spike.with.forecast), "forecast", t("forecast").toLowerCase()]] })];

@@ -25,6 +25,10 @@ _HEX = re.compile(r"^[0-9a-f]{1,32}$")
 MAX_FLAGGED = 300
 MAX_SAMPLED = 600
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+SCORE_BINS = 20  # each bin covers 0.05
+STEPS = (5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600)
+MAX_BUCKETS = 48
+COUNTS = ("total", "flagged", "labelled", "caught", "false_alarms", "missed", "review", "review_frauds")
 
 
 class StoreError(Exception):
@@ -182,3 +186,38 @@ class DecisionStore:
                 "recall_with_review": (caught + review_frauds) / (caught + missed) if caught + missed else None,
             })
         return result
+
+    def stats(self, period: str, now: Optional[float] = None) -> Dict[str, Any]:
+        """Counts over time, by model version and by score, for the charts. One scan of the period gives them all."""
+        now = datetime.now(timezone.utc).timestamp() if now is None else now
+        where, params = build_filter(period)
+        first = self._query("SELECT min(created_at) FROM decisions" + where, params)[0][0]
+        # A platform started ten minutes ago gets ten minutes of bars, even on the view of 24 hours.
+        start = now - PERIODS[period] if first is None else max(now - PERIODS[period], min(now, first.timestamp()))
+        step = next((s for s in STEPS if (now - start) / s <= MAX_BUCKETS - 1), STEPS[-1])
+        origin = int(start // step) * step
+        size = int((now - origin) // step) + 1
+        rows = [] if first is None else self._query(
+            "SELECT floor(extract(epoch FROM created_at) / %(step)s)::bigint, model_version,"
+            " least(width_bucket(fraud_score, 0, 1, %(bins)s), %(bins)s), decision, label, fraud_score >= %(review)s,"
+            " count(*), sum(extract(epoch FROM created_at - event_timestamp))::float8"
+            " FROM decisions" + where + " GROUP BY 1, 2, 3, 4, 5, 6",
+            dict(params, step=step, bins=SCORE_BINS, review=REVIEW_SCORE), timeout=8.0)
+        buckets = {name: [0] * size for name in COUNTS}
+        versions: Dict[str, List[int]] = {}
+        scores = {name: [0] * SCORE_BINS for name in ("legit", "fraud", "unknown")}
+        delay = 0.0
+        for slot, version, score_bin, decision, label, high, count, waited in rows:
+            k = min(size - 1, max(0, slot - origin // step))
+            flagged, fraud = decision == "fraud", label == 1
+            found = {"total": True, "flagged": flagged, "labelled": label is not None, "caught": flagged and fraud,
+                     "false_alarms": flagged and label == 0, "missed": not flagged and fraud,
+                     "review": not flagged and high, "review_frauds": not flagged and high and fraud}
+            for name, counted in found.items():
+                buckets[name][k] += count if counted else 0
+            versions.setdefault(version, [0] * size)[k] += count
+            scores["unknown" if label is None else "fraud" if fraud else "legit"][score_bin - 1] += count
+            delay += max(0.0, waited or 0.0)
+        totals = {name: sum(values) for name, values in buckets.items()}
+        return {"now": now, "from": origin, "step": step, "buckets": buckets, "versions": versions, "scores": scores,
+                "totals": totals, "delay": delay / totals["total"] if totals["total"] else None}

@@ -44,6 +44,31 @@ function model(record, query) {
     recall_with_review: (caught + count((i) => !i[4] && i[5] && i[3] >= REVIEW)) / (caught + missed) }],
   quality: { drift_detected: null, drift_share: null, drift_last_run: null, data_quality_alerts: null, performance_alert: null } };
 }
+const STEPS = [5, 10, 15, 30, 60, 120, 300, 600], BINS = 20;
+/** Every fraud and every score of 0.1 or more is in the recording; the low scores are a sample, scaled to the real totals. */
+function stats(record, query) {
+  const { items, buckets: counted, now, shift } = between(record, query.get("period") || "1h"), start = Math.max(now - SECONDS[query.get("period") || "1h"], record.buckets[0][0]);
+  const step = Math.max(15, STEPS.find((s) => (now - start) / s <= 47) || STEPS.at(-1)), origin = Math.floor((start + shift) / step) * step, size = Math.floor((now + shift - origin) / step) + 1;
+  const names = ["total", "flagged", "labelled", "caught", "false_alarms", "missed", "review", "review_frauds"], buckets = Object.fromEntries(names.map((n) => [n, Array(size).fill(0)]));
+  const slot = (at) => Math.min(size - 1, Math.max(0, Math.floor((at + shift - origin) / step))), scores = { legit: Array(BINS).fill(0), fraud: Array(BINS).fill(0), unknown: Array(BINS).fill(0) };
+  for (const [at, count] of counted) { buckets.total[slot(at)] += count; buckets.labelled[slot(at)] += count; }
+  let sampled = 0, delay = 0;
+  for (const [, , , score, fraud, label, sent, made] of items) {
+    const k = slot(made), high = score >= REVIEW;
+    if (label || high) scores[label ? "fraud" : "legit"][Math.min(BINS - 1, Math.floor(score * BINS))] += 1; else sampled += 1;
+    for (const [name, yes] of [["flagged", fraud], ["caught", fraud && label], ["false_alarms", fraud && !label], ["missed", !fraud && label], ["review", !fraud && high], ["review_frauds", !fraud && high && label]]) buckets[name][k] += yes ? 1 : 0;
+    delay += made - sent;
+  }
+  const totals = Object.fromEntries(names.map((n) => [n, sum(buckets[n].map((v) => [v]), 0)])), rest = Math.max(0, totals.total - sum(scores.fraud.map((v, k) => [v + scores.legit[k]]), 0));
+  for (const [, , , score, fraud, label] of items) if (!label && score < REVIEW) scores.legit[Math.floor(score * BINS)] += rest / sampled;
+  scores.legit = scores.legit.map(Math.round);
+  return { now: now + shift, from: origin, step, buckets, versions: { 1: buckets.total }, scores, totals, delay: items.length ? delay / items.length : null };
+}
+function history(record, query) {
+  const { now, shift } = clock(record), seconds = SECONDS[query.get("period") || "1h"], step = seconds / 60, end = Math.floor((now + shift) / step) * step;
+  const cells = Array.from({ length: 60 }, (_, k) => end - (59 - k) * step).filter((at) => at >= record.buckets[0][0] + shift);
+  return { now: end, seconds, step, services: Object.fromEntries(record.services.map((s) => [s.service, cells.map((at) => [at, 1])])), alerts: {}, drift: [] };
+}
 function series(record, query) {
   const { now, shift } = clock(record), seconds = Math.min(WINDOW, SECONDS[query.get("period")] || WINDOW);
   const cut = ([name, points]) => [name, points.filter((p) => p[0] > now - seconds && p[0] <= now + (name === "forecast" ? 300 : 0)).map(([at, v]) => [at + shift, v])];
@@ -72,7 +97,7 @@ function score(record, body) {
     scored_at: new Date().toISOString(), milliseconds: Math.max(0.1, performance.now() - begun) };
 }
 const settings = () => ({ threshold: THRESHOLD, review_score: REVIEW, links: {} });
-const ROUTES = { settings, live, decisions, model, series, status };
+const ROUTES = { settings, live, stats, history, decisions, model, series, status };
 
 window.fetch = async (path, options = {}) => {
   if (!String(path).startsWith("/api/")) return nativeFetch(path, options);

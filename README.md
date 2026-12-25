@@ -23,7 +23,7 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 
 The [console](application/console/README.md) is the entry point of a demonstration. Its menu follows the platform: overview, fraud detection, machine learning, infrastructure, a demonstration center that replays three recorded tests, and the external tools. It is in French and English, and it only reads ([ADR-0021](docs/decisions/0021-web-console.md)).
 
-![Overview of the web console: the five dimensions of the platform](docs/images/console-overview.png)
+![Overview of the web console: frauds flagged, state of the platform and latest decisions](docs/images/console-overview.png)
 
 ![Traffic spike in the Demonstration Center: the same peak with and without the forecast](docs/images/console-demo.png)
 

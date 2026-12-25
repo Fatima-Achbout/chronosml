@@ -4,15 +4,16 @@ The web interface of ChronosML (port 8080, [ADR-0021](../../docs/decisions/0021-
 
 | Section | Pages |
 |---|---|
-| Overview | The five dimensions of the platform (fraud detection, machine learning, model security, predictive infrastructure, continuous deployment) in one 3D picture, each with its state |
-| Fraud Detection | Live Transactions, Test Transaction, Decision History (filters, search, detail, CSV) |
-| Machine Learning | Model Performance, Model Versions, Drift Monitoring |
-| Infrastructure | Service Health (3D map), Predictive Scaling, Alerts (current ones and every rule, with what to do) |
+| Overview | Transactions, frauds flagged and caught, state of each part, frauds over time, latest frauds, a live 3D map of the services, traffic and scores |
+| Fraud Detection | Live Transactions (score of each transaction, measured and forecast rate), Test Transaction (score, profile of the transaction, tests of the visit), Decision History (filters, search, detail, CSV) |
+| Machine Learning | Model Performance (decisions against the truth, threshold simulator, distribution of the scores), Model Versions, Drift Monitoring (strength of the change by variable) |
+| Infrastructure | Service Health (3D map and availability), Predictive Scaling (traffic, forecast, copies, waiting transactions), Alerts (current ones, and the history of every rule) |
 | Demonstration Center | Data Poisoning, Data Drift, Traffic Spike: replays of three recorded runs of `docs/evidence/runs` |
-| External Tools | Grafana, MLflow, Prefect, Argo CD: what each one is for, real screenshots, how to open it |
-| 3D tour | The entrance: the path of a transaction in seven scenes that follow the scroll |
+| External Tools | Grafana, MLflow, Prefect, Argo CD: real screenshots, and how to open each one |
 
-A replay runs nothing on the platform: it plays the measurements kept in the evidence, and says so on the page.
+The page opens on the results. A replay runs nothing on the platform: it plays the measurements kept in the evidence, and says so on the page.
+
+Two routes feed the charts: `/api/stats?period=` counts the decisions by moment, by outcome and by score, and `/api/history?period=` gives the availability of the services, the alerts raised and the drift over the period.
 
 The console only reads. Its PostgreSQL connections are read-only and the page Test Transaction uses `POST /predict`, which stores nothing. It has no login: keep it on 127.0.0.1 or behind `kubectl port-forward`.
 
@@ -39,9 +40,8 @@ kubectl port-forward -n chronosml-app svc/console 8080:8080
 - `chronos_console/store.py`: queries on the decisions.
 - `chronos_console/monitoring.py`: queries on VictoriaMetrics and calls to inference-api.
 - `chronos_console/api.py`: routes, headers and errors.
-- `chronos_console/static/`: the interface, plain JavaScript modules without a build step. `app.js` holds the menu and the router, `core.js` what the pages share, and each section has its module: `overview.js`, `fraud.js`, `learning.js`, `infrastructure.js`, `demos.js`, `tools.js`, `home.js`. `charts.js` draws the charts and every text is in `i18n.js`.
-- `chronos_console/static/scene.js`: the 3D scenes, drawn with [three.js](https://threejs.org) 0.170.0 (`three.js`, MIT). The font is Inter (`inter.woff2`, OFL). Both are served by the console, and their licences are in `licenses/`.
-- `chronos_console/static/measures.json`: scores of real decisions and the measurements of run SC3-20261224-08, shown in the 3D tour.
+- `chronos_console/static/`: the interface, plain JavaScript modules without a build step. `app.js` holds the menu and the router, `core.js` what the pages share, and each section has its module: `overview.js`, `fraud.js`, `learning.js`, `infrastructure.js`, `demos.js`, `tools.js`. `charts.js` draws the charts and every text is in `i18n.js`.
+- `chronos_console/static/scene.js`: the 3D map of the services, drawn with [three.js](https://threejs.org) 0.170.0 (`three.js`, MIT). The font is Inter (`inter.woff2`, OFL). Both are served by the console, and their licences are in `licenses/`.
 - `chronos_console/static/proofs.json` and `shot-*.webp`: measurements of runs SC1-20261224-02, SC2-20261224-03, SC3-20261224-06 and SC3-20261224-08, and screenshots of these runs and of SC2-20261224-01. Tests compare the figures with the evidence.
 - `chronos_console/static/samples.json`: six transactions of the synthetic dataset. The frauds are clear cases, flagged by models trained on either dataset.
 
@@ -59,7 +59,9 @@ The folder `site` can be published on any static host, at the root of a domain o
 
 ## Limits
 
-- The 3D scenes need WebGL 2. Without it the page shows the same text and figures. With "reduce motion" they stay still.
+- The 3D map needs WebGL 2. Without it the page shows the same states in a list. With "reduce motion" it stays still.
+- The threshold simulator counts in steps of 0.05, from the scores already stored. It changes nothing on the platform.
+- VictoriaMetrics does not scrape PostgreSQL and Redpanda, so their availability is shown as "not measured".
 - At a high rate the live chart shows all flagged transactions (300 at most) and an even sample of the others; the legend gives the proportion.
 - Precision and recall need the known truth of a transaction. The demonstration data has it, real traffic would get it later.
 - The 7-day view of a large table can exceed the 8-second limit. The page then asks for a shorter period.

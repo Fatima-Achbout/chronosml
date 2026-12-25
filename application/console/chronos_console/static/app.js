@@ -1,11 +1,10 @@
 // Menu, router and settings of the interface. Each page lives in the module of its section.
 import { t, language, setLanguage } from "./i18n.js";
 import { h, api, ApiError, failure, router, show, announce, main } from "./core.js";
-import { loadHome, drawHome, leaveHome } from "./home.js";
 import { loadOverview, drawOverview, leaveOverview } from "./overview.js";
 import { live, loadLive, drawLive, loadTest, drawTest, decisions, loadDecisions, drawDecisions, readFilters, stopTyping } from "./fraud.js";
 import { loadLearning, drawPerformance, drawVersions, drawDrift } from "./learning.js";
-import { loadInfrastructure, loadAlerts, leaveMap, drawServices, drawScaling, drawAlerts } from "./infrastructure.js";
+import { loadInfrastructure, leaveMap, drawServices, drawScaling, drawAlerts } from "./infrastructure.js";
 import { loadDemos, leaveDemos, drawPoisoning, drawDriftDemo, drawSpike } from "./demos.js";
 import { loadTools, drawTool } from "./tools.js";
 
@@ -13,20 +12,19 @@ const $ = (id) => document.getElementById(id);
 
 // ----------------------------------------------------------------- pages
 /** load: reads the data; draw: builds the page; every: refresh in ms; fluid: a chart depends on the width; leave: stops what moves. */
-const learned = { load: loadLearning, every: 30000 }, measured = { load: loadInfrastructure, every: 10000, fluid: true }, replayed = { load: loadDemos, leave: leaveDemos };
+const learned = { load: loadLearning, every: 30000, fluid: true }, measured = { load: loadInfrastructure, every: 10000, fluid: true }, replayed = { load: loadDemos, leave: leaveDemos };
 const tool = (name) => ({ load: loadTools, draw: () => drawTool(name) });
 const PAGES = {
-  home: { load: loadHome, draw: drawHome, leave: leaveHome },
   overview: { load: loadOverview, draw: drawOverview, leave: leaveOverview, every: 10000, fluid: true },
   live: { load: loadLive, draw: drawLive, every: 5000, fluid: true, idle: () => live.paused },
-  test: { load: loadTest, draw: drawTest },
-  decisions: { load: loadDecisions, draw: drawDecisions, start: (params) => { decisions.filters = readFilters(params); } },
+  test: { load: loadTest, draw: drawTest, fluid: true },
+  decisions: { load: loadDecisions, draw: drawDecisions, fluid: true, start: (params) => { decisions.filters = readFilters(params); } },
   performance: { ...learned, draw: drawPerformance },
   versions: { ...learned, draw: drawVersions },
   drift: { ...learned, draw: drawDrift },
   services: { ...measured, draw: drawServices, leave: leaveMap },
   scaling: { ...measured, draw: drawScaling },
-  alerts: { load: loadAlerts, draw: drawAlerts, every: 10000 },
+  alerts: { ...measured, fluid: false, draw: drawAlerts },
   "demo-poisoning": { ...replayed, draw: drawPoisoning },
   "demo-drift": { ...replayed, draw: drawDriftDemo },
   "demo-spike": { ...replayed, draw: drawSpike, fluid: true },
@@ -43,7 +41,7 @@ const pageName = (name) => t("nav_" + name.replaceAll("-", "_"));
 // ---------------------------------------------------------------- router
 function route() {
   const [asked, search = ""] = location.hash.slice(1).split("?"), name = FORMER[asked] || asked;
-  return { name: Object.hasOwn(PAGES, name) ? name : "home", params: new URLSearchParams(search) };
+  return { name: Object.hasOwn(PAGES, name) ? name : "overview", params: new URLSearchParams(search) };
 }
 let timer, turn = 0, shown = null;
 async function refresh(automatic = false) {
@@ -97,7 +95,6 @@ function chrome() {
   $("theme").textContent = t(dark ? "theme_light" : "theme_dark");
   $("menu").textContent = t("menu");
   $("nav").setAttribute("aria-label", t("menu"));
-  Object.assign($("tour"), { textContent: t(name === "home" ? "open_console" : "tour"), href: name === "home" ? "#overview" : "#home" });
   menu();
 }
 function openMenu(open) {

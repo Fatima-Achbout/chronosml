@@ -22,10 +22,10 @@ PORT = 8080
 MAX_BODY_BYTES = 64 * 1024
 MAX_EXPORT_ROWS = 10000
 STATIC = Path(__file__).parent / "static"
-MODULES = ("app", "core", "i18n", "charts", "scene", "three", "home", "overview", "fraud", "learning", "infrastructure", "demos", "tools")
+MODULES = ("app", "core", "i18n", "charts", "scene", "three", "overview", "fraud", "learning", "infrastructure", "demos", "tools")
 FILES = {"app.css": "text/css", "inter.woff2": "font/woff2", "icon.svg": "image/svg+xml",
          **{name + ".js": "text/javascript" for name in MODULES},
-         **{name + ".json": "application/json" for name in ("measures", "proofs", "samples")},
+         **{name + ".json": "application/json" for name in ("proofs", "samples")},
          **{"shot-%s.webp" % name: "image/webp" for name in ("grafana", "scaling", "mlflow", "prefect")}}
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';"
@@ -195,6 +195,14 @@ def create_app(config: Config, store: Optional[DecisionStore] = None, monitoring
                     "series": monitoring.series(period, now)}
 
         return cache.get(("series", period), 4, load)
+
+    @app.get("/api/stats")
+    def stats(period: Period = "1h") -> Dict[str, Any]:
+        return cache.get(("stats", period), 30 if period in ("24h", "7d") else 4, lambda: store.stats(period))
+
+    @app.get("/api/history")
+    def history(period: Period = "1h") -> Dict[str, Any]:
+        return cache.get(("history", period), 10, lambda: monitoring.history(period, time.time()))
 
     @app.get("/api/decisions")
     def decisions(period: Period = "24h", outcome: str = "all", q: str = Query("", max_length=36),

@@ -25,7 +25,7 @@ The platform had no interface of its own. Grafana shows measurements, MLflow sho
 
 ## Decision
 
-Proposed: the service `console` (`application/console/`, port 8080, 0.25 CPU / 256 MiB). It uses the same base image and libraries as inference-api. Its only JavaScript dependency is three.js, for the 3D scenes: one file served by the console itself, without a build step or a CDN.
+Proposed: the service `console` (`application/console/`, port 8080, 0.25 CPU / 256 MiB). It uses the same base image and libraries as inference-api. Its only JavaScript dependency is three.js, for the 3D map of the services: one file served by the console itself, without a build step or a CDN.
 
 - It only reads: PostgreSQL connections are read-only, and it has no route that changes the platform.
 - `Test a transaction` sends the request to `POST /predict` of inference-api, which does not store it.
