@@ -1,0 +1,22 @@
+## net-before
+test_id: net-before
+target: http://inference-api.chronosml-test.svc.cluster.local:8000
+http_reqs: 1201 (20.02/s)
+http_req_failed rate: 0
+checks rate: 1
+http_req_duration ms: p50=2.99 p95=4.43 p99=5.99
+## net-during
+test_id: net-during
+target: http://inference-api.chronosml-test.svc.cluster.local:8000
+http_reqs: 4800 (20.00/s)
+http_req_failed rate: 0
+checks rate: 1
+http_req_duration ms: p50=50.48 p95=62.06 p99=63.02
+time="2026-12-24T14:26:51Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+## net-after
+test_id: net-after
+target: http://inference-api.chronosml-test.svc.cluster.local:8000
+http_reqs: 1200 (20.00/s)
+http_req_failed rate: 0
+checks rate: 1
+http_req_duration ms: p50=2.55 p95=3.65 p99=5.51

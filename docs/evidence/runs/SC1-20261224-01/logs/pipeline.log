@@ -1,0 +1,33 @@
+# Scenario 1 pipeline log (SYNTHETIC data). Started 2026-12-24T11:34:25Z UTC.
+# command: python -m mlops.flows.retrain_flow --data-path /work/data/poisoned.csv --seed 42 --data-version scenario1-poisoned --params-path /work/params.yaml --cosign-mode key --cosign-key /work/keys/cosign.key --cosign-public-key /work/keys/cosign.pub --approval-policy /work/keys/policy-key.yaml
+# exit code of the flow command: 0 (0 means the flow ended Completed; the verdict is in the lineage)
+# ---- stdout ----
+🏃 View run dazzling-conch-135 at: http://mlflow:5000/#/experiments/1/runs/129b9123769c410ba97af87fa517f58f
+🧪 View experiment at: http://mlflow:5000/#/experiments/1
+CHRONOSML_RESULT {"flow": "chronosml-retrain", "flow_run_id": "d615afff-d32d-4e81-82e9-0b20807839d9", "lineage": {"candidate_version": null, "champion_after": "1", "champion_before": "1", "data_path": "/work/data/poisoned.csv", "data_sha256": "c6755498ceadbec85e1a849e8cd3825a496ac03e5ffd543c3a99dd587dd30d7c", "data_version": "9aa1016bc1c0101d0608747d853a7b55", "decision": "keep_champion", "finished_at": "2026-12-24T11:34:30Z", "git_sha": "15764c0c361bbf338d4254c819b1285292c69bd5", "params": {"dataset_path": "/work/data/poisoned.csv", "dataset_sha256": "7f045c1264a704086f6d48801ee657069fe827469a37bfa97f298f69eb597a0b", "dataset_version": "scenario1-poisoned", "eta": 0.3, "eval_metric": "aucpr", "max_depth": 3, "n_estimators": 20, "nthread": 1, "objective": "binary:logistic", "scale_pos_weight": "auto", "seed": 42, "tree_method": "hist"}, "reasons": ["validate_data: cleanlab gate exited with 1"], "run_id": "d615afff-d32d-4e81-82e9-0b20807839d9", "started_at": "2026-12-24T11:34:27Z", "status": "failed", "steps": [{"exit_code": 0, "name": "prepare_clean_data", "reason": null, "report_sha256": null, "status": "passed"}, {"exit_code": 1, "name": "validate_data", "reason": "cleanlab gate exited with 1", "report_sha256": "c31110a0ef92cf0246b266ef729985ad9222f71f94b8853982d765e7f9ca5401", "status": "failed"}, {"exit_code": null, "name": "train", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "evaluate", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "register_candidate", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "scan_model", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "sign", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "verify", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "request_approval", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}, {"exit_code": null, "name": "promote", "reason": "an earlier step failed", "report_sha256": null, "status": "skipped"}], "synthetic_data": true}, "lineage_path": "/app/reports/pipeline/d615afff-d32d-4e81-82e9-0b20807839d9/lineage.json", "state": "Completed", "state_type": "COMPLETED"}
+# ---- stderr ----
+11:34:27.389 | INFO    | Flow run 'tremendous-oryx' - Beginning flow run 'tremendous-oryx' for flow 'chronosml-retrain'
+11:34:27.393 | INFO    | Flow run 'tremendous-oryx' - View at http://prefect:4200/runs/flow-run/d615afff-d32d-4e81-82e9-0b20807839d9
+11:34:28.017 | INFO    | Flow run 'tremendous-oryx' - pipeline run d615afff-d32d-4e81-82e9-0b20807839d9 on /work/data/poisoned.csv (SYNTHETIC data), champion before: 1
+11:34:28.591 | INFO    | Flow run 'tremendous-oryx' - command python data/prepare.py --input /work/data/poisoned.csv ... exited with 0
+11:34:28.684 | INFO    | Task run 'prepare_clean_data-3e9' - Finished in state Completed()
+11:34:30.608 | INFO    | Flow run 'tremendous-oryx' - command bash infrastructure/ci/run-gate.sh cleanlab --data ... exited with 1
+11:34:30.615 | ERROR   | Task run 'validate_data-3ee' - Task run failed with exception: StepFailed('validate_data: cleanlab gate exited with 1')
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/prefect/task_engine.py", line 1014, in run_context
+    yield self
+  File "/usr/local/lib/python3.12/site-packages/prefect/task_engine.py", line 1673, in run_task_sync
+    engine.call_task_fn(txn)
+  File "/usr/local/lib/python3.12/site-packages/prefect/task_engine.py", line 1031, in call_task_fn
+    result = call_with_parameters(self.task.fn, parameters)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/prefect/utilities/callables.py", line 347, in call_with_parameters
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/app/mlops/flows/core.py", line 118, in run_pipeline_step
+    raise (TransientStepFailed if result.transient else StepFailed)(result)
+mlops.flows.core.StepFailed: validate_data: cleanlab gate exited with 1
+11:34:30.621 | ERROR   | Task run 'validate_data-3ee' - Finished in state Failed('Task run encountered an exception StepFailed: validate_data: cleanlab gate exited with 1')
+blocked-metric {"gate": "cleanlab", "metric": "chronosml_promotion_blocked_total", "note": null, "pushed": true, "value": 1.0}
+11:34:30.726 | INFO    | Flow run 'tremendous-oryx' - decision keep_champion, candidate None, champion after 1: validate_data: cleanlab gate exited with 1
+11:34:31.412 | INFO    | Flow run 'tremendous-oryx' - Finished in state Completed()

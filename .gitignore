@@ -6,6 +6,7 @@ __pycache__/
 .venv/
 node_modules/
 *.log
+!docs/evidence/runs/**/*.log
 reports/
 data/*.csv
 mlruns/

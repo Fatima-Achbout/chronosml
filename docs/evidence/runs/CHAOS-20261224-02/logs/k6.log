@@ -1,0 +1,8 @@
+## kill-during
+time="2026-12-24T14:29:55Z" level=warning msg="Request Failed" error="Post \"http://inference-api.chronosml-test.svc.cluster.local:8000/predict\": dial tcp 10.96.219.16:8000: connect: connection refused"
+test_id: kill-during
+target: http://inference-api.chronosml-test.svc.cluster.local:8000
+http_reqs: 2400 (20.00/s)
+http_req_failed rate: 0.0004166666666666667
+checks rate: 0.9995833333333334
+http_req_duration ms: p50=2.70 p95=3.89 p99=4.90
