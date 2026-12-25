@@ -1,6 +1,6 @@
 // Overview: the five dimensions of the platform in one picture, each with its state and its way in.
 import { t, counted, number, percent, duration, language } from "./i18n.js";
-import { h, api, heading, facts, state, show, proofs, fate } from "./core.js";
+import { h, api, heading, facts, state, show, proofs, fate, waiting } from "./core.js";
 import { serviceRows } from "./infrastructure.js";
 import { layersMap, has3d } from "./scene.js";
 
@@ -62,7 +62,7 @@ export function drawOverview() {
     open && h("div", { id: "dim-" + name }, h("p", {}, t("dim_" + name + "_text")), !scene && h("p", { class: "note" }, parts.join(", ")), facts(details),
       h("p", { class: "row" }, links.map((link) => h("a", { href: "#" + link }, t("nav_" + link.replaceAll("-", "_")))))));
   };
-  show(heading(wrong ? counted("plat_bad", wrong) : alerts ? counted("al_title", alerts) : t("ov_ok"), lead),
+  show(heading(wrong ? counted("plat_bad", wrong) : alerts ? counted("al_title", alerts) : waiting(status) ? t("ov_waiting", { n: number(waiting(status)) }) : t("ov_ok"), lead),
     h("div", { class: "platform" + (scene ? "" : " flat") }, scene, h("section", { "aria-labelledby": "dims" }, h("h2", { id: "dims" }, t("ov_dimensions")), h("ul", { class: "dims" }, DIMENSIONS.map(dimension)))),
     h("section", {}, h("h2", {}, t("ov_chain")), h("p", { class: "note" }, t("ov_chain_note")), h("ol", { class: "chain" }, [1, 2, 3, 4, 5].map((k) => h("li", {}, h("strong", {}, t("chain" + k)), h("span", {}, t(`chain${k}_text`)))))),
     row && row.caught + row.missed > 0 && h("section", {}, h("h2", {}, t("fate", { n: number(row.caught + row.missed), version })), fate(row)),

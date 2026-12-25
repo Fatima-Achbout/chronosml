@@ -1,7 +1,7 @@
 // Fraud detection: live transactions, test of a transaction, decision history.
 import { t, counted, number, score, clock, duration } from "./i18n.js";
 import { svg, timeline } from "./charts.js";
-import { h, api, query, settings, router, heading, empty, facts, choice, periods, table, show, announce, openDetail, decisionRow, strip } from "./core.js";
+import { h, api, query, settings, router, heading, empty, facts, choice, periods, table, show, announce, openDetail, decisionRow, strip, waiting } from "./core.js";
 
 // ------------------------------------------------------------------- live
 export const live = { period: "15m", paused: false, asTable: false, data: null };
@@ -22,7 +22,8 @@ export function drawLive() {
     : !data.flagged ? t("live_title_zero", { total }) : data.flagged === 1 ? t("live_title_one", { total })
     : t("live_title", { total, flagged: number(data.flagged) });
   const alerts = status.alerts?.length || 0;
-  const lead = !status.inference.ready ? t("live_down") : alerts ? counted("live_alerts", alerts, { period: inPeriod }) : t("live_ok", { period: inPeriod });
+  const lead = !status.inference.ready ? t("live_down") : alerts ? counted("live_alerts", alerts, { period: inPeriod })
+    : waiting(status) ? t("live_waiting", { period: inPeriod }) : t("live_ok", { period: inPeriod });
   const now = status.now || {}, missing = t("not_measured");
   const chart = h("div", { class: "chart" });
   const drawing = (kind) => ({

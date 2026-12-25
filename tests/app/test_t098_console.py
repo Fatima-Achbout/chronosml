@@ -396,6 +396,12 @@ def test_severity_of_each_alert_is_the_one_of_the_rule():
     assert dict(re.findall(r'(\w+): "(\w+)"', block)) == rules
 
 
+def test_waiting_limit_is_the_one_of_the_alert():
+    rule = next(r for g in yaml.safe_load(RULES.read_text(encoding="utf-8"))["groups"] for r in g["rules"] if r["alert"] == "ConsumerLagHigh")
+    limit = re.search(r"LAG_LIMIT = (\d+);", (STATIC / "core.js").read_text(encoding="utf-8")).group(1)
+    assert rule["expr"].strip().endswith("> " + limit)
+
+
 def test_examples_are_complete_transactions():
     samples = json.loads((STATIC / "samples.json").read_text(encoding="utf-8"))
     assert {s["label"] for s in samples} == {0, 1}
