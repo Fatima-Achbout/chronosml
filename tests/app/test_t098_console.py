@@ -24,6 +24,7 @@ from tests._lib.tools import require_docker, run
 
 CONSOLE = REPO_ROOT / "application" / "console"
 STATIC = CONSOLE / "chronos_console" / "static"
+MODULES = [STATIC / (name + ".js") for name in ("app", "charts", "core", "demos", "fraud", "home", "infrastructure", "learning", "overview", "scene", "tools")]
 RULES = REPO_ROOT / "observability" / "alerts" / "chronosml-rules.yml"
 
 sys.path.insert(0, str(CONSOLE))
@@ -221,7 +222,7 @@ def test_forecast_is_placed_at_the_moment_it_announces():
 
 
 def test_chaos_namespace_is_never_counted():
-    for name in ("rate", "latency_p99", "lag", "replicas"):
+    for name in ("rate", "scoring_p99", "lag", "replicas"):
         assert 'namespace!="chronosml-test"' in monitoring.SERIES[name], name
 
 
@@ -355,10 +356,12 @@ def test_both_languages_have_the_same_texts():
 
 
 def test_every_text_used_exists_and_every_text_is_used():
-    texts, code = _texts()["fr"], "".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.js", "charts.js", "scene.js"))
+    texts, code = _texts()["fr"], "".join(p.read_text(encoding="utf-8") for p in MODULES)
     used = set(re.findall(r'\bt\("(\w+)"\s*[,)]', code))
     assert used <= set(texts), used - set(texts)
-    prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "res_", "open_", "live_title", "live_alerts", "plat_bad")
+    prefixes = ("p_", "in_", "nav_", "err_", "o_", "r_", "t_", "shot_", "res_", "open_", "live_title", "live_alerts", "plat_bad",
+                "al_title", "sc_title", "lv_", "ss_", "st_", "cell_", "ov_", "dim_", "chain", "drift_", "spike_", "poisoning_",
+                "grafana_", "mlflow_", "prefect_", "argocd_")
     unused = {k for k in texts if not re.search(r'"%s"' % k, code) and not k.startswith(prefixes)}
     assert not unused, unused
 
@@ -370,8 +373,27 @@ def test_every_alert_rule_is_explained():
 
 
 def test_no_html_is_built_from_text():
-    for name in ("app.js", "charts.js", "scene.js"):
-        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|\beval\(", (STATIC / name).read_text(encoding="utf-8")), name
+    assert {p.name for p in STATIC.glob("*.js")} == {p.name for p in MODULES} | {"i18n.js", "three.js"}
+    for path in MODULES:
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|\beval\(", path.read_text(encoding="utf-8")), path.name
+
+
+def test_menu_names_every_page_once():
+    source, texts = (STATIC / "app.js").read_text(encoding="utf-8"), _texts()
+    menu = re.search(r"^const MENU = (.*?);$", source, re.M | re.S).group(1)
+    pages = [name for name in re.findall(r'"([\w-]+)"', menu) if not name.startswith("group_")]
+    assert len(pages) == len(set(pages)) == 17
+    for page in pages:
+        assert re.search(r'(?:^|[{ ,])"?%s"?: (?:\{|tool\()' % re.escape(page), source, re.M), page
+        assert "nav_" + page.replace("-", "_") in texts["fr"], page
+    code = "".join(p.read_text(encoding="utf-8") for p in MODULES if p.name != "scene.js")  # its "#..." are colours
+    assert set(re.findall(r'"#([a-z-]+)(?:\?[^"]*)?"', code)) - {"main"} <= set(pages) | {"home", "demo-"}
+
+
+def test_severity_of_each_alert_is_the_one_of_the_rule():
+    rules = {r["alert"]: r["labels"]["severity"] for g in yaml.safe_load(RULES.read_text(encoding="utf-8"))["groups"] for r in g["rules"]}
+    block = re.search(r"const RULES = \{(.*?)\};", (STATIC / "infrastructure.js").read_text(encoding="utf-8"), re.S).group(1)
+    assert dict(re.findall(r'(\w+): "(\w+)"', block)) == rules
 
 
 def test_examples_are_complete_transactions():
@@ -390,17 +412,74 @@ def test_measures_of_the_home_page_come_from_the_evidence():
     assert all(0 <= s <= 1 for s in shown["scores"])
 
 
+def test_figures_of_the_models_come_from_the_evidence():
+    shown, runs = json.loads((STATIC / "proofs.json").read_text(encoding="utf-8")), REPO_ROOT / "docs" / "evidence" / "runs"
+    check = (runs / "SC1-20261224-02" / "logs" / "check-result.txt").read_text(encoding="utf-8")
+    poison = shown["poison"]
+    assert "issue_fraction %f > max_issue_fraction %f" % (poison["share"], poison["limit"]) in check
+    assert "class 1 issue_fraction %f > limit %f" % (poison["fraud_share"], poison["fraud_limit"]) in check
+    assert "checked=%d" % poison["rows"] in check and "label issues: %d," % poison["issues"] in check
+    logs = runs / "SC2-20261224-03" / "logs"
+    evaluation, drift = (json.loads((logs / n).read_text(encoding="utf-8")) for n in ("evaluation.json", "drift-summary.json"))
+    for name, values in shown["models"].items():
+        assert values == [round(evaluation[k][name], 4) for k in ("champion_metrics", "candidate_metrics")], name
+    assert (shown["drift"]["changed"], shown["drift"]["tested"]) == (len(drift["drifted_columns"]), len(drift["columns_tested"]))
+    assert shown["drift"]["limit"] == drift["thresholds"]["drift"]["dataset_share"]
+    assert dict(shown["drift"]["columns"]) == {name: c["drift_detected"] for name, c in drift["column_results"].items()}
+    load = (logs / "second-release-k6.log").read_text(encoding="utf-8")
+    release = shown["release"]
+    assert "http_reqs: %d " % release["requests"] in load and "p99=%s" % release["p99_ms"] in load
+    assert release["failed"] == 0 and re.search(r"http_req_failed rate: 0$", load, re.M)
+
+
+def test_replays_come_from_the_evidence():
+    shown, runs = json.loads((STATIC / "proofs.json").read_text(encoding="utf-8")), REPO_ROOT / "docs" / "evidence" / "runs"
+
+    def seconds(clock):
+        return sum(float(part) * unit for part, unit in zip(clock.split(":"), (3600, 60, 1)))
+
+    def steps(run):
+        text = (runs / run / "logs" / "pipeline.log").read_text(encoding="utf-8")
+        start = seconds(re.search(r"^(\S+) .*pipeline run", text, re.M).group(1))
+        return {name: round(seconds(at) - start, 2) for at, name in re.findall(r"^(\S+) .*Task run '(\w+)-\w+' - Finished in state", text, re.M)}
+
+    lineage = json.loads((runs / "SC1-20261224-02" / "logs" / "lineage.json").read_text(encoding="utf-8"))
+    assert [s[:2] for s in shown["poison"]["steps"]] == [[s["name"], s["status"]] for s in lineage["steps"]]
+    assert {n: at for n, _, at in shown["poison"]["steps"] if at} == steps("SC1-20261224-02")
+    retraining = steps("SC2-20261224-03")
+    assert all(retraining[name] == at for name, at in shown["drift"]["steps"]) and len(shown["drift"]["steps"]) == 10
+    summary = (runs / "SC3-20261224-08" / "summary.md").read_text(encoding="utf-8")
+    without, forecast = shown["spike"]["without"], shown["spike"]["with"]
+    for name, run, shape in (("without", "SC3-20261224-06", without), ("with", "SC3-20261224-08", forecast)):
+        for key, file in (("rate", "consumed-rate"), ("forecast", "forecast"), ("replicas", "ready-pods"), ("lag", "consumer-lag")):
+            with open(runs / run / "csv" / (file + ".csv"), encoding="utf-8", newline="") as handle:
+                assert shape[key] == [round(float(r["value"]), 1) for r in csv.DictReader(handle)], (name, key)
+        assert shape["max_lag"] == max(shape["lag"])
+    assert "| First scale-up after the start | %d s | %d s |" % (without["first"], forecast["first"]) in summary
+    assert "| Highest lag | %d messages | %d messages |" % (without["max_lag"], forecast["max_lag"]) in summary
+    assert "client side | %s ms | %s ms |" % (without["p99_ms"], forecast["p99_ms"]) in summary
+    assert "| Failed requests | %d of %d | %d of %d |" % (without["failed"], without["requests"], forecast["failed"], forecast["requests"]) in summary
+
+
+def test_deployment_waves_come_from_argo_cd():
+    found = {p.stem: int(yaml.safe_load(p.read_text(encoding="utf-8"))["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"])
+             for p in (REPO_ROOT / "gitops" / "argocd" / "apps").glob("*.yaml")}
+    assert dict(json.loads((STATIC / "proofs.json").read_text(encoding="utf-8"))["apps"]) == found
+
+
 def test_online_demo_is_complete_and_has_no_secret(tmp_path):
     spec = importlib.util.spec_from_file_location("demo_build", CONSOLE / "demo" / "build.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.build(tmp_path)
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert page.index("/static/demo.js") < page.index("/static/app.js")
+    assert page.index("static/demo.js") < page.index("static/app.js") and "Content-Security-Policy" in page
+    assert '"/static/' not in page
     assert "unsafe" not in (tmp_path / "_headers").read_text(encoding="utf-8")
     assert {p.name for p in (tmp_path / "static").iterdir()} == {*api.FILES, "demo.js", "record.json"}
     record = json.loads((tmp_path / "static" / "record.json").read_text(encoding="utf-8"))
     assert set(record) == {"recorded", "end", "sample_step", "items", "buckets", "series", "scoring_p99", "services", "base_score", "trees"}
+    assert all(record["series"].values()), "a chart of the demonstration would be empty"
     assert len(record["items"]) > 1000 and record["trees"]
 
 

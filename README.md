@@ -21,11 +21,11 @@ Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XG
 
 ### Web console
 
-The [console](application/console/README.md) is the entry point of a demonstration: live scores and forecast, decision search, a form to test a transaction, model results and platform state. It is in French and English, and it only reads ([ADR-0021](docs/decisions/0021-web-console.md)).
+The [console](application/console/README.md) is the entry point of a demonstration. Its menu follows the platform: overview, fraud detection, machine learning, infrastructure, a demonstration center that replays three recorded tests, and the external tools. It is in French and English, and it only reads ([ADR-0021](docs/decisions/0021-web-console.md)).
 
-![Home page of the web console: the 3D story of a transaction](docs/images/console-home.png)
+![Overview of the web console: the five dimensions of the platform](docs/images/console-overview.png)
 
-![Live page of the web console](docs/images/console-live.png)
+![Traffic spike in the Demonstration Center: the same peak with and without the forecast](docs/images/console-demo.png)
 
 ### Dashboards
 

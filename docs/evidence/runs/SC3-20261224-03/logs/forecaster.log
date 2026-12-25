@@ -1,0 +1,22 @@
+2026-12-24 12:40:32,503 INFO forecaster forecast published model=baseline value=44.2015 points=44 (series too short (44 < 60 points))
+2026-12-24 12:41:02,519 INFO forecaster forecast published model=baseline value=38.7421 points=45 (series too short (45 < 60 points))
+2026-12-24 12:41:32,536 INFO forecaster forecast published model=baseline value=33.2831 points=46 (series too short (46 < 60 points))
+2026-12-24 12:42:02,553 INFO forecaster forecast published model=baseline value=27.7823 points=47 (series too short (47 < 60 points))
+2026-12-24 12:42:32,571 INFO forecaster forecast published model=baseline value=22.3744 points=48 (series too short (48 < 60 points))
+2026-12-24 12:43:02,591 INFO forecaster forecast published model=baseline value=28.1456 points=49 (series too short (49 < 60 points))
+2026-12-24 12:43:32,612 INFO forecaster forecast published model=baseline value=42.1780 points=50 (series too short (50 < 60 points))
+2026-12-24 12:44:02,632 INFO forecaster forecast published model=baseline value=70.0505 points=51 (series too short (51 < 60 points))
+2026-12-24 12:44:32,649 INFO forecaster forecast published model=baseline value=103.1263 points=52 (series too short (52 < 60 points))
+2026-12-24 12:45:02,665 INFO forecaster forecast published model=baseline value=144.4323 points=53 (series too short (53 < 60 points))
+2026-12-24 12:45:32,685 INFO forecaster forecast published model=baseline value=193.1371 points=54 (series too short (54 < 60 points))
+2026-12-24 12:46:02,701 INFO forecaster forecast published model=baseline value=248.1545 points=55 (series too short (55 < 60 points))
+2026-12-24 12:46:32,718 INFO forecaster forecast published model=baseline value=284.6705 points=56 (series too short (56 < 60 points))
+2026-12-24 12:47:02,736 INFO forecaster forecast published model=baseline value=326.6221 points=57 (series too short (57 < 60 points))
+2026-12-24 12:47:32,754 INFO forecaster forecast published model=baseline value=353.3282 points=58 (series too short (58 < 60 points))
+2026-12-24 12:48:03,047 INFO forecaster forecast published model=baseline value=365.8562 points=59 (series too short (59 < 60 points))
+2026-12-24 12:48:36,304 INFO forecaster forecast published model=arima value=242.2794 points=60
+2026-12-24 12:49:06,340 INFO forecaster forecast published model=arima value=242.1325 points=61
+2026-12-24 12:49:36,397 INFO forecaster forecast published model=arima value=188.4567 points=62
+2026-12-24 12:50:06,487 INFO forecaster forecast published model=arima value=103.3833 points=63
+2026-12-24 12:50:36,586 INFO forecaster forecast published model=arima value=49.5734 points=64
+2026-12-24 12:51:06,684 INFO forecaster forecast published model=arima value=49.6999 points=65

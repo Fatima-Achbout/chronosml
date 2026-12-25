@@ -10,8 +10,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE.parent / "chronos_console" / "static"
-HEADERS = """/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self';"
+          " base-uri 'none'; form-action 'none'")
+HEADERS = f"""/*
+  Content-Security-Policy: {POLICY}; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
 """
@@ -26,11 +28,15 @@ def build(out: Path) -> None:
     for name in ("demo.js", "record.json"):
         shutil.copyfile(HERE / name, target / name)
     page = (STATIC / "index.html").read_text(encoding="utf-8")
-    script = '<script type="module" src="/static/app.js"></script>'
+    script = '<script type="module" src="static/app.js"></script>'
     if script not in page:
         raise SystemExit("index.html no longer loads app.js as expected")
     # demo.js comes first: modules run in the order of the page.
-    page = page.replace(script, '<script type="module" src="/static/demo.js"></script>\n' + script)
+    page = page.replace(script, '<script type="module" src="static/demo.js"></script>\n' + script)
+    # Some hosts (GitHub Pages) ignore _headers: the page carries the policy too.
+    charset = '<meta charset="utf-8">'
+    page = page.replace(charset, charset + f'\n<meta http-equiv="Content-Security-Policy" content="{POLICY}">'
+                        '\n<meta name="referrer" content="no-referrer">', 1)
     (out / "index.html").write_text(page, encoding="utf-8", newline="\n")
     (out / "_headers").write_text(HEADERS, encoding="utf-8", newline="\n")
 

@@ -69,7 +69,7 @@ function places(measures) {
       if (i >= 900) return hide();
       const lane = i % 3, u = (noise(i, 1) + time * 0.035) % 1;
       const edge = clamp(Math.min(u, 1 - u) * 12);
-      put(-7 + u * 14, 0.35 + noise(i, 2) * 0.85 + Math.sin(u * 9 + lane) * 0.12, LANES[lane] + (noise(i, 3) - 0.5) * 0.85, 0.17 * edge,
+      put(-5.8 + u * 12.8, 0.35 + noise(i, 2) * 0.85 + Math.sin(u * 9 + lane) * 0.12, LANES[lane] + (noise(i, 3) - 0.5) * 0.85, 0.17 * edge,
         i % 97 === 0 ? colors.ORANGE : blue(i));
     },
     // 2. The height of a cube is its real score.
@@ -125,12 +125,15 @@ const VIEWS = [
 ];
 /** Notes written in the scene, at a point of the 3D space. */
 export const NOTES = [
-  [], [["note_producer", [-5.6, 2.2, 0]], ["note_partitions", [0, 2.2, 0]], ["note_model", [5.6, 2.2, 0]]],
+  [], [["note_producer", [-4.6, 2.2, 0]], ["note_partitions", [0, 2.2, 0]], ["note_model", [5.6, 2.2, 0]]],
   [["note_threshold", [-4.6, 3.35, 2.2]], ["note_flagged", [3.8, 5.9, 0]], ["note_passed", [3.6, 1.0, 2.2]]],
   [["note_poisoned", [-3.2, 3.7, 0]], ["note_gate", [-0.8, 5.5, 0]], ["note_active", [4.4, 3.7, 0]]],
   [["note_pod1", [-4.44, 4.1, 0]], ["note_pod2", [-1.44, 4.1, 0]], ["note_pod34", [3.06, 4.1, 0]]],
   [["note_forecast", [1.2, 5.4, -1.5]], ["note_rate", [3.6, 3.5, 0.3]], ["note_pods", [4.2, 1.7, 2.1]]], [],
 ];
+
+/** Part of a scene that must be played before its notes appear: a note never comes before what it names. */
+const NOTED = [0, 0.05, 0.4, 0.05, 0.05, 0.6, 0];
 
 /** The scrolled story. `position()` gives the scene as a number: 2.4 is 40 % after the start of scene 2. */
 export function story(host, { measures, position, note }) {
@@ -153,7 +156,7 @@ export function story(host, { measures, position, note }) {
     const base = Math.min(scenes.length - 1, Math.floor(now + 0.004)), local = Math.max(0, now - base);
     if (base !== held) { held = base; since = time; }
     // A scene stays for the first 60 % of its scroll, then the cubes leave for the next one.
-    const next = Math.min(scenes.length - 1, base + 1), move = next === base ? 0 : clamp((local - 0.6) / 0.4), played = still() ? 1 : (time - since) / 4;
+    const next = Math.min(scenes.length - 1, base + 1), move = next === base ? 0 : clamp((local - 0.6) / 0.4), played = still() ? 1 : (time - since) / 2.4;
     // The scene also plays by itself for a reader who has stopped on it.
     const inside = clamp(Math.max(local / 0.6, played));
     for (let i = 0; i < COUNT; i++) {
@@ -181,7 +184,7 @@ export function story(host, { measures, position, note }) {
     const turn = ease(move), from = VIEWS[base], to = VIEWS[next], narrow = width < 900;
     eye.fromArray(from.eye).lerp(point.fromArray(to.eye), turn);
     look.fromArray(from.at).lerp(point.fromArray(to.at), turn);
-    eye.sub(look).multiplyScalar(narrow ? Math.max(1.05, 1.02 / (width / height)) : Math.max(1, 1.7 / (width / height))).add(look);
+    eye.sub(look).multiplyScalar(narrow ? Math.max(1.05, 1.02 / (width / height)) : Math.max(1.08, 1.9 / (width / height))).add(look);
     camera.position.copy(eye);
     camera.lookAt(look);
     // The text is on the left (or below on a phone): the subject moves to the free part.
@@ -194,7 +197,7 @@ export function story(host, { measures, position, note }) {
     floor.visible = now > 0.6;
     renderer.render(scene, camera);
     notes.forEach((list, k) => list.forEach(({ node, at }) => {
-      const strength = clamp(seen(k) * 2 - 0.6);
+      const strength = k === base ? clamp(seen(k) * 2 - 0.6) * clamp((inside - NOTED[k]) * 6) : 0;
       node.style.opacity = strength;
       node.hidden = strength < 0.02;
       if (node.hidden) return;
@@ -290,6 +293,97 @@ export function platformMap(host, rows, label) {
   if (!still()) frame = requestAnimationFrame(loop);
   return () => { alive = false; cancelAnimationFrame(frame); watcher.disconnect(); release(stage); };
 }
+// --------------------------------------------------------------- overview
+/**
+ * The dimensions of the platform, one plate above the other. The chosen plate slides forward and shows its parts.
+ * `layers` is a list of { name, parts }, from top to bottom. `label(text, kind)` makes a name on the picture.
+ */
+export function layersMap(host, layers, { label, pick }) {
+  const stage = start(host, { fov: 25 }), { renderer, scene, camera, canvas } = stage;
+  const GAP = 1.55, WIDTH = 10, DEPTH = 3.4, last = layers.length - 1;
+  const plate = new THREE.BoxGeometry(WIDTH, 0.18, DEPTH), block = new THREE.BoxGeometry(1.15, 0.62, 1.05), bit = new THREE.BoxGeometry(0.15, 0.15, 0.15);
+  const paint = new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.5 });
+  const floors = layers.map(({ name, parts }, k) => {
+    const group = new THREE.Group(), base = new THREE.MeshStandardMaterial({ color: "#f4f7fa", roughness: 0.75 }), solid = new THREE.MeshStandardMaterial({ color: STEEL, roughness: 0.6 });
+    const slab = new THREE.Mesh(plate, base);
+    slab.castShadow = slab.receiveShadow = true;
+    slab.userData.layer = k;
+    group.add(slab);
+    const at = parts.map((_, n) => (parts.length === 1 ? 0 : (n / (parts.length - 1) - 0.5) * (WIDTH - 2.2)));
+    const names = parts.map((part, n) => {
+      const mesh = new THREE.Mesh(block, solid);
+      mesh.position.set(at[n], 0.4, 0);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.layer = k;
+      group.add(mesh);
+      return { node: label(part, "part"), at: new THREE.Vector3(at[n], 0.8, 0) };
+    });
+    const bits = [0, 1, 2, 3].map((n) => {
+      const mesh = new THREE.Mesh(bit, paint);
+      group.add(mesh);
+      return { mesh, shift: n / 4 };
+    });
+    scene.add(group);
+    return { group, base, solid, names, bits, from: at[0], to: at.at(-1), title: { node: label(name, "title"), at: new THREE.Vector3(-WIDTH / 2 + 0.2, 0.1, DEPTH / 2) }, open: 0 };
+  });
+  // What ties the dimensions together: a stream that goes up on one side and down on the other.
+  const stream = Array.from({ length: 14 }, (_, n) => {
+    const mesh = new THREE.Mesh(bit, paint);
+    scene.add(mesh);
+    return { mesh, side: n % 2 ? 1 : -1, shift: n / 14 };
+  });
+  const point = new THREE.Vector3(), ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  let width = 0, height = 0, frame = 0, alive = true, chosen = 0, before = performance.now();
+  const place = ({ node, at }, group) => {
+    point.copy(at).add(group.position).project(camera);
+    node.style.transform = `translate(${((point.x + 1) / 2 * width).toFixed(1)}px, ${((1 - point.y) / 2 * height).toFixed(1)}px)`;
+  };
+  function draw(at) {
+    const time = at / 1000, step = still() ? 1 : 1 - Math.exp(-Math.min(0.1, (at - before) / 1000) * 8);
+    before = at;
+    const sway = still() ? 0 : Math.sin(time * 0.22) * 0.5, far = Math.max(1, 1.36 / (width / height));
+    camera.position.set((5.5 + sway) * far, 3.4 + 6.2 * far, 18.5 * far);
+    camera.lookAt(0, 3.4, 0.3);
+    camera.updateMatrixWorld();
+    floors.forEach((floor, k) => {
+      floor.open += ((k === chosen ? 1 : 0) - floor.open) * step;
+      const lift = k < chosen ? 0.75 : 0, { group, open } = floor;
+      group.position.y += ((last - k) * GAP + 0.1 + lift - group.position.y) * step;
+      group.position.z = open * 1.5;
+      floor.solid.color.copy(colors.SKY).lerp(colors.NAVY, open);
+      floor.base.color.set("#f4f7fa").lerp(colors.PEACH, open * 0.55);
+      floor.bits.forEach(({ mesh, shift }) => { mesh.visible = open > 0.5; mesh.position.set(floor.from + (floor.to - floor.from) * ((time * 0.13 + shift) % 1), 0.17, 0.85); });
+    });
+    const top = floors[0].group.position.y;
+    stream.forEach(({ mesh, side, shift }) => { const u = (time * 0.07 + shift) % 1; mesh.position.set(side * (WIDTH / 2 + 0.35), 0.1 + (side > 0 ? u : 1 - u) * top, -0.6); });
+    renderer.render(scene, camera);
+    floors.forEach((floor) => {
+      place(floor.title, floor.group);
+      floor.names.forEach((name) => { name.node.style.opacity = clamp(floor.open * 3 - 2); if (floor.open > 0.5) place(name, floor.group); });
+    });
+  }
+  const hit = (event) => {
+    const box = canvas.getBoundingClientRect();
+    ray.setFromCamera(pointer.set((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2), camera);
+    return ray.intersectObjects(floors.map((f) => f.group)).find((found) => found.object.userData.layer !== undefined)?.object.userData.layer;
+  };
+  canvas.addEventListener("pointermove", (event) => { canvas.style.cursor = hit(event) === undefined ? "" : "pointer"; });
+  canvas.addEventListener("click", (event) => { const layer = hit(event); if (layer !== undefined) pick(layer); });
+  const watcher = new ResizeObserver(() => {
+    width = host.clientWidth; height = host.clientHeight;
+    if (!width || !height) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    draw(performance.now());
+  });
+  watcher.observe(host);
+  const loop = (at) => { if (!alive) return; frame = requestAnimationFrame(loop); if (width) draw(at); };
+  if (!still()) frame = requestAnimationFrame(loop);
+  return { choose: (k) => { chosen = k; if (still() && width) { draw(performance.now()); draw(performance.now()); } },
+    stop: () => { alive = false; cancelAnimationFrame(frame); watcher.disconnect(); release(stage); } };
+}
+
 export const has3d = () => {
   try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; }
 };

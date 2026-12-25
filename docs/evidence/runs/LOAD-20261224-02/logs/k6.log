@@ -1,0 +1,10 @@
+time="2026-12-24T11:55:43Z" level=warning msg="Insufficient VUs, reached 1000 active VUs and cannot initialize more" executor=ramping-arrival-rate scenario=spike
+time="2026-12-24T11:58:50Z" level=warning msg="Request Failed" error="Post \"http://inference-api:8000/predict\": read tcp 172.23.0.13:49486->172.23.0.10:8000: read: connection reset by peer"
+time="2026-12-24T11:58:50Z" level=warning msg="Request Failed" error="Post \"http://inference-api:8000/predict\": read tcp 172.23.0.13:49452->172.23.0.10:8000: read: connection reset by peer"
+test_id: LOAD-20261224-02
+target: http://inference-api:8000
+http_reqs: 109722 (281.35/s)
+http_req_failed rate: 0.000018227885018501305
+checks rate: 0.9999817721149815
+http_req_duration ms: p50=2184.03 p95=2483.64 p99=2683.02
+time="2026-12-24T11:59:08Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

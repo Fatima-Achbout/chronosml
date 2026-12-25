@@ -1,0 +1,6 @@
+test_id: sc2-again
+target: http://inference-api.chronosml-app.svc.cluster.local:8000
+http_reqs: 8401 (20.00/s)
+http_req_failed rate: 0
+checks rate: 1
+http_req_duration ms: p50=2.37 p95=3.64 p99=4.23

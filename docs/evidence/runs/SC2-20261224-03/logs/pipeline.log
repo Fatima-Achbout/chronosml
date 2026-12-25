@@ -1,0 +1,45 @@
+13:09:42.868 | INFO    | prefect - Starting temporary server on http://127.0.0.1:8797
+See https://docs.prefect.io/v3/concepts/server#how-to-guides for more information on running a dedicated Prefect server.
+13:09:52.984 | WARNING | prefect.server - Unable to write to memo_store.toml at /tmp/.prefect/memo_store.toml after block auto-registration: FileNotFoundError(2, 'No such file or directory').
+ Subsequent server start ups will perform block auto-registration, which may result in slower server startup.
+13:09:53.168 | INFO    | Flow run 'illustrious-bonobo' - Beginning flow run 'illustrious-bonobo' for flow 'chronosml-drift-check'
+13:09:58.223 | INFO    | Task run 'drift-check-0f3' - drift monitor exited with 0: drift: outcome=drift drift_detected=true share=0.333 quality_alerts=0 (SYNTHETIC data)
+13:09:58.233 | INFO    | Task run 'drift-check-0f3' - Finished in state Completed()
+13:09:58.267 | INFO    | Flow run 'illustrious-bonobo' - drift metrics pushed to http://host.docker.internal:18428/api/v1/import/prometheus
+13:09:58.269 | INFO    | Flow run 'illustrious-bonobo' - drift_detected=True, data_quality_alerts=0, retrain=True: drift detected and no data-quality alert
+13:09:58.419 | INFO    | Flow run 'refreshing-elk' - Beginning subflow run 'refreshing-elk' for flow 'chronosml-retrain'
+13:09:59.421 | INFO    | Flow run 'refreshing-elk' - pipeline run 371aec29-fad2-4471-a639-fb7883dc01c0 on /work/data/retrain.csv (SYNTHETIC data), champion before: 1
+13:10:00.418 | INFO    | Flow run 'refreshing-elk' - command python data/prepare.py --input /work/data/retrain.csv ... exited with 0
+13:10:00.527 | INFO    | Task run 'prepare_clean_data-e25' - Finished in state Completed()
+13:10:03.148 | INFO    | Flow run 'refreshing-elk' - command bash infrastructure/ci/run-gate.sh cleanlab --data ... exited with 0
+13:10:03.158 | INFO    | Task run 'validate_data-0d7' - Finished in state Completed()
+13:10:05.849 | INFO    | Flow run 'refreshing-elk' - command python models/training/train.py --train /app/reports/pipeline/371aec29-fad2-4471-a639-fb7883dc01c0/data/train.csv ... exited with 0
+13:10:05.864 | INFO    | Task run 'train-0e3' - Finished in state Completed()
+13:10:07.158 | INFO    | Flow run 'refreshing-elk' - command python models/training/evaluate.py metrics --model ... exited with 0
+
+Downloading artifacts:   0%|          | 0/3 [00:00<?, ?it/s]
+Downloading artifacts:  33%|███▎      | 1/3 [00:00<00:00, 10082.46it/s]
+Downloading artifacts:  67%|██████▋   | 2/3 [00:00<00:00, 89.22it/s]   
+Downloading artifacts: 100%|██████████| 3/3 [00:00<00:00, 91.01it/s]
+Downloading artifacts: 100%|██████████| 3/3 [00:00<00:00, 90.65it/s]
+13:10:09.020 | INFO    | Flow run 'refreshing-elk' - command python models/training/evaluate.py metrics --model ... exited with 0
+13:10:09.057 | INFO    | Task run 'evaluate-fae' - Finished in state Completed()
+2026/12/24 13:10:09 INFO mlflow.store.model_registry.abstract_store: Waiting up to 300 seconds for model version to finish creation. Model name: chronosml-fraud, version 2
+13:10:09.413 | INFO    | Task run 'register_candidate-973' - Finished in state Completed()
+13:10:10.635 | INFO    | Flow run 'refreshing-elk' - command bash infrastructure/ci/run-gate.sh modelscan --model ... exited with 0
+13:10:10.706 | INFO    | Task run 'scan_model-6f2' - Finished in state Completed()
+13:10:11.098 | INFO    | Flow run 'refreshing-elk' - command bash infrastructure/ci/run-gate.sh cosign-sign --model ... exited with 0
+13:10:11.113 | INFO    | Task run 'sign-c2d' - Finished in state Completed()
+13:10:11.183 | INFO    | Flow run 'refreshing-elk' - command bash infrastructure/ci/run-gate.sh verify --model ... exited with 0
+13:10:11.250 | INFO    | Task run 'verify-e31' - Finished in state Completed()
+13:10:11.684 | INFO    | Flow run 'refreshing-elk' - command python security/policy/approve.py --model /app/reports/pipeline/371aec29-fad2-4471-a639-fb7883dc01c0/model ... exited with 0
+13:10:11.697 | INFO    | Task run 'request_approval-bb1' - Finished in state Completed()
+13:10:11.778 | INFO    | Task run 'promote-b04' - Finished in state Completed()
+🏃 View run judicious-fowl-720 at: http://mlflow:5000/#/experiments/1/runs/2ba2a1646cfc4b899ecbbb01b596d076
+🧪 View experiment at: http://mlflow:5000/#/experiments/1
+13:10:11.859 | INFO    | Flow run 'refreshing-elk' - decision promote, candidate 2, champion after 2: all steps passed
+13:10:12.424 | INFO    | Flow run 'refreshing-elk' - Finished in state Completed()
+13:10:13.191 | INFO    | Flow run 'illustrious-bonobo' - Finished in state Completed()
+CHRONOSML_RESULT {"drift_detected": true, "drift_dir": "/work/reports/drift-SC2-20261224-03", "flow": "chronosml-drift-check", "flow_run_id": "64f67933-e8ea-4e74-a3a5-4f7e8a91fa7c", "reason": "drift detected and no data-quality alert", "retrain_lineage": {"candidate_version": "2", "champion_after": "2", "champion_before": "1", "data_path": "/work/data/retrain.csv", "data_sha256": "9326ab1bd81b873478b150dfc37a270c262d5dd31d512af9da8863fdbc575587", "data_version": "f29380e50cacb4ce7a2ca0ac98609bea", "decision": "promote", "finished_at": "2026-12-24T13:10:11Z", "git_sha": "31eba1a8ecbf4f7dca061618f11fd6f3fd8931f6", "params": {"colsample_bytree": 0.7, "dataset_path": "/work/data/retrain.csv", "dataset_sha256": "2c6a46cdefa675b01ffa0dbcc1b6f55a8589179f5f41a6a1e9f59a480df8f064", "dataset_version": "8196233015150ac54305f7a70d1e4a54", "eta": 0.03, "eval_metric": "aucpr", "gamma": 0.2, "max_delta_step": 1, "max_depth": 4, "min_child_weight": 10, "n_estimators": 385, "nthread": 1, "objective": "binary:logistic", "reg_alpha": 1.0, "reg_lambda": 10.0, "scale_pos_weight": 2.5, "seed": 42, "subsample": 0.8, "tree_method": "hist"}, "reasons": ["all steps passed"], "run_id": "371aec29-fad2-4471-a639-fb7883dc01c0", "started_at": "2026-12-24T13:09:58Z", "status": "promoted", "steps": [{"exit_code": 0, "name": "prepare_clean_data", "reason": null, "report_sha256": null, "status": "passed"}, {"exit_code": 0, "name": "validate_data", "reason": null, "report_sha256": "047b3db73c7a715c11ba94bdd8dc64ef79e86e4bb97c1726f962d7b33167cd56", "status": "passed"}, {"exit_code": 0, "name": "train", "reason": null, "report_sha256": null, "status": "passed"}, {"exit_code": 0, "name": "evaluate", "reason": null, "report_sha256": "9b592acbebbf44e3c896a39dbe339621f424c631d223967787872f2caf04e674", "status": "passed"}, {"exit_code": null, "name": "register_candidate", "reason": null, "report_sha256": null, "status": "passed"}, {"exit_code": 0, "name": "scan_model", "reason": null, "report_sha256": "a774482d1b49679fd9e9b046e1f76e6aa2de05dbd836151c60aab3182497be6b", "status": "passed"}, {"exit_code": 0, "name": "sign", "reason": null, "report_sha256": "d1f8a753bc6dc11ed24ca2d23ebb6c89bd2a97dcfa1c20fd97d63df408d30026", "status": "passed"}, {"exit_code": 0, "name": "verify", "reason": null, "report_sha256": "74c5481cfabae3c2237fc12384daa4970a7d3db0b13e860ce87f516bfc5d7ea4", "status": "passed"}, {"exit_code": 0, "name": "request_approval", "reason": null, "report_sha256": "06ebed3f8c39c535332eba9589700561609ace5fd266f0fa665404178c9cd380", "status": "passed"}, {"exit_code": null, "name": "promote", "reason": null, "report_sha256": null, "status": "passed"}], "synthetic_data": true}, "retrain_triggered": true, "state": "Completed", "state_type": "COMPLETED"}
+13:10:13.211 | INFO    | prefect - Stopping temporary server on http://127.0.0.1:8797
+flow exit code 0
