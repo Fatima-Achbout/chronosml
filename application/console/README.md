@@ -4,11 +4,12 @@ The web interface of ChronosML (port 8080, [ADR-0021](../../docs/decisions/0021-
 
 | Page | What it shows |
 |---|---|
+| Home | The path of a transaction in 3D, in seven scenes that follow the scroll, with the measured figures |
 | Live | Score of each transaction, measured rate, and the forecast for the next five minutes |
 | Decisions | Every decision, with filters, search by ID, detail and CSV download |
 | Test | Sends a transaction to the model and shows its score against the threshold |
 | Model | Version in service, precision and recall by version, drift and data quality |
-| Platform | State of the services, current alerts with what to do, and measurements |
+| Platform | 3D map and state of the services, current alerts with what to do, and measurements |
 
 The console only reads. Its PostgreSQL connections are read-only and the `Test` page uses `POST /predict`, which stores nothing. It has no login: keep it on 127.0.0.1 or behind `kubectl port-forward`.
 
@@ -36,12 +37,25 @@ kubectl port-forward -n chronosml-app svc/console 8080:8080
 - `chronos_console/monitoring.py`: queries on VictoriaMetrics and calls to inference-api.
 - `chronos_console/api.py`: routes, headers and errors.
 - `chronos_console/static/`: the interface, plain JavaScript without a build step. Every text is in `i18n.js`.
+- `chronos_console/static/scene.js`: the 3D scenes, drawn with [three.js](https://threejs.org) 0.170.0 (`three.js`, MIT). The font is Inter (`inter.woff2`, OFL). Both are served by the console, and their licences are in `licenses/`.
+- `chronos_console/static/measures.json`: scores of real decisions and the measurements of run SC3-20261224-08, shown on the home page.
 - `chronos_console/static/samples.json`: six transactions of the synthetic dataset. The frauds are clear cases, flagged by models trained on either dataset.
 
 A new alert rule needs a title and an action in `i18n.js`, in both languages. A test checks it.
 
+## Online demonstration
+
+`demo/` makes a static copy of the interface that needs no server: a recording of 100 minutes of the platform, replayed in a loop. Test transactions are scored in the browser by the recorded model.
+
+```bash
+python application/console/demo/build.py site
+```
+
+The folder `site` can be published on any static host, at the root of a domain.
+
 ## Limits
 
+- The 3D scenes need WebGL 2. Without it the page shows the same text and figures. With "reduce motion" they stay still.
 - At a high rate the live chart shows all flagged transactions (300 at most) and an even sample of the others; the legend gives the proportion.
 - Precision and recall need the known truth of a transaction. The demonstration data has it, real traffic would get it later.
 - The 7-day view of a large table can exceed the 8-second limit. The page then asks for a shorter period.

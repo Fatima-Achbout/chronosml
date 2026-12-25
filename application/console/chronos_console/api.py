@@ -23,10 +23,11 @@ MAX_BODY_BYTES = 64 * 1024
 MAX_EXPORT_ROWS = 10000
 STATIC = Path(__file__).parent / "static"
 FILES = {"app.css": "text/css", "app.js": "text/javascript", "charts.js": "text/javascript",
-         "i18n.js": "text/javascript", "samples.json": "application/json", "icon.svg": "image/svg+xml"}
+         "i18n.js": "text/javascript", "scene.js": "text/javascript", "three.js": "text/javascript",
+         "inter.woff2": "font/woff2", "measures.json": "application/json", "samples.json": "application/json", "icon.svg": "image/svg+xml"}
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';"
-                               " connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                               " font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
