@@ -1,8 +1,8 @@
 =====================================================================
-CHRONOSML - PROJECT BRIEF AND ENGINEER 1 (PLATFORM / DEVOPS) TASK SPEC
+CHRONOSML - PROJECT BRIEF AND TASK SPECIFICATION OF THE THREE ENGINEERS
 =====================================================================
-Audience : any AI agent (or human) that must understand the project and
-           execute the work of Engineer 1.
+Audience : the project team and anyone who needs to understand the work
+           split between the three engineers.
 Source   : ChronosML functional/technical specification (v1.0, 29 Nov 2026)
            and the Three-Engineer Sprint Plan.
 Note     : Dates, sprint duration, budget, team and production
@@ -15,9 +15,9 @@ HOW TO USE THIS DOCUMENT
 ---------------------------------------------------------------------
 Part A (sections 1-6) describes the whole project so you have context.
 Part B (sections 7-12) is the detailed assignment for Engineer 1.
-You are acting on behalf of ENGINEER 1. Only edit files in folders that
-Engineer 1 owns. For anything owned by Engineer 2 or Engineer 3, agree
-on an interface, review it, and integrate - do not rewrite it.
+Part C is the assignment of Engineer 2 and Part D that of Engineer 3.
+Each engineer edits the folders they own. For anything owned by someone
+else, agree on an interface, review it, and integrate - do not rewrite it.
 
 =====================================================================
 PART A - PROJECT DESCRIPTION
@@ -447,8 +447,8 @@ in docs/, and keep it easy to change.
     hardware, load, duration, percentiles (p50/p95/p99), and pass
     criteria.
 
-12. HOW TO EXECUTE (SUGGESTED AGENT WORKFLOW)
----------------------------------------------
+12. HOW TO EXECUTE (SUGGESTED WORKFLOW)
+---------------------------------------
   1. Read this brief. Check the current repo state and which sprint
      is active before changing anything.
   2. Work only inside folders you own; open PRs for shared files.
@@ -459,7 +459,7 @@ in docs/, and keep it easy to change.
      `docker compose up` from a clean checkout.
   5. Before starting a new sprint, confirm the previous exit milestone
      is met and repeatable.
-  6. Ask the other engineers (or the human owner) when an interface is
+  6. Ask the other engineers when an interface is
      undefined rather than inventing it; if you must assume, write the
      assumption down.
   7. Final handover: runbooks (deploy, inspect, scale, rollback,

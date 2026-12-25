@@ -1,61 +1,42 @@
-"""The kubeconform helper retries failed downloads and never hides an invalid manifest."""
-import io
-import subprocess
-import urllib.error
+"""The kubeconform helper works without network and never hides a problem in a manifest."""
+import json
 
-import pytest
+from tests._lib import k8s, tools, update_schemas
 
-from tests._lib import k8s
-
-UNREACHABLE = "failed validation: failed downloading schema at https://example.test: 503"
-INVALID = "Deployment demo is invalid: additional properties 'x' not allowed"
-
-
-@pytest.fixture
-def waits(monkeypatch):
-    seen = []
-    monkeypatch.setattr(k8s.time, "sleep", seen.append)
-    return seen
+SERVICE = """apiVersion: v1
+kind: Service
+metadata: {name: demo}
+spec:
+  ports: [{port: 80}]
+"""
 
 
-def _answers(monkeypatch, *outputs):
-    left = [subprocess.CompletedProcess([], code, out, "") for code, out in outputs]
-    monkeypatch.setattr(k8s.tools, "docker_run", lambda *a, **k: left.pop(0))
-    return left
+def test_schemas_match_the_list_of_the_refresh_script():
+    found = {p.relative_to(k8s.SCHEMAS).with_suffix("").as_posix() for p in k8s.SCHEMAS.rglob("*.json")}
+    expected = {"kubernetes/" + k for k in update_schemas.KUBERNETES_KINDS}
+    expected |= {"crds/" + k for k in update_schemas.CATALOG_KINDS}
+    expected |= {"crds/chaos-mesh.org/%s_v1alpha1" % k.lower() for k in update_schemas.CHAOS_MESH_KINDS}
+    assert found == expected
+    for path in k8s.SCHEMAS.rglob("*.json"):
+        assert json.loads(path.read_text(encoding="utf-8"))["type"] == "object", path.name
 
 
-def test_a_failed_schema_download_is_retried(monkeypatch, waits):
-    left = _answers(monkeypatch, (1, UNREACHABLE), (1, UNREACHABLE), (0, "Valid: 1"))
-    assert k8s.kubeconform("kind: Demo\n").returncode == 0
-    assert left == [] and waits == list(k8s.RETRY_DELAYS[:2])
+def test_the_container_has_no_network(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(k8s.tools, "docker_run", lambda *a, **k: seen.update(k))
+    k8s.kubeconform(SERVICE)
+    assert seen["network"] == "none"
 
 
-def test_an_invalid_manifest_is_reported_at_once(monkeypatch, waits):
-    left = _answers(monkeypatch, (1, INVALID), (0, "never reached"))
-    assert k8s.kubeconform("kind: Demo\n").returncode == 1
-    assert len(left) == 1 and waits == []
+def test_valid_wrong_and_unknown_manifests():
+    tools.require_docker()
+    assert k8s.kubeconform(SERVICE).returncode == 0
+    wrong = k8s.kubeconform(SERVICE + "  extra: 1\n")
+    assert wrong.returncode != 0 and "Invalid: 1" in wrong.stdout, wrong.stdout
+    unknown = k8s.kubeconform(SERVICE.replace("kind: Service", "kind: Unknown"))
+    assert unknown.returncode != 0 and "could not find schema" in unknown.stdout, unknown.stdout
 
 
-def test_a_lasting_outage_still_fails(monkeypatch, waits):
-    _answers(monkeypatch, *[(1, UNREACHABLE)] * (len(k8s.RETRY_DELAYS) + 1))
-    assert k8s.kubeconform("kind: Demo\n").returncode == 1
-    assert waits == list(k8s.RETRY_DELAYS)
-
-
-@pytest.mark.parametrize("code, calls", [(503, 2), (429, 2), (404, 1)])
-def test_download_retries_only_temporary_errors(monkeypatch, waits, code, calls):
-    seen = []
-
-    def urlopen(url, timeout):
-        seen.append(url)
-        if len(seen) == 1:
-            raise urllib.error.HTTPError(url, code, "error", {}, None)
-        return io.BytesIO(b"body")
-
-    monkeypatch.setattr(k8s.urllib.request, "urlopen", urlopen)
-    if code == 404:
-        with pytest.raises(urllib.error.HTTPError):
-            k8s.download("https://example.test")
-    else:
-        assert k8s.download("https://example.test") == b"body"
-    assert len(seen) == calls
+def test_removing_descriptions_keeps_a_property_with_that_name():
+    schema = {"description": "help", "properties": {"description": {"type": "string", "description": "help"}}}
+    assert update_schemas.without_descriptions(schema) == {"properties": {"description": {"type": "string"}}}

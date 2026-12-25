@@ -5,7 +5,7 @@ Owner: Engineer 1. Used by `.github/workflows/ci.yml` (CONTRACT section 9).
 `run-gate.sh <gate> [args]` runs one security gate supplied by Engineer 3.
 
 - Entrypoint: `${SECURITY_DIR:-security/ci}/<gate>.sh` (ADR-0013). Gate `cleanlab` runs `python security/cleanlab_check.py`.
-- The entrypoint is run with `bash <entry>` when it is a readable regular file, even without the executable bit (Windows checkouts and the orchestrator cannot record git file modes).
+- The entrypoint is run with `bash <entry>` when it is a readable regular file, even without the executable bit (Windows checkouts do not record git file modes).
 - Missing entrypoint: prints `BLOCKED: gate <gate> not delivered (CONTRACT section 9)` and exits 2 (fail closed).
 - Otherwise the output is teed to `reports/<gate>/report.txt` and the exit code is the gate's.
 

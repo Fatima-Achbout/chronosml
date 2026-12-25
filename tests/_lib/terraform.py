@@ -6,7 +6,9 @@ from tests._lib.paths import REPO_ROOT
 
 STEPS = {
     "fmt": "terraform fmt -check -recursive -diff",
-    "init": "terraform init -backend=false -input=false",
+    # init downloads the providers: tried up to 4 times. validate reports the errors of the module.
+    "init": ("n=1; until terraform init -backend=false -input=false; do "
+             "[ $n -lt 4 ] || exit 1; sleep $((n * 10)); n=$((n + 1)); done"),
     "validate": "terraform validate -no-color",
 }
 
