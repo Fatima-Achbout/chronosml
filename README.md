@@ -1,5 +1,7 @@
 # ChronosML
 
+**Conception et déploiement d’une plateforme de détection de fraude bancaire en temps réel basée sur une architecture microservices intégrant DevSecOps, MLOps et AIOps**
+
 ## Overview
 
 ChronosML is a demonstration platform that combines DevOps, MLOps, DevSecOps/SecMLOps and AIOps around one use case: real-time bank card fraud detection on **simulated** transactions. It receives simulated transactions, estimates their fraud risk with an ML model, traces every decision and model version, manages the model lifecycle, and manages infrastructure capacity (including predictive scaling).
@@ -9,6 +11,8 @@ This is a demo only. CI, tests and scenarios 1 and 2 use a synthetic dataset; th
 The platform runs locally with Docker Compose and on a local Kind cluster delivered by ArgoCD (GitOps). The Engineer 2 and Engineer 3 deliverables are in the repository (see [Components of the real stack](#components-of-the-real-stack)); the Engineer 1 stubs stay for platform tests (see [Stub status](#stub-status)). The measurements of the recorded runs are in `docs/evidence/runs/`.
 
 ## Architecture summary
+
+![Global architecture: real-time detection at the centre, DevSecOps above, MLOps on the left, AIOps below](docs/images/architecture-globale.png)
 
 Main data flow: transaction dataset -> producer -> Redpanda -> inference API (XGBoost model) -> PostgreSQL -> metrics (VictoriaMetrics) -> Grafana. MLflow, MinIO and Prefect support the model lifecycle. The forecaster publishes a 5-minute-ahead load estimate that KEDA uses to scale the inference API. Delivery flow: Git commit -> GitHub Actions -> security gates -> image build and signing -> manifest update -> ArgoCD sync -> Argo Rollouts canary.
 
